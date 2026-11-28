@@ -3,6 +3,8 @@ import { ImagePlus, Star, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ANGLE_PRESETS, compressImageFile } from '../../utils/image';
 
+const MAX_RAW_FILE_MB = 50;
+
 export default function PhotoUploader({ value = [], onChange, max = 4 }) {
   const [busy, setBusy] = useState(false);
   const list = Array.isArray(value) ? value : [];
@@ -25,8 +27,8 @@ export default function PhotoUploader({ value = [], onChange, max = 4 }) {
         toast.error(`"${file.name}" bukan file gambar.`);
         continue;
       }
-      if (file.size > 12 * 1024 * 1024) {
-        toast.error(`"${file.name}" terlalu besar (maks. 12 MB).`);
+      if (file.size > MAX_RAW_FILE_MB * 1024 * 1024) {
+        toast.error(`"${file.name}" terlalu besar (maks. ${MAX_RAW_FILE_MB} MB).`);
         continue;
       }
       try {
@@ -44,7 +46,7 @@ export default function PhotoUploader({ value = [], onChange, max = 4 }) {
 
     if (added.length > 0) {
       onChange([...list, ...added]);
-      toast.success(`${added.length} foto berhasil ditambahkan`);
+      toast.success(`${added.length} foto berhasil dikompresi & ditambahkan`);
     }
   };
 
@@ -135,10 +137,14 @@ export default function PhotoUploader({ value = [], onChange, max = 4 }) {
             </span>
           )}
           <span className="text-sm font-bold text-espresso">
-            {busy ? 'Memproses foto...' : list.length === 0 ? 'Upload Foto Produk dari Galeri / Perangkat' : `Tambah Foto Lainnya (${list.length}/${max})`}
+            {busy
+              ? 'Mengompresi foto...'
+              : list.length === 0
+                ? 'Upload Foto Produk dari Galeri / Perangkat'
+                : `Tambah Foto Lainnya (${list.length}/${max})`}
           </span>
           <span className="text-xs text-muted">
-            Bisa pilih langsung 1–{max} foto (tampak depan, samping, belakang, detail kayu)
+            Bisa pilih 1–{max} foto langsung dari kamera HP (hingga {MAX_RAW_FILE_MB} MB, dikompresi otomatis)
           </span>
           <input
             type="file"

@@ -50,27 +50,44 @@ export function getProductImages(product) {
 }
 
 export function getPrimaryImage(product) {
-  return getProductImages(product)[0]?.url || '/toko-mobile.jpg';
+  return getProductImages(product)[0]?.url || '/images/showroom-lekoyo.jpg';
 }
 
-// Kompresi foto langsung di browser saat owner mengunggah dari galeri HP/laptop
-// agar hemat memori & tersimpan mulus di penyimpanan lokal maupun saat dikirim ke backend nanti.
-export function compressImageFile(file, { maxWidth = 960, maxHeight = 960, quality = 0.78 } = {}) {
+// Kompresi foto langsung di browser saat owner/pelanggan mengunggah dari galeri HP/laptop.
+// Mendukung file kamera HP beresolusi tinggi (hingga 50 MB) dengan kompresi adaptif agar tetap ringan di server.
+export function compressImageFile(
+  file,
+  { maxWidth = 1080, maxHeight = 1080, quality = 0.8, maxTargetKB = 380 } = {},
+) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type?.startsWith('image/')) {
       reject(new Error('File harus berupa gambar (JPG, PNG, atau WebP).'));
       return;
     }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak dapat diproses.'));
-      img.onload = () => {
-        let { width, height } = img;
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    const cleanup = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        /* abaikan */
+      }
+    };
+
+    img.onerror = () => {
+      cleanup();
+      reject(new Error('Format gambar tidak dapat diproses. Pastikan file berupa JPG, PNG, atau WebP.'));
+    };
+
+    img.onload = () => {
+      try {
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
         const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
 
         const canvas = document.createElement('canvas');
         canvas.width = width;
@@ -80,11 +97,24 @@ export function compressImageFile(file, { maxWidth = 960, maxHeight = 960, quali
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        // Turunkan kualitas bertahap bila hasil base64 masih melebihi batas target (hemat payload Vercel)
+        let currentQuality = quality;
+        let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+        const maxChars = maxTargetKB * 1024 * 1.37;
+
+        while (dataUrl.length > maxChars && currentQuality > 0.45) {
+          currentQuality = Number((currentQuality - 0.1).toFixed(2));
+          dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+        }
+
+        cleanup();
         resolve(dataUrl);
-      };
-      img.src = reader.result;
+      } catch {
+        cleanup();
+        reject(new Error('Gagal memproses kompresi gambar.'));
+      }
     };
-    reader.readAsDataURL(file);
+
+    img.src = objectUrl;
   });
 }
