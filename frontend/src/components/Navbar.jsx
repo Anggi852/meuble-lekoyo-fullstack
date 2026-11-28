@@ -29,24 +29,17 @@ const navItems = [
 
 export function LogoMark({ size = 38 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="lk-mark-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#6E3F22" />
-          <stop offset="100%" stopColor="#1C130E" />
-        </linearGradient>
-        <linearGradient id="lk-mark-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F3DC9B" />
-          <stop offset="100%" stopColor="#C69B3A" />
-        </linearGradient>
-      </defs>
-      <rect x="1.5" y="1.5" width="61" height="61" rx="16" fill="url(#lk-mark-bg)" stroke="url(#lk-mark-gold)" strokeWidth="2.4" />
-      <g fill="none" stroke="url(#lk-mark-gold)" strokeWidth="2.6" strokeLinecap="round">
-        <ellipse cx="32" cy="32" rx="20.5" ry="17.5" opacity=".42" />
-        <ellipse cx="32" cy="32" rx="13.5" ry="11" opacity=".76" />
-        <ellipse cx="32" cy="32" rx="6.5" ry="5" />
-      </g>
-    </svg>
+    <span
+      style={{ width: size, height: size }}
+      className="relative inline-block shrink-0 overflow-hidden rounded-xl border border-gold/55 bg-[#121212] shadow-soft"
+    >
+      <img
+        src="/images/logo-lekoyo.jpg"
+        alt="Logo Meuble Le'Koyo"
+        className="h-full w-full object-cover"
+        style={{ transform: 'scale(1.42) translateY(10%)' }}
+      />
+    </span>
   );
 }
 
@@ -149,7 +142,7 @@ export default function Navbar() {
             </span>
             <span className="leading-tight">
               <span className="font-heading block text-xl font-bold tracking-tight text-espresso">
-                Meuble <span className="text-teak">Le'Koyo</span>
+                Meuble <span className="text-teak">Le&apos;Koyo</span>
               </span>
               <span className="hidden text-[10px] font-bold uppercase tracking-[0.22em] text-gold-dark sm:block">
                 Galeri Jati Solid Jambi

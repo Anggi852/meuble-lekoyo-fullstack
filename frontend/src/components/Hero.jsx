@@ -93,16 +93,13 @@ export default function Hero({ hero, status }) {
   const my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 60, damping: 18 });
   const sy = useSpring(my, { stiffness: 60, damping: 18 });
-  const blobX = useTransform(sx, (v) => v * 32);
-  const blobY = useTransform(sy, (v) => v * 32);
-  const photoX = useTransform(sx, (v) => v * -12);
-  const photoY = useTransform(sy, (v) => v * -10);
-  const cardX = useTransform(sx, (v) => v * 24);
-  const cardY = useTransform(sy, (v) => v * 16);
-  const badgeX = useTransform(sx, (v) => v * -28);
-  const badgeY = useTransform(sy, (v) => v * -20);
+  const photoX = useTransform(sx, (v) => v * -10);
+  const photoY = useTransform(sy, (v) => v * -8);
+  const cardX = useTransform(sx, (v) => v * 20);
+  const cardY = useTransform(sy, (v) => v * 14);
+  const badgeX = useTransform(sx, (v) => v * -24);
+  const badgeY = useTransform(sy, (v) => v * -18);
 
-  // Parallax hanya aktif untuk perangkat mouse (desktop/laptop), nonaktif di layar sentuh Android/iOS
   const onMove = (e) => {
     if (reduce) return;
     if (typeof window !== 'undefined' && !window.matchMedia('(pointer: fine)').matches) return;
@@ -211,44 +208,32 @@ export default function Hero({ hero, status }) {
           </motion.div>
         </div>
 
-        {/* ---------- Visual Galeri Adaptif (HP Android/iOS vs Tablet vs Laptop) ---------- */}
+        {/* ---------- Visual Galeri Showroom Jernih (Tanpa Lapisan Samar) ---------- */}
         <div className="relative mx-auto w-full max-w-[32rem] lg:pb-6">
-          <motion.div style={{ x: blobX, y: blobY }} className="absolute -inset-4 hidden sm:block lg:-inset-6" aria-hidden>
-            <div className="drift h-full w-full rounded-[45%] bg-gradient-to-br from-gold/30 via-wood/30 to-transparent blur-2xl" />
-          </motion.div>
-
-          {/* Foto Showroom dengan <picture> khusus HP (4:3), Tablet (5:4), dan Laptop (Arch 1:1.03) */}
           <motion.div style={{ x: photoX, y: photoY }} className="relative">
             <motion.div
-              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.8, ease }}
-              className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border-[4px] border-white bg-sand shadow-lift ring-1 ring-gold/40 sm:aspect-[5/4] sm:rounded-[2rem] sm:border-[6px] lg:aspect-[1/1.03] lg:rounded-t-[999px] lg:rounded-b-[2rem] lg:border-[7px] lg:ring-2 lg:ring-gold/35"
+              transition={{ delay: 0.2, duration: 0.7, ease }}
+              className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border-[4px] border-white bg-sand shadow-lift ring-1 ring-gold/40 sm:aspect-[5/4] sm:rounded-[2rem] sm:border-[6px] lg:aspect-square lg:rounded-[2rem] lg:border-[7px] lg:ring-2 lg:ring-gold/35"
             >
-              <picture>
-                <source media="(max-width: 639px)" srcSet="/toko-mobile.jpg" />
-                <source media="(max-width: 1023px)" srcSet="/toko-tablet.jpg" />
-                <img
-                  src="/toko-hero.jpg"
-                  alt="Toko Jati Le'Koyo Meuble di Jambi"
-                  fetchPriority="high"
-                  className="kenburns h-full w-full object-cover object-center"
-                />
-              </picture>
-              <div className="pointer-events-none absolute inset-2.5 rounded-[1.1rem] border border-white/30 sm:inset-3 sm:rounded-[1.5rem] lg:rounded-t-[999px] lg:rounded-b-[1.4rem]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-espresso/70 via-espresso/10 to-transparent" />
-              <div className="shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-gold-light/25 to-transparent" aria-hidden />
+              <img
+                src="/images/showroom-lekoyo.jpg"
+                alt="Toko Jati Le'Koyo Meuble di Jambi"
+                fetchPriority="high"
+                className="h-full w-full object-cover object-center"
+              />
 
-              {/* Badge Lokasi — selalu terbaca bersih tanpa menabrak elemen lain */}
+              {/* Badge Lokasi */}
               <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 sm:inset-x-4 sm:bottom-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-espresso/85 px-3 py-1 text-[11px] font-bold text-gold-light backdrop-blur-md lg:hidden">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-espresso/90 px-3 py-1 text-[11px] font-bold text-gold-light backdrop-blur-md lg:hidden">
                   <ShieldCheck size={13} /> 100% Jati Asli
                 </span>
                 <a
                   href={STORE.mapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-espresso/85 px-3 py-1 text-xs font-semibold text-cream shadow-soft backdrop-blur-md transition hover:border-gold hover:bg-espresso"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-espresso/90 px-3 py-1 text-xs font-semibold text-cream shadow-soft backdrop-blur-md transition hover:border-gold hover:bg-espresso"
                 >
                   <MapPin size={13} className="text-gold-light" /> Telanaipura, Jambi · Maps
                 </a>
@@ -256,8 +241,8 @@ export default function Hero({ hero, status }) {
             </motion.div>
           </motion.div>
 
-          {/* Lencana berputar Espresso & Gold — hanya tampil di tablet lebar / laptop agar HP tidak sesak */}
-          <motion.div style={{ x: badgeX, y: badgeY }} className="absolute -left-6 top-10 z-10 hidden lg:block xl:-left-8">
+          {/* Lencana berputar Espresso & Gold (Desktop) */}
+          <motion.div style={{ x: badgeX, y: badgeY }} className="absolute -left-6 top-8 z-10 hidden lg:block xl:-left-8">
             <motion.div
               initial={{ opacity: 0, scale: 0.4, rotate: -90 }}
               animate={{ opacity: 1, scale: 1, rotate: 0 }}
@@ -276,7 +261,7 @@ export default function Hero({ hero, status }) {
             </motion.div>
           </motion.div>
 
-          {/* Koyo interaktif: di laptop melayang di pojok kanan atas, di HP/tablet tampil rapi di bawah foto tanpa menutupi toko */}
+          {/* Koyo interaktif */}
           <motion.button
             type="button"
             onClick={() => openKoyoWith()}
@@ -285,7 +270,7 @@ export default function Hero({ hero, status }) {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             transition={{ delay: 1.1, type: 'spring', stiffness: 160, damping: 16 }}
-            className="group mt-3.5 flex w-full items-center gap-3 rounded-2xl border border-gold/35 bg-white/95 p-2.5 pr-4 text-left shadow-soft backdrop-blur-md transition hover:border-gold lg:absolute lg:-right-4 lg:-top-3 lg:z-20 lg:mt-0 lg:w-auto lg:items-start lg:gap-2 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none"
+            className="group mt-3.5 flex w-full items-center gap-3 rounded-2xl border border-gold/35 bg-white/95 p-2.5 pr-4 text-left shadow-soft backdrop-blur-md transition hover:border-gold lg:absolute lg:-right-4 lg:-top-4 lg:z-20 lg:mt-0 lg:w-auto lg:items-start lg:gap-2 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none"
             aria-label="Klik Koyo untuk mulai ngobrol"
           >
             <span className="relative order-first block h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-white bg-sand shadow-soft ring-2 ring-gold/60 lg:order-last lg:h-16 lg:w-16 lg:border-[3px] lg:shadow-lift">
@@ -339,7 +324,7 @@ export default function Hero({ hero, status }) {
             </span>
           </motion.button>
 
-          {/* Kartu produk unggulan: rapi di bawah foto pada HP/Tablet, melayang elegan di Laptop */}
+          {/* Kartu produk unggulan */}
           {hero && (
             <motion.div
               style={{ x: cardX, y: cardY }}
