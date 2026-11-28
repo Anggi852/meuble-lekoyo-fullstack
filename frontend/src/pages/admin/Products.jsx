@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  History,
   Images,
   Layers,
   Package,
@@ -19,6 +20,7 @@ import {
   Star,
   Tags,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -58,7 +60,7 @@ const saleFields = [
   { name: 'note', label: 'Catatan (opsional)', placeholder: 'Contoh: dibeli tunai di toko' },
   {
     name: 'markSold',
-    label: 'Pindahkan ke "Pernah Dibuat (Pre-Order)" karena unit di toko sudah terjual',
+    label: 'Pindahkan otomatis ke tab "Pernah Dibuat (Pre-Order)" karena unit di toko terjual',
     type: 'checkbox',
   },
 ];
@@ -322,7 +324,12 @@ function CategoryManagerModal({
 export default function Products() {
   const { products, customPortfolio, saveProduct, removeProduct, soldOf, addSale, setStock } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'custom' ? 'custom' : 'catalog';
+
+  // 2 Tab Utama: 'ready' (Ready di Toko) vs 'made' (Pernah Dibuat: Model Toko PO + Karya Custom)
+  const rawTab = searchParams.get('tab');
+  const activeTab = rawTab === 'made' || rawTab === 'custom' ? 'made' : 'ready';
+  const madeSubTab =
+    rawTab === 'custom' || searchParams.get('sub') === 'custom' ? 'custom' : 'model';
 
   const [modal, setModal] = useState(null);
   const [saleFor, setSaleFor] = useState(null);
@@ -331,13 +338,36 @@ export default function Products() {
 
   const [hiddenDefaults, setHiddenDefaults] = useState(() => readHiddenCategories());
   const [catFilter, setCatFilter] = useState('Semua');
-  const [stockFilter, setStockFilter] = useState('Semua');
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState({});
 
-  const switchTab = (nextTab) => {
+  const readyProducts = useMemo(
+    () => products.filter((p) => p.stockStatus !== 'Terjual'),
+    [products],
+  );
+
+  const madeProducts = useMemo(
+    () => products.filter((p) => p.stockStatus === 'Terjual'),
+    [products],
+  );
+
+  const totalMadeCount = madeProducts.length + customPortfolio.length;
+  const activeProductPool = activeTab === 'ready' ? readyProducts : madeProducts;
+
+  const switchMainTab = (nextTab) => {
     setAddCustomSignal(0);
-    setSearchParams(nextTab === 'custom' ? { tab: 'custom' } : {}, { replace: true });
+    setCatFilter('Semua');
+    setQuery('');
+    setSearchParams(nextTab === 'made' ? { tab: 'made' } : {}, { replace: true });
+  };
+
+  const switchMadeSubTab = (nextSub) => {
+    setAddCustomSignal(0);
+    setCatFilter('Semua');
+    setQuery('');
+    setSearchParams(nextSub === 'custom' ? { tab: 'made', sub: 'custom' } : { tab: 'made' }, {
+      replace: true,
+    });
   };
 
   const allCategories = useMemo(() => {
@@ -406,7 +436,7 @@ export default function Products() {
         label: 'Estimasi buat baru (bila Pre-Order)',
         required: true,
         placeholder: '2 bulan',
-        hint: 'Hanya ditampilkan jika status produk adalah "Pernah Dibuat (Pre-Order)".',
+        hint: 'Hanya ditampilkan ke pembeli jika status produk adalah "Pernah Dibuat (Pre-Order)".',
       },
       {
         name: 'images',
@@ -492,22 +522,20 @@ export default function Products() {
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
+    return activeProductPool.filter((p) => {
       if (
         catFilter !== 'Semua' &&
         String(p.category || '').trim().toLowerCase() !== catFilter.toLowerCase()
       ) {
         return false;
       }
-      if (stockFilter === 'Tersedia' && p.stockStatus === 'Terjual') return false;
-      if (stockFilter === 'Terjual' && p.stockStatus !== 'Terjual') return false;
       if (q) {
         const hay = `${p.name} ${p.category} ${p.material || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [products, catFilter, stockFilter, query]);
+  }, [activeProductPool, catFilter, query]);
 
   const groupedProducts = useMemo(() => {
     const order = productCategoryOptions;
@@ -533,7 +561,11 @@ export default function Products() {
   const submitSale = (v) => {
     if (!saleFor) return;
     addSale({ ...v, productId: saleFor?.id });
-    toast.success(`Tercatat: ${saleFor?.name} terjual ${v.quantity}`);
+    toast.success(
+      v.markSold
+        ? `Tercatat terjual ${v.quantity}× & dipindahkan ke "Pernah Dibuat (PO)"`
+        : `Tercatat: ${saleFor?.name} terjual ${v.quantity}`,
+    );
     setSaleFor(null);
   };
 
@@ -548,7 +580,13 @@ export default function Products() {
         writeHiddenCategories(nextHidden);
       }
       setModal(null);
-      toast.success(v.id ? 'Perubahan produk disimpan' : 'Produk baru ditambahkan');
+      toast.success(
+        v.id
+          ? 'Perubahan produk disimpan'
+          : v.stockStatus === 'Terjual'
+            ? 'Model ditambahkan ke "Pernah Dibuat (Pre-Order)"'
+            : 'Barang ditambahkan ke "Ready di Toko"',
+      );
     } catch {
       // Error sudah ditangani di AppContext
     }
@@ -558,11 +596,13 @@ export default function Products() {
     setModal({ ...p, images: getProductImages(p) });
   };
 
-  const openAddInCategory = (cat) => {
+  const openAddInCategory = (cat, defaultStatus = activeTab === 'made' ? 'Terjual' : 'Tersedia') => {
     const validCat =
       cat && cat !== 'Semua' && allCategories.includes(cat) ? cat : productCategoryOptions[0] || 'Meja';
-    setModal({ ...blank, category: validCat });
+    setModal({ ...blank, category: validCat, stockStatus: defaultStatus });
   };
+
+  const isCustomSubTab = activeTab === 'made' && madeSubTab === 'custom';
 
   const renderProductCard = (p) => {
     const sold = soldOf(p.id);
@@ -598,11 +638,11 @@ export default function Products() {
               >
                 {isPreOrder ? (
                   <>
-                    <Clock size={10} /> Pernah Dibuat (PO)
+                    <Clock size={10} /> Pernah Dibuat · PO ±{p.productionTime || '2 bulan'}
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 size={10} /> Ready di Toko
+                    <Truck size={10} /> Ready di Toko · Siap Antar
                   </>
                 )}
               </span>
@@ -638,15 +678,15 @@ export default function Products() {
                 setStock(p.id, isPreOrder ? 'Tersedia' : 'Terjual');
                 toast.success(
                   isPreOrder
-                    ? 'Dipindahkan ke Ready di Toko (Siap Antar)'
-                    : 'Dipindahkan ke Pernah Dibuat (Pre-Order)',
+                    ? 'Dipindahkan ke tab "Ready di Toko" (Siap Antar)'
+                    : 'Dipindahkan ke tab "Pernah Dibuat" (Pre-Order)',
                 );
               }}
               className="btn-soft !min-h-[36px] !px-3 !py-1.5 text-xs"
             >
               {isPreOrder ? (
                 <>
-                  <RotateCcw size={13} /> Tandai Ready
+                  <RotateCcw size={13} /> Tandai Ready di Toko
                 </>
               ) : (
                 <>
@@ -669,9 +709,13 @@ export default function Products() {
     <div>
       <PageHeader
         title="Katalog & Karya"
-        desc="Atur barang Ready di Toko (siap antar) maupun model Pernah Dibuat (Pre-Order) serta kelola kategori dinamis."
+        desc="Kelola barang Ready di Toko (siap antar) dan model Pernah Dibuat (Pre-Order ±2 bulan) persis seperti tampilan pembeli."
         action={
-          activeTab === 'catalog' ? (
+          isCustomSubTab ? (
+            <AddButton onClick={() => setAddCustomSignal((n) => n + 1)}>
+              Tambah karya custom
+            </AddButton>
+          ) : (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -680,60 +724,133 @@ export default function Products() {
               >
                 <Tags size={15} className="text-gold-dark" /> Kelola Kategori
               </button>
-              <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah produk</AddButton>
+              <AddButton onClick={() => openAddInCategory(catFilter)}>
+                {activeTab === 'ready' ? 'Tambah Barang Ready' : 'Tambah Pernah Dibuat'}
+              </AddButton>
             </div>
-          ) : (
-            <AddButton onClick={() => setAddCustomSignal((n) => n + 1)}>
-              Tambah karya custom
-            </AddButton>
           )
         }
       />
 
-      {/* Tab Utama: Produk Katalog vs Karya Custom */}
-      <div className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-gold/30 bg-white/85 p-1.5 shadow-soft">
+      {/* 2 Tab Utama Admin — Selaras dengan Halaman Katalog Pembeli */}
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <button
           type="button"
-          onClick={() => switchTab('catalog')}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:flex-none ${
-            activeTab === 'catalog'
-              ? 'bg-espresso text-gold-light shadow-soft'
-              : 'text-muted hover:bg-sand/70 hover:text-espresso'
+          onClick={() => switchMainTab('ready')}
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+            activeTab === 'ready'
+              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
+              : 'border-line bg-white text-bark hover:border-gold'
           }`}
         >
-          <Package size={16} />
-          Produk Katalog
+          <div className="flex items-center gap-3">
+            <span
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                activeTab === 'ready' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              <CheckCircle2 size={19} />
+            </span>
+            <div>
+              <p className={`text-sm font-bold sm:text-base ${activeTab === 'ready' ? 'text-gold-light' : 'text-espresso'}`}>
+                Ready di Toko
+              </p>
+              <p className={`text-xs ${activeTab === 'ready' ? 'text-cream/75' : 'text-muted'}`}>
+                Barang ada di showroom · siap langsung antar
+              </p>
+            </div>
+          </div>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-              activeTab === 'catalog' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
+            className={`rounded-full px-3 py-1 text-xs font-bold ${
+              activeTab === 'ready' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
             }`}
           >
-            {products.length}
+            {readyProducts.length}
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => switchTab('custom')}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:flex-none ${
-            activeTab === 'custom'
-              ? 'bg-espresso text-gold-light shadow-soft'
-              : 'text-muted hover:bg-sand/70 hover:text-espresso'
+          onClick={() => switchMainTab('made')}
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+            activeTab === 'made'
+              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
+              : 'border-line bg-white text-bark hover:border-gold'
           }`}
         >
-          <Layers size={16} />
-          Karya Pernah Dicustom
+          <div className="flex items-center gap-3">
+            <span
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                activeTab === 'made' ? 'bg-gold/20 text-gold-light' : 'bg-sand text-teak'
+              }`}
+            >
+              <History size={19} />
+            </span>
+            <div>
+              <p className={`text-sm font-bold sm:text-base ${activeTab === 'made' ? 'text-gold-light' : 'text-espresso'}`}>
+                Pernah Dibuat (Pre-Order)
+              </p>
+              <p className={`text-xs ${activeTab === 'made' ? 'text-cream/75' : 'text-muted'}`}>
+                Tidak ready di toko · model PO &amp; arsip custom
+              </p>
+            </div>
+          </div>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-              activeTab === 'custom' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
+            className={`rounded-full px-3 py-1 text-xs font-bold ${
+              activeTab === 'made' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
             }`}
           >
-            {customPortfolio.length}
+            {totalMadeCount}
           </span>
         </button>
       </div>
 
-      {activeTab === 'custom' ? (
+      {/* Sub-Tab Khusus di Dalam "Pernah Dibuat": Model Toko (PO) vs Karya Custom Pelanggan */}
+      {activeTab === 'made' && (
+        <div className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-line bg-white/90 p-1.5 shadow-soft">
+          <button
+            type="button"
+            onClick={() => switchMadeSubTab('model')}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+              madeSubTab === 'model'
+                ? 'bg-teak text-white shadow-soft'
+                : 'text-muted hover:bg-sand/70 hover:text-espresso'
+            }`}
+          >
+            <Package size={15} />
+            Model Toko (Pre-Order)
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                madeSubTab === 'model' ? 'bg-white/20 text-white' : 'bg-sand text-teak'
+              }`}
+            >
+              {madeProducts.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchMadeSubTab('custom')}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+              madeSubTab === 'custom'
+                ? 'bg-teak text-white shadow-soft'
+                : 'text-muted hover:bg-sand/70 hover:text-espresso'
+            }`}
+          >
+            <Layers size={15} />
+            Karya Custom Pelanggan
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                madeSubTab === 'custom' ? 'bg-white/20 text-white' : 'bg-sand text-teak'
+              }`}
+            >
+              {customPortfolio.length}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {isCustomSubTab ? (
         <CustomGallery
           embedded
           addSignal={addCustomSignal}
@@ -741,15 +858,19 @@ export default function Products() {
         />
       ) : (
         <>
-          {/* Bar Pencarian + Filter Status Ketersediaan */}
+          {/* Bar Pencarian */}
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-sm">
+            <div className="relative flex-1 sm:max-w-md">
               <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari nama produk atau kategori..."
+                placeholder={
+                  activeTab === 'ready'
+                    ? 'Cari barang Ready di Toko...'
+                    : 'Cari model Pernah Dibuat (Pre-Order)...'
+                }
                 className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
               />
               {query && (
@@ -764,35 +885,26 @@ export default function Products() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: 'Semua', label: 'Semua' },
-                { key: 'Tersedia', label: 'Ready di Toko' },
-                { key: 'Terjual', label: 'Pernah Dibuat (PO)' },
-              ].map((st) => (
-                <button
-                  key={st.key}
-                  type="button"
-                  onClick={() => setStockFilter(st.key)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    stockFilter === st.key
-                      ? 'bg-teak text-white shadow-soft'
-                      : 'border border-line bg-white text-muted hover:border-teak hover:text-espresso'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
+            <p className="text-xs font-medium text-muted">
+              {activeTab === 'ready' ? (
+                <span>
+                  Tampil di tab <strong className="text-emerald-700">Ready di Toko</strong> (tanpa estimasi ±2 bulan)
+                </span>
+              ) : (
+                <span>
+                  Tampil di tab <strong className="text-teak">Pernah Dibuat</strong> (Pre-Order ±2 bulan)
+                </span>
+              )}
+            </p>
           </div>
 
-          {/* Filter Pill per Kategori (Dinamis) */}
+          {/* Filter Pill per Kategori (Menghitung jumlah di tab aktif) */}
           <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
             {allCategories.map((cat) => {
               const count =
                 cat === 'Semua'
-                  ? products.length
-                  : products.filter(
+                  ? activeProductPool.length
+                  : activeProductPool.filter(
                       (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
                     ).length;
               return (
@@ -816,20 +928,38 @@ export default function Products() {
           {/* Daftar Produk Terkelompok per Kategori */}
           {filteredProducts.length === 0 ? (
             <div className="luxury-panel p-10 text-center text-muted">
-              <p>Tidak ada produk yang cocok dengan filter saat ini.</p>
-              {(catFilter !== 'Semua' || stockFilter !== 'Semua' || query) && (
+              <p className="font-semibold text-espresso">
+                {activeTab === 'ready'
+                  ? 'Belum ada barang Ready di Toko pada filter ini.'
+                  : 'Belum ada model Pernah Dibuat (Pre-Order) pada filter ini.'}
+              </p>
+              <p className="mx-auto mt-1 max-w-md text-xs">
+                {activeTab === 'ready'
+                  ? 'Klik "Tambah Barang Ready" untuk menginput barang yang sedang tersedia di showroom.'
+                  : 'Anda bisa menambah langsung lewat tombol "Tambah Pernah Dibuat", atau memindahkan barang dari tab Ready di Toko saat unitnya sudah terjual.'}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {(catFilter !== 'Semua' || query) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatFilter('Semua');
+                      setQuery('');
+                    }}
+                    className="btn-soft text-xs"
+                  >
+                    Reset Filter
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setCatFilter('Semua');
-                    setStockFilter('Semua');
-                    setQuery('');
-                  }}
-                  className="btn-soft mt-4 text-xs"
+                  onClick={() => openAddInCategory(catFilter)}
+                  className="btn-primary text-xs"
                 >
-                  Reset Filter
+                  <Plus size={14} className="text-gold-light" />
+                  {activeTab === 'ready' ? 'Tambah Barang Ready' : 'Tambah Pernah Dibuat'}
                 </button>
-              )}
+              </div>
             </div>
           ) : catFilter !== 'Semua' ? (
             <div className="grid gap-4 md:grid-cols-2">
@@ -910,7 +1040,7 @@ export default function Products() {
       <AnimatePresence>
         {modal && (
           <FormModal
-            title={modal.id ? 'Ubah produk' : 'Tambah produk'}
+            title={modal.id ? 'Ubah produk' : modal.stockStatus === 'Terjual' ? 'Tambah Pernah Dibuat (Pre-Order)' : 'Tambah Barang Ready di Toko'}
             fields={productFields}
             initial={modal}
             onClose={() => setModal(null)}
