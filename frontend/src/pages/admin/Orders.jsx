@@ -39,6 +39,8 @@ import {
   Landmark,
   Save,
   RefreshCw,
+  Clock,
+  Package,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useApp } from '../../context/AppContext';
@@ -172,6 +174,116 @@ function guessCategoryForOrder(order) {
 function guessCityFromAddress(address = '') {
   const parts = String(address).split(',').map((s) => s.trim()).filter(Boolean);
   return parts[parts.length - 1] || 'Kota Jambi';
+}
+
+/* ==================== MODAL KONFIRMASI PINDAH STOK READY -> PERNAH DIBUAT ==================== */
+function MoveStockPromptModal({ prompt, onConfirmMove, onKeepReady }) {
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !busy) onKeepReady();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onKeepReady]);
+
+  const handleMove = async () => {
+    setBusy(true);
+    try {
+      await onConfirmMove(prompt.product);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={() => !busy && onKeepReady()}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/65 p-4 backdrop-blur-sm"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 10 }}
+        transition={{ duration: 0.18 }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="move-stock-title"
+        className="w-full max-w-md overflow-hidden rounded-3xl border border-gold/35 bg-white shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-line bg-gradient-to-r from-cream via-white to-sand/50 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-espresso text-gold-light shadow-soft">
+              <Package size={18} />
+            </span>
+            <div>
+              <h2 id="move-stock-title" className="font-heading text-lg font-bold text-espresso">
+                Perbarui Status Stok Toko?
+              </h2>
+              <p className="text-xs text-muted">
+                Pesanan {prompt.order.orderCode || `#${prompt.order.id}`} →{' '}
+                <strong className="text-espresso">{prompt.nextStatus}</strong>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onKeepReady}
+            aria-label="Tutup"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-white text-muted transition hover:border-espresso hover:bg-espresso hover:text-gold-light"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="space-y-3.5 px-5 py-5 text-sm leading-relaxed text-bark">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+              Saat ini masih berstatus Ready di Toko
+            </p>
+            <p className="font-heading mt-0.5 text-base font-bold text-espresso">
+              {prompt.product.name}
+            </p>
+            <p className="text-xs font-semibold text-teak">
+              {formatRupiah(prompt.product.price)} · {prompt.product.category}
+            </p>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted sm:text-[13.5px]">
+            Jika unit fisik di showroom sudah habis terjual oleh pesanan ini, pindahkan ke tab{' '}
+            <strong className="text-espresso">Pernah Dibuat (Pre-Order)</strong> agar pelanggan berikutnya tahu barang perlu dibuatkan baru.
+            Jika masih ada unit cadangan di showroom, pilih <strong className="text-espresso">Tetap Ready</strong>.
+          </p>
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-line bg-cream/70 px-5 py-4 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onKeepReady}
+            className="btn-soft !min-h-[40px] !px-4 text-xs sm:text-sm"
+          >
+            Tetap Ready di Toko
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleMove}
+            className="btn-primary !min-h-[40px] !px-4 text-xs sm:text-sm disabled:opacity-55"
+          >
+            <Clock size={14} className="text-gold-light" />
+            {busy ? 'Memindahkan...' : 'Ya, Pindah ke Pernah Dibuat'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
 }
 
 /* ==================== MODAL PENGATURAN REKENING & QRIS (DESAIN LEGA & RAPI) ==================== */
@@ -1804,8 +1916,7 @@ function OrderCard({
                   if (!ok) return;
                 }
                 try {
-                  await onUpdateStatus(order.id, nextStatus);
-                  toast.success(`Status diubah ke ${nextStatus}`);
+                  await onUpdateStatus(order, nextStatus);
                 } catch {
                   // Error sudah ditangani di AppContext
                 }
@@ -1944,6 +2055,8 @@ function OrderCard({
 
 export default function Orders() {
   const {
+    products,
+    setStock,
     orders,
     testimonials,
     customPortfolio,
@@ -1965,10 +2078,50 @@ export default function Orders() {
   const [filter, setFilter] = useState('Belum Direspon');
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [stockPrompt, setStockPrompt] = useState(null);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
   const [receiptOrder, setReceiptOrder] = useState(null);
   const [focusState, setFocusState] = useState({ orderId: null, tab: null, stamp: 0 });
   const [highlightedId, setHighlightedId] = useState(null);
+
+  const findLinkedReadyProduct = useCallback(
+    (order) => {
+      if (!order || order.custom) return null;
+      let matched = null;
+      if (order.productId != null) {
+        matched = products.find((p) => Number(p.id) === Number(order.productId)) || null;
+      }
+      if (!matched && order.product) {
+        const targetName = String(order.product).trim().toLowerCase();
+        matched =
+          products.find((p) => String(p.name || '').trim().toLowerCase() === targetName) || null;
+      }
+      if (!matched || matched.stockStatus === 'Terjual') return null;
+      return matched;
+    },
+    [products],
+  );
+
+  const handleUpdateOrderStatus = useCallback(
+    async (order, nextStatus) => {
+      await updateOrderStatus(order.id, nextStatus);
+      toast.success(`Status diubah ke ${nextStatus}`);
+
+      if (nextStatus === 'Diproses' || nextStatus === 'Selesai') {
+        const readyProduct = findLinkedReadyProduct(order);
+        if (readyProduct) {
+          setStockPrompt({ product: readyProduct, order, nextStatus });
+        }
+      }
+    },
+    [updateOrderStatus, findLinkedReadyProduct],
+  );
+
+  const handleConfirmMoveToMade = async (product) => {
+    await setStock(product.id, 'Terjual');
+    toast.success(`"${product.name}" dipindahkan ke Pernah Dibuat (Pre-Order).`);
+    setStockPrompt(null);
+  };
 
   const jumpToOrder = useCallback(
     (orderId, tab = 'payment') => {
@@ -2206,7 +2359,7 @@ export default function Orders() {
                 linkedPortfolio={linkedPortfolio}
                 focusedTab={isFocused ? focusState.tab : null}
                 isHighlighted={Number(highlightedId) === Number(o.id)}
-                onUpdateStatus={updateOrderStatus}
+                onUpdateStatus={handleUpdateOrderStatus}
                 onUpdateOrder={updateOrder}
                 onProposeAdjustment={proposePriceAdjustment}
                 onCancelAdjustment={cancelPriceAdjustment}
@@ -2223,6 +2376,16 @@ export default function Orders() {
           })}
         </div>
       )}
+
+      <AnimatePresence>
+        {stockPrompt && (
+          <MoveStockPromptModal
+            prompt={stockPrompt}
+            onConfirmMove={handleConfirmMoveToMade}
+            onKeepReady={() => setStockPrompt(null)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showSettingsModal && (
