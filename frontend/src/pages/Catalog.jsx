@@ -6,14 +6,30 @@ import { useApp } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
 import CustomPortfolioCard from '../components/CustomPortfolioCard';
 import OrderModal from '../components/OrderModal';
+import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
 
-// Menyamakan label kategori antara produk katalog reguler & karya pernah dicustom
-function normalizeCategory(cat) {
-  if (!cat) return 'Semua';
-  if (cat === 'Kursi') return 'Kursi & Sofa';
-  if (cat === 'Cermin') return 'Cermin & Rias';
-  return cat;
+// Pencocokan fleksibel antara kategori katalog toko (dinamis) dan karya custom
+function matchesCatalogProduct(productCategory, selectedCategory) {
+  if (selectedCategory === 'Semua') return true;
+  const p = String(productCategory || '').trim().toLowerCase();
+  const s = String(selectedCategory || '').trim().toLowerCase();
+  if (p === s) return true;
+  if (s === 'kursi & sofa' && p === 'kursi') return true;
+  if (s === 'cermin & rias' && (p === 'cermin' || p === 'meja rias')) return true;
+  if (s === 'kamar set & dipan' && (p === 'tempat tidur' || p === 'kamar set')) return true;
+  return false;
+}
+
+function matchesCustomItem(customCategory, selectedCategory) {
+  if (selectedCategory === 'Semua') return true;
+  const c = String(customCategory || '').trim().toLowerCase();
+  const s = String(selectedCategory || '').trim().toLowerCase();
+  if (c === s) return true;
+  if (s === 'kursi' && c === 'kursi & sofa') return true;
+  if ((s === 'cermin' || s === 'meja rias') && c === 'cermin & rias') return true;
+  if ((s === 'tempat tidur' || s === 'kamar set') && c === 'kamar set & dipan') return true;
+  return false;
 }
 
 export default function Catalog() {
@@ -21,8 +37,7 @@ export default function Catalog() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const rawCat = searchParams.get('category') || 'Semua';
-  const category = normalizeCategory(rawCat);
+  const category = (searchParams.get('category') || 'Semua').trim() || 'Semua';
   const tab = searchParams.get('tab') || 'all'; // 'all' | 'catalog' | 'custom'
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('default');
@@ -33,6 +48,55 @@ export default function Catalog() {
     [customPortfolio],
   );
 
+  // Daftar pil kategori dinamis mengikuti produk yang ada di toko & tab aktif
+  const filterCategories = useMemo(() => {
+    const productOrder = defaultCatalogCategories.filter((c) => c !== 'Semua');
+    const customOrder = CUSTOM_CATEGORIES.filter((c) => c !== 'Semua');
+
+    const collectUnique = (list, preferredOrder) => {
+      const seen = new Map();
+      list.forEach((raw) => {
+        const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.set(clean.toLowerCase(), clean);
+        }
+      });
+      return [...seen.values()].sort((a, b) => {
+        const ia = preferredOrder.findIndex((x) => x.toLowerCase() === a.toLowerCase());
+        const ib = preferredOrder.findIndex((x) => x.toLowerCase() === b.toLowerCase());
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      });
+    };
+
+    const prodCats = collectUnique(
+      products.map((p) => p.category),
+      productOrder,
+    );
+    const custCats = collectUnique(
+      publicCustomPortfolio.map((c) => c.category || TYPES[c.typeKey]?.label || 'Bebas Request'),
+      customOrder,
+    );
+
+    if (tab === 'catalog') {
+      return ['Semua', ...prodCats];
+    }
+    if (tab === 'custom') {
+      return ['Semua', ...custCats];
+    }
+
+    const merged = new Map();
+    prodCats.forEach((c) => merged.set(c.toLowerCase(), c));
+    custCats.forEach((c) => {
+      const lower = c.toLowerCase();
+      // Hindari pil ganda bila kategori custom sudah diwakili kategori katalog yang ada
+      if (lower === 'kursi & sofa' && merged.has('kursi')) return;
+      if (lower === 'cermin & rias' && (merged.has('cermin') || merged.has('meja rias'))) return;
+      if (lower === 'kamar set & dipan' && (merged.has('tempat tidur') || merged.has('kamar set'))) return;
+      if (!merged.has(lower)) merged.set(lower, c);
+    });
+    return ['Semua', ...merged.values()];
+  }, [products, publicCustomPortfolio, tab]);
+
   const updateParams = (nextTab, nextCat) => {
     const params = {};
     if (nextTab && nextTab !== 'all') params.tab = nextTab;
@@ -41,13 +105,13 @@ export default function Catalog() {
   };
 
   const setCategory = (cat) => updateParams(tab, cat);
-  const setTab = (nextTab) => updateParams(nextTab, category);
+  const setTab = (nextTab) => updateParams(nextTab, 'Semua');
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = products.filter((p) => {
-      const pCat = normalizeCategory(p.category);
-      const matchCategory = category === 'Semua' || pCat === category;
+      const pCat = String(p.category || '').trim();
+      const matchCategory = matchesCatalogProduct(pCat, category);
       const matchQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
@@ -63,8 +127,8 @@ export default function Catalog() {
   const filteredCustom = useMemo(() => {
     const q = query.trim().toLowerCase();
     return publicCustomPortfolio.filter((item) => {
-      const cCat = normalizeCategory(item.category || TYPES[item.typeKey]?.label);
-      const matchCategory = category === 'Semua' || cCat === category;
+      const cCat = String(item.category || TYPES[item.typeKey]?.label || '').trim();
+      const matchCategory = matchesCustomItem(cCat, category);
       const matchQuery =
         !q ||
         item.name.toLowerCase().includes(q) ||
@@ -75,12 +139,11 @@ export default function Catalog() {
     });
   }, [publicCustomPortfolio, category, query]);
 
-  // Kelompokkan "Yang Pernah Dicustom" menurut jenis-jenisnya agar rapi
   const groupedCustom = useMemo(() => {
     const order = CUSTOM_TYPE_KEYS.map((k) => TYPES[k].label);
     const map = {};
     filteredCustom.forEach((item) => {
-      const cat = normalizeCategory(item.category || TYPES[item.typeKey]?.label || 'Bebas Request');
+      const cat = String(item.category || TYPES[item.typeKey]?.label || 'Bebas Request').trim();
       map[cat] = map[cat] || [];
       map[cat].push(item);
     });
@@ -109,7 +172,7 @@ export default function Catalog() {
             Katalog &amp; <span className="italic text-teak">Pernah Dicustom</span>
           </h1>
           <p className="mt-2.5 max-w-2xl text-[16.5px] text-muted">
-            Satu tempat untuk melihat koleksi katalog toko beserta karya furnitur yang pernah dicustom pelanggan — dari Kitchen Set, Meja, Lemari, Kamar Set, Pintu &amp; Partisi, hingga Mimbar &amp; Gazebo.
+            Satu tempat untuk melihat koleksi katalog toko beserta karya furnitur yang pernah dicustom pelanggan — mulai dari Meja, Kursi, Lemari, Meja Rias, Tempat Tidur, Jam Jati, hingga bebas request di Studio Custom.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 self-start md:self-end">
@@ -165,7 +228,7 @@ export default function Catalog() {
         })}
       </div>
 
-      {/* Pencarian, Urutkan, & Filter Jenis Lengkap */}
+      {/* Pencarian, Urutkan, & Filter Jenis Dinamis */}
       <div className="luxury-panel mt-4 space-y-4 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
@@ -173,7 +236,7 @@ export default function Catalog() {
             <input
               type="search"
               aria-label="Cari produk atau karya custom"
-              placeholder="Cari kitchen set, meja makan, lemari, mimbar, pintu jati..."
+              placeholder="Cari meja makan, kursi, lemari, meja rias, tempat tidur, jam jati..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="field !pl-12"
@@ -193,10 +256,10 @@ export default function Catalog() {
           )}
         </div>
 
-        {/* Filter Pil Jenis-Jenis Furnitur */}
+        {/* Filter Pil Jenis-Jenis Furnitur (Otomatis ikut kategori produk di toko) */}
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label="Filter jenis furnitur">
-          {CUSTOM_CATEGORIES.map((cat) => {
-            const active = category === cat;
+          {filterCategories.map((cat) => {
+            const active = category.toLowerCase() === cat.toLowerCase();
             return (
               <button
                 key={cat}
@@ -272,7 +335,7 @@ export default function Catalog() {
             </section>
           )}
 
-          {/* SEKSI 2: YANG PERNAH DICUSTOM SEBELUMNYA (DIPISAH MENURUT JENIS-JENISNYA) */}
+          {/* SEKSI 2: YANG PERNAH DICUSTOM SEBELUMNYA */}
           {showCustom && groupedCustom.length > 0 && (
             <section>
               <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gold/30 pb-3">
@@ -284,7 +347,7 @@ export default function Catalog() {
                     Yang <span className="italic text-teak">pernah dicustom</span> sebelumnya
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    Dipisahkan menurut jenisnya. Klik <strong>"Pesan Langsung"</strong> untuk memesan model yang sama tanpa mengatur ulang, atau klik ikon pengaturan untuk ubah ukuran di Studio Custom.
+                    Dipisahkan menurut jenisnya. Klik <strong>&ldquo;Pesan Langsung&rdquo;</strong> untuk memesan model yang sama tanpa mengatur ulang, atau klik ikon pengaturan untuk ubah ukuran di Studio Custom.
                   </p>
                 </div>
                 <span className="rounded-full border border-gold/35 bg-sand/70 px-3.5 py-1 text-xs font-bold text-teak">

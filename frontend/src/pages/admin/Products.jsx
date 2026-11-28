@@ -26,31 +26,6 @@ import { AddButton, PageHeader, RowActions, confirmDelete } from '../../componen
 import { todayISO } from '../../utils/sales';
 import CustomGallery from './CustomGallery';
 
-const fields = [
-  { name: 'name', label: 'Nama produk', required: true, placeholder: 'Contoh: Meja Makan Jati Minimalis' },
-  { name: 'category', label: 'Kategori', type: 'select', options: categories.filter((c) => c !== 'Semua') },
-  { name: 'price', label: 'Harga (Rp)', type: 'number', required: true, placeholder: '4500000' },
-  { name: 'description', label: 'Deskripsi', type: 'textarea', required: true },
-  { name: 'material', label: 'Bahan', required: true, placeholder: 'Kayu Jati Solid' },
-  { name: 'productionTime', label: 'Estimasi pembuatan', required: true, placeholder: '2 bulan' },
-  {
-    name: 'images',
-    label: 'Foto produk (maks. 4 foto)',
-    type: 'photos',
-    max: 4,
-    required: true,
-    hint: 'Pilih langsung foto dari galeri HP atau laptop. Anda dapat mengatur sudut (Tampak Depan, Samping, Belakang, Detail) dan memilih foto utama.',
-  },
-  {
-    name: 'stockStatus',
-    label: 'Status stok',
-    type: 'select',
-    options: ['Tersedia', 'Terjual'],
-    hint: 'Pilih "Terjual" jika unit ini sudah laku. Pelanggan tetap bisa memesan ulang.',
-  },
-  { name: 'featured', label: 'Tampilkan di Produk Unggulan (beranda)', type: 'checkbox' },
-];
-
 const saleFields = [
   { name: 'quantity', label: 'Jumlah terjual', type: 'number', required: true },
   { name: 'date', label: 'Tanggal', type: 'date', required: true },
@@ -89,17 +64,71 @@ export default function Products() {
     setSearchParams(nextTab === 'custom' ? { tab: 'custom' } : {}, { replace: true });
   };
 
+  // Gabungkan kategori bawaan + kategori dinamis dari produk yang tersimpan (anti-duplikat case-insensitive)
   const allCategories = useMemo(() => {
-    const extras = products
-      .map((p) => p.category)
-      .filter((c) => c && !categories.includes(c));
-    return [...categories, ...new Set(extras)];
+    const seen = new Map();
+    categories
+      .filter((c) => c !== 'Semua')
+      .forEach((c) => seen.set(c.toLowerCase(), c));
+    products.forEach((p) => {
+      const clean = String(p?.category || '').replace(/\s+/g, ' ').trim();
+      if (clean && !seen.has(clean.toLowerCase())) {
+        seen.set(clean.toLowerCase(), clean);
+      }
+    });
+    return ['Semua', ...seen.values()];
   }, [products]);
+
+  const productCategoryOptions = useMemo(
+    () => allCategories.filter((c) => c !== 'Semua'),
+    [allCategories],
+  );
+
+  const productFields = useMemo(
+    () => [
+      { name: 'name', label: 'Nama produk', required: true, placeholder: 'Contoh: Jam Dinding Jati Ukir / Meja Rias Kisi-Kisi' },
+      {
+        name: 'category',
+        label: 'Kategori',
+        type: 'creatable-select',
+        required: true,
+        options: productCategoryOptions,
+        placeholder: 'Contoh: Jam, Set Meja & Kursi, Meja Rias',
+        hint: 'Pilih kategori yang ada, atau klik "+ Kategori baru" bila jenis produk belum tersedia.',
+      },
+      { name: 'price', label: 'Harga (Rp)', type: 'number', required: true, placeholder: '4500000' },
+      { name: 'description', label: 'Deskripsi', type: 'textarea', required: true },
+      { name: 'material', label: 'Bahan', required: true, placeholder: 'Kayu Jati Solid' },
+      { name: 'productionTime', label: 'Estimasi pembuatan', required: true, placeholder: '2 bulan' },
+      {
+        name: 'images',
+        label: 'Foto produk (maks. 4 foto)',
+        type: 'photos',
+        max: 4,
+        required: true,
+        hint: 'Pilih langsung foto dari galeri HP atau laptop. Anda dapat mengatur sudut (Tampak Depan, Samping, Belakang, Detail) dan memilih foto utama.',
+      },
+      {
+        name: 'stockStatus',
+        label: 'Status stok',
+        type: 'select',
+        options: ['Tersedia', 'Terjual'],
+        hint: 'Pilih "Terjual" jika unit ini sudah laku. Pelanggan tetap bisa memesan ulang.',
+      },
+      { name: 'featured', label: 'Tampilkan di Produk Unggulan (beranda)', type: 'checkbox' },
+    ],
+    [productCategoryOptions],
+  );
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     return products.filter((p) => {
-      if (catFilter !== 'Semua' && p.category !== catFilter) return false;
+      if (
+        catFilter !== 'Semua' &&
+        String(p.category || '').trim().toLowerCase() !== catFilter.toLowerCase()
+      ) {
+        return false;
+      }
       if (stockFilter === 'Tersedia' && p.stockStatus === 'Terjual') return false;
       if (stockFilter === 'Terjual' && p.stockStatus !== 'Terjual') return false;
       if (q) {
@@ -111,19 +140,21 @@ export default function Products() {
   }, [products, catFilter, stockFilter, query]);
 
   const groupedProducts = useMemo(() => {
-    const order = allCategories.filter((c) => c !== 'Semua');
+    const order = productCategoryOptions;
     const map = new Map();
     for (const p of filteredProducts) {
-      const key = p.category || 'Lainnya';
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(p);
+      const raw = String(p.category || 'Lainnya').trim();
+      const canonical =
+        order.find((o) => o.toLowerCase() === raw.toLowerCase()) || raw || 'Lainnya';
+      if (!map.has(canonical)) map.set(canonical, []);
+      map.get(canonical).push(p);
     }
     return [...map.entries()].sort((a, b) => {
       const ia = order.indexOf(a[0]);
       const ib = order.indexOf(b[0]);
       return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     });
-  }, [filteredProducts, allCategories]);
+  }, [filteredProducts, productCategoryOptions]);
 
   const toggleGroup = (cat) => {
     setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }));
@@ -136,11 +167,15 @@ export default function Products() {
     setSaleFor(null);
   };
 
-  const submit = (v) => {
+  const submit = async (v) => {
     const imgs = getProductImages(v);
-    saveProduct({ ...v, images: imgs, image: imgs[0]?.url || '' });
-    setModal(null);
-    toast.success(v.id ? 'Perubahan produk disimpan' : 'Produk baru ditambahkan');
+    try {
+      await saveProduct({ ...v, images: imgs, image: imgs[0]?.url || '' });
+      setModal(null);
+      toast.success(v.id ? 'Perubahan produk disimpan' : 'Produk baru ditambahkan');
+    } catch {
+      // Error sudah ditangani di AppContext
+    }
   };
 
   const openEdit = (p) => {
@@ -148,7 +183,8 @@ export default function Products() {
   };
 
   const openAddInCategory = (cat) => {
-    const validCat = categories.includes(cat) && cat !== 'Semua' ? cat : 'Meja';
+    const validCat =
+      cat && cat !== 'Semua' && allCategories.includes(cat) ? cat : productCategoryOptions[0] || 'Meja';
     setModal({ ...blank, category: validCat });
   };
 
@@ -245,7 +281,7 @@ export default function Products() {
     <div>
       <PageHeader
         title="Katalog & Karya"
-        desc="Kelola Produk Katalog dan Karya Pernah Dicustom dalam satu tempat — sudah dikelompokkan rapi per kategori."
+        desc="Kelola Produk Katalog dan Karya Pernah Dicustom dalam satu tempat — kategori produk otomatis bertambah saat Anda membuat jenis baru."
         action={
           activeTab === 'catalog' ? (
             <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah produk</AddButton>
@@ -349,13 +385,15 @@ export default function Products() {
             </div>
           </div>
 
-          {/* Filter Pill per Kategori */}
+          {/* Filter Pill per Kategori (Dinamis) */}
           <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
             {allCategories.map((cat) => {
               const count =
                 cat === 'Semua'
                   ? products.length
-                  : products.filter((p) => p.category === cat).length;
+                  : products.filter(
+                      (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
+                    ).length;
               return (
                 <button
                   key={cat}
@@ -457,7 +495,7 @@ export default function Products() {
         {modal && (
           <FormModal
             title={modal.id ? 'Ubah produk' : 'Tambah produk'}
-            fields={fields}
+            fields={productFields}
             initial={modal}
             onClose={() => setModal(null)}
             onSubmit={submit}
