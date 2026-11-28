@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   Images,
   Layers,
   Package,
@@ -55,7 +56,11 @@ const saleFields = [
   { name: 'quantity', label: 'Jumlah terjual', type: 'number', required: true },
   { name: 'date', label: 'Tanggal', type: 'date', required: true },
   { name: 'note', label: 'Catatan (opsional)', placeholder: 'Contoh: dibeli tunai di toko' },
-  { name: 'markSold', label: 'Tandai stok produk ini sebagai Terjual', type: 'checkbox' },
+  {
+    name: 'markSold',
+    label: 'Pindahkan ke "Pernah Dibuat (Pre-Order)" karena unit di toko sudah terjual',
+    type: 'checkbox',
+  },
 ];
 
 const blank = {
@@ -212,7 +217,6 @@ function CategoryManagerModal({
                   )}
                 </div>
 
-                {/* Form Ubah Nama / Gabungkan Kategori */}
                 {isEditing && (
                   <form
                     onSubmit={(e) => submitRename(e, cat)}
@@ -250,7 +254,6 @@ function CategoryManagerModal({
                   </form>
                 )}
 
-                {/* Konfirmasi Hapus Kategori yang Masih Memiliki Produk */}
                 {isDeleting && (
                   <div className="mt-3 space-y-2.5 rounded-xl border border-red-200 bg-red-50/60 p-3 text-xs">
                     <p className="font-semibold text-red-800">
@@ -337,7 +340,6 @@ export default function Products() {
     setSearchParams(nextTab === 'custom' ? { tab: 'custom' } : {}, { replace: true });
   };
 
-  // Gabungkan kategori bawaan (kecuali yang dihapus/disembunyikan & kosong) + kategori dari produk
   const allCategories = useMemo(() => {
     const hiddenSet = new Set(hiddenDefaults.map((h) => h.toLowerCase()));
     const seen = new Map();
@@ -389,7 +391,23 @@ export default function Products() {
       { name: 'price', label: 'Harga (Rp)', type: 'number', required: true, placeholder: '4500000' },
       { name: 'description', label: 'Deskripsi', type: 'textarea', required: true },
       { name: 'material', label: 'Bahan', required: true, placeholder: 'Kayu Jati Solid' },
-      { name: 'productionTime', label: 'Estimasi pembuatan', required: true, placeholder: '2 bulan' },
+      {
+        name: 'stockStatus',
+        label: 'Ketersediaan barang',
+        type: 'select',
+        options: [
+          { value: 'Tersedia', label: 'Ready di Toko (Siap Antar)' },
+          { value: 'Terjual', label: 'Pernah Dibuat (Pre-Order)' },
+        ],
+        hint: 'Pilih "Ready di Toko" jika barang fisik ada di showroom. Pilih "Pernah Dibuat" jika tidak ready dan perlu dibuatkan baru.',
+      },
+      {
+        name: 'productionTime',
+        label: 'Estimasi buat baru (bila Pre-Order)',
+        required: true,
+        placeholder: '2 bulan',
+        hint: 'Hanya ditampilkan jika status produk adalah "Pernah Dibuat (Pre-Order)".',
+      },
       {
         name: 'images',
         label: 'Foto produk (maks. 4 foto)',
@@ -397,13 +415,6 @@ export default function Products() {
         max: 4,
         required: true,
         hint: 'Pilih langsung foto dari galeri HP atau laptop. Anda dapat mengatur sudut (Tampak Depan, Samping, Belakang, Detail) dan memilih foto utama.',
-      },
-      {
-        name: 'stockStatus',
-        label: 'Status stok',
-        type: 'select',
-        options: ['Tersedia', 'Terjual'],
-        hint: 'Pilih "Terjual" jika unit ini sudah laku. Pelanggan tetap bisa memesan ulang.',
       },
       { name: 'featured', label: 'Tampilkan di Produk Unggulan (beranda)', type: 'checkbox' },
     ],
@@ -423,7 +434,6 @@ export default function Products() {
       await saveProduct({ ...p, category: finalName });
     }
 
-    // Jika oldCat adalah kategori bawaan dan sekarang kosong, sembunyikan agar tidak tersisa ganda
     const isDefaultOld = categories.some(
       (c) => c !== 'Semua' && c.toLowerCase() === oldCat.toLowerCase(),
     );
@@ -531,7 +541,6 @@ export default function Products() {
     const imgs = getProductImages(v);
     try {
       await saveProduct({ ...v, images: imgs, image: imgs[0]?.url || '' });
-      // Jika user menambah produk ke kategori bawaan yang sempat disembunyikan, munculkan lagi
       const lowerCat = String(v.category || '').trim().toLowerCase();
       if (hiddenDefaults.includes(lowerCat)) {
         const nextHidden = hiddenDefaults.filter((h) => h !== lowerCat);
@@ -557,7 +566,7 @@ export default function Products() {
 
   const renderProductCard = (p) => {
     const sold = soldOf(p.id);
-    const isSold = p.stockStatus === 'Terjual';
+    const isPreOrder = p.stockStatus === 'Terjual';
     const photos = getProductImages(p);
 
     return (
@@ -583,11 +592,19 @@ export default function Products() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  isSold ? 'bg-bark/10 text-bark' : 'bg-green-100 text-green-800'
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isPreOrder ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'
                 }`}
               >
-                {isSold ? 'Terjual' : 'Tersedia'}
+                {isPreOrder ? (
+                  <>
+                    <Clock size={10} /> Pernah Dibuat (PO)
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={10} /> Ready di Toko
+                  </>
+                )}
               </span>
               {p.featured && (
                 <span className="inline-flex items-center gap-0.5 rounded-full border border-gold/45 bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-teak">
@@ -618,18 +635,22 @@ export default function Products() {
             <button
               type="button"
               onClick={() => {
-                setStock(p.id, isSold ? 'Tersedia' : 'Terjual');
-                toast.success(isSold ? 'Ditandai tersedia' : 'Ditandai terjual');
+                setStock(p.id, isPreOrder ? 'Tersedia' : 'Terjual');
+                toast.success(
+                  isPreOrder
+                    ? 'Dipindahkan ke Ready di Toko (Siap Antar)'
+                    : 'Dipindahkan ke Pernah Dibuat (Pre-Order)',
+                );
               }}
               className="btn-soft !min-h-[36px] !px-3 !py-1.5 text-xs"
             >
-              {isSold ? (
+              {isPreOrder ? (
                 <>
-                  <RotateCcw size={13} /> Tersedia lagi
+                  <RotateCcw size={13} /> Tandai Ready
                 </>
               ) : (
                 <>
-                  <CheckCircle2 size={13} /> Tandai terjual
+                  <Clock size={13} /> Pindah ke Pernah Dibuat
                 </>
               )}
             </button>
@@ -648,7 +669,7 @@ export default function Products() {
     <div>
       <PageHeader
         title="Katalog & Karya"
-        desc="Kelola Produk Katalog dan Karya Pernah Dicustom dalam satu tempat — kategori produk dapat ditambah, diubah nama, atau dihapus kapan saja."
+        desc="Atur barang Ready di Toko (siap antar) maupun model Pernah Dibuat (Pre-Order) serta kelola kategori dinamis."
         action={
           activeTab === 'catalog' ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -720,7 +741,7 @@ export default function Products() {
         />
       ) : (
         <>
-          {/* Bar Pencarian + Filter Status */}
+          {/* Bar Pencarian + Filter Status Ketersediaan */}
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 sm:max-w-sm">
               <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -743,19 +764,23 @@ export default function Products() {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              {['Semua', 'Tersedia', 'Terjual'].map((st) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { key: 'Semua', label: 'Semua' },
+                { key: 'Tersedia', label: 'Ready di Toko' },
+                { key: 'Terjual', label: 'Pernah Dibuat (PO)' },
+              ].map((st) => (
                 <button
-                  key={st}
+                  key={st.key}
                   type="button"
-                  onClick={() => setStockFilter(st)}
+                  onClick={() => setStockFilter(st.key)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    stockFilter === st
+                    stockFilter === st.key
                       ? 'bg-teak text-white shadow-soft'
                       : 'border border-line bg-white text-muted hover:border-teak hover:text-espresso'
                   }`}
                 >
-                  {st}
+                  {st.label}
                 </button>
               ))}
             </div>

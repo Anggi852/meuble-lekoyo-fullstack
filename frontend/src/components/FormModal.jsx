@@ -210,11 +210,15 @@ export default function FormModal({ title, fields, initial, onSubmit, onClose })
                       onChange={(e) => set(f.name, e.target.value)}
                       className="field"
                     >
-                      {opts.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
+                      {opts.map((o) => {
+                        const val = typeof o === 'object' ? o.value : o;
+                        const lbl = typeof o === 'object' ? o.label : o;
+                        return (
+                          <option key={val} value={val}>
+                            {lbl}
+                          </option>
+                        );
+                      })}
                     </select>
                   ) : (
                     <input

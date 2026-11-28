@@ -1,6 +1,15 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, Clock, ShoppingBag, Sparkles, ArrowUpRight, Images } from 'lucide-react';
+import {
+  Heart,
+  Clock,
+  ShoppingBag,
+  Sparkles,
+  ArrowUpRight,
+  Images,
+  CheckCircle2,
+  Truck,
+} from 'lucide-react';
 import ResponsiveImage from './ResponsiveImage';
 import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/format';
@@ -9,7 +18,7 @@ import { getProductImages } from '../utils/image';
 export default function ProductCard({ product }) {
   const { wishlist, toggleWishlist, soldOf, openKoyoWith, isOwner } = useApp();
   const sold = soldOf(product.id).total;
-  const isSold = product.stockStatus === 'Terjual';
+  const isPreOrder = product.stockStatus === 'Terjual';
   const isWishlisted = wishlist.some((item) => item.id === product.id);
   const photos = getProductImages(product);
   const primaryPhoto = photos[0]?.url || product.image;
@@ -67,17 +76,24 @@ export default function ProductCard({ product }) {
             />
           )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-espresso/45 via-transparent to-transparent opacity-40 transition-opacity duration-300 group-hover:opacity-70" />
+
           <span className="absolute left-3 top-3 rounded-full border border-gold/30 bg-espresso/80 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-gold-light backdrop-blur-md sm:px-3 sm:text-[11px]">
             {product.category}
           </span>
+
           {photos.length > 1 && (
             <span className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-espresso shadow-soft backdrop-blur-sm">
               <Images size={11} className="text-teak" /> {photos.length} foto
             </span>
           )}
-          {isSold && (
-            <span className="absolute bottom-2.5 left-3 rounded-full border border-white/25 bg-espresso/85 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur-sm">
-              Terjual · bisa dipesan ulang
+
+          {isPreOrder ? (
+            <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-white/25 bg-espresso/85 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur-sm">
+              <Clock size={11} className="text-gold-light" /> Pernah Dibuat · PO
+            </span>
+          ) : (
+            <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-soft backdrop-blur-sm">
+              <CheckCircle2 size={11} /> Ready di Toko
             </span>
           )}
         </div>
@@ -86,12 +102,24 @@ export default function ProductCard({ product }) {
           <h3 className="font-heading text-[17px] font-bold leading-snug text-espresso transition-colors group-hover:text-teak sm:text-lg">
             {product.name}
           </h3>
-          <p className="mt-1 text-lg font-bold tracking-tight text-teak sm:mt-1.5 sm:text-xl">{formatRupiah(product.price)}</p>
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted sm:mt-2 sm:text-[14.5px]">{product.description}</p>
+          <p className="mt-1 text-lg font-bold tracking-tight text-teak sm:mt-1.5 sm:text-xl">
+            {formatRupiah(product.price)}
+          </p>
+          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted sm:mt-2 sm:text-[14.5px]">
+            {product.description}
+          </p>
+
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3 text-xs text-muted sm:pt-3.5">
-            <span className="flex items-center gap-1.5 font-medium">
-              <Clock size={14} className="text-gold-dark" /> ±{product.productionTime}
-            </span>
+            {isPreOrder ? (
+              <span className="flex items-center gap-1.5 font-medium">
+                <Clock size={14} className="text-gold-dark" /> PO ±{product.productionTime || '2 bulan'}
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
+                <Truck size={14} /> Siap Antar
+              </span>
+            )}
+
             {sold > 0 ? (
               <span className="flex items-center gap-1 rounded-full border border-gold/30 bg-sand/80 px-2.5 py-0.5 font-bold text-teak">
                 <ShoppingBag size={12} /> Terjual {sold}×

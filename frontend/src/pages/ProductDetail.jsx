@@ -37,9 +37,11 @@ import { getProductImages } from '../utils/image';
 import { WA_BASE } from '../services/whatsapp';
 
 function normalizeCat(cat) {
-  if (cat === 'Kursi') return 'Kursi & Sofa';
-  if (cat === 'Cermin') return 'Cermin & Rias';
-  return cat;
+  const c = String(cat || '').trim().toLowerCase();
+  if (c === 'kursi' || c === 'kursi & sofa') return 'kursi';
+  if (c === 'cermin' || c === 'meja rias' || c === 'cermin & rias') return 'cermin-rias';
+  if (c === 'tempat tidur' || c === 'kamar set' || c === 'kamar set & dipan') return 'tempat-tidur';
+  return c;
 }
 
 export default function ProductDetail() {
@@ -105,7 +107,8 @@ export default function ProductDetail() {
 
   const liked = !isCustomItem && wishlist.some((i) => i.id === product.id);
   const sold = !isCustomItem ? soldOf(product.id).total : 0;
-  const isSold = !isCustomItem && product.stockStatus === 'Terjual';
+  const isPreOrder = !isCustomItem && product.stockStatus === 'Terjual';
+  const isReady = !isCustomItem && !isPreOrder;
 
   const productReviews = !isCustomItem
     ? (testimonials || []).filter((t) => Number(t.productId) === Number(product.id))
@@ -153,13 +156,22 @@ export default function ProductDetail() {
         [Calendar, 'Tahun', customItem.year || '2026'],
         [Clock, 'Estimasi buat serupa', '±2 bulan (tunai / sistem tabung)'],
       ]
-    : [
-        [ShieldCheck, 'Bahan', product.material],
-        [Clock, 'Estimasi pembuatan', `±${product.productionTime}`],
-        [Truck, 'Pengiriman', 'Tersedia ke luar daerah'],
-        [Wallet, 'Pembayaran', 'Tunai atau sistem tabung'],
-        [Wrench, 'Garansi', 'Perbaikan gratis selama masa garansi'],
-      ];
+    : isReady
+      ? [
+          [CheckCircle2, 'Ketersediaan', 'Ready di Showroom (Siap Antar)'],
+          [ShieldCheck, 'Bahan', product.material],
+          [Truck, 'Pengiriman', 'Langsung antar area Jambi & kirim luar daerah'],
+          [Wallet, 'Pembayaran', 'Tunai atau sistem tabung'],
+          [Wrench, 'Garansi', 'Perbaikan gratis selama masa garansi'],
+        ]
+      : [
+          [History, 'Ketersediaan', 'Pernah Dibuat · Pre-Order (Dibuatkan Baru)'],
+          [Clock, 'Estimasi pembuatan', `±${product.productionTime || '2 bulan'}`],
+          [ShieldCheck, 'Bahan', product.material],
+          [Truck, 'Pengiriman', 'Tersedia ke luar daerah'],
+          [Wallet, 'Pembayaran', 'Tunai atau sistem tabung'],
+          [Wrench, 'Garansi', 'Perbaikan gratis selama masa garansi'],
+        ];
 
   const customWaLink = isCustomItem
     ? `${WA_BASE}?text=${encodeURIComponent(
@@ -170,10 +182,11 @@ export default function ProductDetail() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <Link
-        to={isCustomItem ? '/catalog?tab=custom' : '/catalog'}
+        to={isCustomItem || isPreOrder ? '/catalog?tab=made' : '/catalog?tab=ready'}
         className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-teak hover:underline"
       >
-        <ArrowLeft size={18} /> Kembali ke {isCustomItem ? 'katalog pernah dicustom' : 'katalog'}
+        <ArrowLeft size={18} /> Kembali ke{' '}
+        {isCustomItem || isPreOrder ? 'daftar Pernah Dibuat' : 'katalog Ready di Toko'}
       </Link>
 
       <div className="mt-4 grid gap-8 md:grid-cols-2 lg:gap-12">
@@ -202,9 +215,17 @@ export default function ProductDetail() {
             </AnimatePresence>
 
             <div className="absolute left-3.5 top-3.5 flex flex-wrap gap-1.5">
-              {isCustomItem && (
+              {isCustomItem ? (
                 <span className="rounded-full border border-gold/50 bg-gold px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-espresso shadow-soft">
-                  Hasil Jadi Custom
+                  Pernah Dibuat (Custom)
+                </span>
+              ) : isReady ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-soft">
+                  <CheckCircle2 size={12} /> Ready di Toko
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-espresso/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gold-light shadow-soft">
+                  <Clock size={12} /> Pernah Dibuat · PO
                 </span>
               )}
               <span className="rounded-full border border-gold/40 bg-espresso/85 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-gold-light backdrop-blur-md">
@@ -294,7 +315,9 @@ export default function ProductDetail() {
         {/* ==================== INFO & TOMBOL PESAN ==================== */}
         <div>
           <div className="flex items-start justify-between gap-4">
-            <h1 className="font-heading text-3xl font-bold leading-tight text-espresso sm:text-4xl">{activeItem.name}</h1>
+            <h1 className="font-heading text-3xl font-bold leading-tight text-espresso sm:text-4xl">
+              {activeItem.name}
+            </h1>
             {!isCustomItem && !isOwner && (
               <button
                 onClick={() => toggleWishlist(product)}
@@ -315,18 +338,26 @@ export default function ProductDetail() {
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-sand px-3.5 py-1 text-sm font-bold text-teak">
-                <History size={14} /> Karya Custom Pelanggan · Harga Final via Owner
+                <History size={14} /> Pernah Dibuat (Custom) · Harga Final via Owner
               </span>
             </div>
           ) : (
             <>
               <p className="mt-3 text-3xl font-bold text-teak">{formatRupiah(product.price)}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${isSold ? 'bg-bark/10 text-bark' : 'bg-green-100 text-green-800'}`}>
-                  {isSold ? 'Terjual' : 'Tersedia'}
-                </span>
+                {isReady ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1 text-sm font-bold text-emerald-800">
+                    <CheckCircle2 size={14} /> Ready di Toko · Siap Antar
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1 text-sm font-bold text-amber-900">
+                    <Clock size={14} /> Pernah Dibuat · Pre-Order ±{product.productionTime || '2 bulan'}
+                  </span>
+                )}
                 {sold > 0 && (
-                  <span className="rounded-full bg-sand px-3 py-1 text-sm font-semibold text-teak">Sudah terjual {sold}×</span>
+                  <span className="rounded-full bg-sand px-3 py-1 text-sm font-semibold text-teak">
+                    Sudah terjual {sold}×
+                  </span>
                 )}
                 {avgRating && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 text-sm font-semibold text-teak">
@@ -334,9 +365,9 @@ export default function ProductDetail() {
                   </span>
                 )}
               </div>
-              {isSold && (
+              {isPreOrder && (
                 <p className="mt-3 text-[15px] text-muted">
-                  Unit ini sudah terjual, tetapi kamu tetap bisa memesannya lagi. Dibuat baru, estimasi ±{product.productionTime}.
+                  Model ini sudah pernah kami buat namun unit di showroom sedang kosong. Kamu tetap bisa memesannya — dibuatkan baru dengan estimasi ±{product.productionTime || '2 bulan'}.
                 </p>
               )}
             </>
@@ -348,21 +379,32 @@ export default function ProductDetail() {
             {specs.map(([Icon, label, value]) => (
               <div key={label} className="flex items-center justify-between gap-4 px-5 py-3.5">
                 <dt className="flex items-center gap-2.5 text-muted">
-                  <Icon size={19} className="text-wood" /> {label}
+                  <Icon size={19} className={isReady && label === 'Ketersediaan' ? 'text-emerald-600' : 'text-wood'} /> {label}
                 </dt>
-                <dd className="text-right font-medium text-bark">{value}</dd>
+                <dd className={`text-right font-medium ${isReady && label === 'Ketersediaan' ? 'font-bold text-emerald-700' : 'text-bark'}`}>
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
 
-          <div className="mt-5 flex items-start gap-3 rounded-xl bg-sand p-4">
-            <Info size={20} className="mt-0.5 shrink-0 text-teak" />
-            <p className="text-[15px] leading-relaxed text-bark">
-              {isCustomItem
-                ? 'Kamu bisa langsung memesan model ini tanpa mengatur ulang custom, atau ubah ukuran & warna kayu lewat Studio Custom.'
-                : 'Pesanan mendadak tidak dapat diterima. Mohon pesan sesuai estimasi pembuatan di atas.'}
-            </p>
-          </div>
+          {isReady ? (
+            <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/75 p-4">
+              <Truck size={20} className="mt-0.5 shrink-0 text-emerald-700" />
+              <p className="text-[15px] leading-relaxed text-emerald-950">
+                <strong>Barang Ready di Showroom!</strong> Kamu tidak perlu menunggu produksi ±2 bulan — cukup pesan sekarang dan atur jadwal pengantaran bersama Pak Nanang.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 flex items-start gap-3 rounded-xl bg-sand p-4">
+              <Info size={20} className="mt-0.5 shrink-0 text-teak" />
+              <p className="text-[15px] leading-relaxed text-bark">
+                {isCustomItem
+                  ? 'Model ini pernah dibuat sebelumnya (Pre-Order ±2 bulan). Kamu bisa langsung memesan model yang sama, atau ubah ukuran & warna kayu di Studio Custom.'
+                  : `Model ini dibuatkan baru secara Pre-Order (±${product.productionTime || '2 bulan'}). Pesanan mendadak belum dapat diterima agar kualitas kayu jati solid tetap terjaga.`}
+              </p>
+            </div>
+          )}
 
           {isOwner ? (
             <div className="mt-6 rounded-2xl border border-gold/40 bg-espresso p-5 text-cream shadow-soft">
@@ -372,7 +414,7 @@ export default function ProductDetail() {
               <p className="mt-1.5 text-sm text-cream/80">
                 Anda sedang meninjau tampilan halaman produk. Akun Owner tidak dapat mengajukan pemesanan.
               </p>
-              <Link to="/admin/products?tab=custom" className="btn-gold mt-4 w-full text-sm">
+              <Link to={isCustomItem ? '/admin/products?tab=custom' : '/admin/products'} className="btn-gold mt-4 w-full text-sm">
                 Kelola Katalog &amp; Karya di Dashboard Owner
               </Link>
             </div>
@@ -434,7 +476,7 @@ export default function ProductDetail() {
             <>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <button onClick={() => setShowOrder(true)} className="btn-primary btn-shimmer flex-1">
-                  <MessageCircle size={19} /> Pesan Sekarang
+                  <MessageCircle size={19} /> {isReady ? 'Pesan & Antar Sekarang' : 'Pesan Ulang (Pre-Order)'}
                 </button>
                 <button
                   type="button"
@@ -516,20 +558,20 @@ export default function ProductDetail() {
         </section>
       )}
 
-      {/* YANG PERNAH DICUSTOM DI JENIS YANG SAMA */}
+      {/* YANG PERNAH DIBUAT (CUSTOM) DI JENIS YANG SAMA */}
       {relatedCustom.length > 0 && (
         <section className="mt-16">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <span className="kicker">
-                <History size={12} className="text-gold-dark" /> Referensi Custom Sejenis
+                <History size={12} className="text-gold-dark" /> Referensi Pernah Dibuat
               </span>
               <h2 className="font-heading mt-1 text-2xl font-bold text-espresso">
-                Yang pernah dicustom di jenis {currentNormCat}
+                Model lain yang pernah dibuat di jenis {activeItem.category}
               </h2>
             </div>
-            <Link to={`/catalog?tab=custom&category=${encodeURIComponent(currentNormCat)}`} className="text-sm font-bold text-teak hover:underline">
-              Lihat semua di Katalog →
+            <Link to={`/catalog?tab=made&category=${encodeURIComponent(activeItem.category)}`} className="text-sm font-bold text-teak hover:underline">
+              Lihat semua di Pernah Dibuat →
             </Link>
           </div>
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -545,10 +587,12 @@ export default function ProductDetail() {
         </section>
       )}
 
-      {/* PRODUK KATALOG LAINNYA DI KATEGORI YANG SAMA */}
+      {/* PRODUK LAINNYA DI KATEGORI YANG SAMA */}
       {relatedProducts.length > 0 && (
         <section className="mt-14">
-          <h2 className="font-heading text-2xl font-bold text-espresso">Lainnya di katalog {currentNormCat}</h2>
+          <h2 className="font-heading text-2xl font-bold text-espresso">
+            Lainnya di kategori {activeItem.category}
+          </h2>
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {relatedProducts.map((p) => (
               <ProductCard key={p.id} product={p} />
