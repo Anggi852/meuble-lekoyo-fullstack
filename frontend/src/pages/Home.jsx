@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Reveal from '../components/Reveal';
@@ -23,6 +24,10 @@ import {
   ExternalLink,
   Navigation,
   Package,
+  Camera,
+  Map as MapIcon,
+  ZoomIn,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
@@ -58,10 +63,28 @@ const reachCities = [
   'Dumai',
 ];
 
+const landmarkPhotos = [
+  {
+    src: '/images/patokan-telkom.jpg',
+    title: 'Patokan Utama: Gedung Telkom Witel Jambi',
+    desc: "Posisi showroom Meuble Le'Koyo berada tepat di seberang kawasan Telkom Witel Jambi.",
+    objectPosition: 'center 62%',
+  },
+  {
+    src: '/images/patokan-jalan.jpg',
+    title: 'Akses Jalan Raya Jl. Sumantri Brojonegoro',
+    desc: 'Jalan utama dua arah yang lebar, mudah dijangkau mobil maupun armada angkut mebel.',
+    objectPosition: 'center 60%',
+  },
+];
+
 const categoryList = ['Meja', 'Kursi', 'Lemari', 'Cermin', 'Kamar Set'];
 
 export default function Home() {
   const { products, testimonials, faqs, openKoyoWith } = useApp();
+  const [locationTab, setLocationTab] = useState('map');
+  const [zoomLandmark, setZoomLandmark] = useState(null);
+
   const featured = products.filter((p) => p.featured).slice(0, 4);
   const hero = products.find((p) => p.featured) || products[0];
   const status = getShopStatus();
@@ -175,7 +198,7 @@ export default function Home() {
             <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
               Produk <span className="italic text-teak">unggulan</span> kami
             </h2>
-            <p className="mt-2 text-muted">Karya jati solid pilihan terbaik dari Meuble Le'Koyo Jambi.</p>
+            <p className="mt-2 text-muted">Karya jati solid pilihan terbaik dari Meuble Le&apos;Koyo Jambi.</p>
           </div>
           <Link to="/catalog" className="group inline-flex items-center gap-1.5 font-semibold text-teak transition hover:text-espresso">
             Lihat semua katalog <ArrowRight size={17} className="text-gold-dark transition group-hover:translate-x-1" />
@@ -190,7 +213,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ALUR PESAN + LINIMASA PENGERJAAN 2 BULAN (Hangat, Cerah, & Terstruktur Rapi) */}
+      {/* ALUR PESAN + LINIMASA PENGERJAAN 2 BULAN */}
       <section className="wood-grain-bg relative overflow-hidden border-y border-gold/25 bg-gradient-to-b from-sand/70 via-cream to-sand/55">
         <div className="section">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -236,7 +259,6 @@ export default function Home() {
             ))}
           </ol>
 
-          {/* Kartu Linimasa 3 Tahap Pengerjaan (±2 Bulan) — Rapi, Proporsional, Tanpa Panah Menggantung */}
           <div className="luxury-panel mt-7 overflow-hidden p-5 sm:mt-8 sm:p-7">
             <div className="flex flex-col gap-3 border-b border-line/80 pb-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-start gap-3.5">
@@ -257,7 +279,6 @@ export default function Home() {
               </span>
             </div>
 
-            {/* 3 Kolom Tahapan Simetris dengan Garis Penghubung Rapi di Desktop */}
             <div className="relative mt-6 grid gap-4 md:grid-cols-3 md:gap-6">
               <div
                 className="pointer-events-none absolute left-[16%] right-[16%] top-5 hidden h-[2px] bg-gradient-to-r from-gold/35 via-gold to-sage/50 md:block"
@@ -335,7 +356,7 @@ export default function Home() {
           <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
             Cerita dari <span className="italic text-teak">luar Jambi</span>
           </h2>
-          <p className="mt-2 text-muted">Pengalaman nyata pembeli furnitur jati Meuble Le'Koyo dari berbagai kota.</p>
+          <p className="mt-2 text-muted">Pengalaman nyata pembeli furnitur jati Meuble Le&apos;Koyo dari berbagai kota.</p>
         </div>
         <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {testimonials
@@ -426,7 +447,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* LOKASI SHOWROOM & GOOGLE MAPS */}
+      {/* LOKASI SHOWROOM, GOOGLE MAPS & PATOKAN LOKASI (2 FOTO) */}
       <section className="section !pt-2" id="lokasi">
         <div className="luxury-panel overflow-hidden p-5 sm:p-8">
           <div className="grid items-stretch gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-8">
@@ -450,6 +471,9 @@ export default function Home() {
                     <div>
                       <dt className="text-xs font-bold uppercase tracking-wider text-gold-dark">Alamat Lengkap</dt>
                       <dd className="mt-0.5 font-semibold leading-relaxed text-espresso">{STORE.address}</dd>
+                      <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-sand/90 px-2.5 py-1 text-xs font-semibold text-teak">
+                        Patokan: Seberang Gedung Telkom Witel Jambi
+                      </p>
                     </div>
                   </div>
 
@@ -506,24 +530,80 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Peta Google Maps Interaktif */}
-            <div className="relative min-h-[280px] overflow-hidden rounded-2xl border-2 border-gold/30 bg-sand shadow-soft sm:min-h-[360px]">
-              <iframe
-                title="Peta Lokasi Meuble Le'Koyo Jambi"
-                src={STORE.mapsEmbedUrl}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="h-full min-h-[280px] w-full border-0 sm:min-h-[360px]"
-                allowFullScreen
-              />
-              <a
-                href={STORE.mapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-white/95 px-3.5 py-1.5 text-xs font-bold text-espresso shadow-lift backdrop-blur-md transition hover:bg-espresso hover:text-cream"
-              >
-                <MapPin size={13} className="text-teak" /> Arahkan Rute <ExternalLink size={12} />
-              </a>
+            {/* Panel Kanan: Switcher Peta Google Maps & Patokan Lokasi (2 Foto) */}
+            <div className="flex flex-col overflow-hidden rounded-2xl border-2 border-gold/30 bg-sand/45 shadow-soft">
+              <div className="flex items-center gap-1.5 border-b border-gold/25 bg-cream/90 p-2">
+                <button
+                  type="button"
+                  onClick={() => setLocationTab('map')}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    locationTab === 'map'
+                      ? 'bg-espresso text-gold-light shadow-soft'
+                      : 'text-muted hover:bg-white/70 hover:text-espresso'
+                  }`}
+                >
+                  <MapIcon size={15} /> Peta Google Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLocationTab('landmark')}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    locationTab === 'landmark'
+                      ? 'bg-espresso text-gold-light shadow-soft'
+                      : 'text-muted hover:bg-white/70 hover:text-espresso'
+                  }`}
+                >
+                  <Camera size={15} /> Patokan Lokasi (2 Foto)
+                </button>
+              </div>
+
+              {locationTab === 'map' ? (
+                <div className="relative min-h-[300px] flex-1 bg-sand sm:min-h-[360px]">
+                  <iframe
+                    title="Peta Lokasi Meuble Le'Koyo Jambi"
+                    src={STORE.mapsEmbedUrl}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="h-full min-h-[300px] w-full border-0 sm:min-h-[360px]"
+                    allowFullScreen
+                  />
+                  <a
+                    href={STORE.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-white/95 px-3.5 py-1.5 text-xs font-bold text-espresso shadow-lift backdrop-blur-md transition hover:bg-espresso hover:text-cream"
+                  >
+                    <MapPin size={13} className="text-teak" /> Arahkan Rute <ExternalLink size={12} />
+                  </a>
+                </div>
+              ) : (
+                <div className="grid flex-1 gap-3 bg-white p-3 sm:p-4">
+                  {landmarkPhotos.map((ph) => (
+                    <button
+                      key={ph.src}
+                      type="button"
+                      onClick={() => setZoomLandmark(ph)}
+                      className="group relative overflow-hidden rounded-xl border border-line bg-cream text-left transition hover:border-gold"
+                    >
+                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-sand">
+                        <img
+                          src={ph.src}
+                          alt={ph.title}
+                          style={{ objectPosition: ph.objectPosition }}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-espresso/85 px-2.5 py-1 text-[11px] font-semibold text-gold-light backdrop-blur-sm">
+                          <ZoomIn size={12} /> Perbesar
+                        </span>
+                      </div>
+                      <div className="px-3.5 py-2.5">
+                        <p className="text-xs font-bold text-espresso sm:text-sm">{ph.title}</p>
+                        <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{ph.desc}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -567,6 +647,39 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Lightbox Perbesar Foto Patokan Lokasi */}
+      {zoomLandmark && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/85 p-4 backdrop-blur-sm"
+          onClick={() => setZoomLandmark(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-2xl border border-gold/40 bg-cream p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-4 px-1">
+              <div>
+                <p className="text-sm font-bold text-espresso">{zoomLandmark.title}</p>
+                <p className="text-xs text-muted">{zoomLandmark.desc}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomLandmark(null)}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand text-espresso hover:bg-espresso hover:text-gold-light"
+                aria-label="Tutup foto"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <img
+              src={zoomLandmark.src}
+              alt={zoomLandmark.title}
+              className="max-h-[75vh] w-auto rounded-xl object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
