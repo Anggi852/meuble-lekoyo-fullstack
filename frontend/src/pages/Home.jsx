@@ -83,18 +83,26 @@ export default function Home() {
   const [locationTab, setLocationTab] = useState('map');
   const [zoomLandmark, setZoomLandmark] = useState(null);
 
+  const safeProducts = useMemo(() => (Array.isArray(products) ? products : []), [products]);
+
   const categoryList = useMemo(() => {
     const preferred = [
-      'Meja',
-      'Kursi',
-      'Set Meja & Kursi',
+      'Set Ruang Tamu',
+      'Meja Makan',
       'Lemari',
-      'Meja Rias',
+      'Buffet',
+      'Kursi Sofa',
+      'Kursi',
+      'Meja',
+      'Meja & Kursi Custom',
       'Cermin',
-      'Tempat Tidur',
+      'Jam',
+      'Sketsel',
+      'Mimbar',
+      'Podium',
     ];
     const seen = new Map();
-    products.forEach((p) => {
+    safeProducts.forEach((p) => {
       const cat = String(p?.category || '').replace(/\s+/g, ' ').trim();
       if (cat && !seen.has(cat.toLowerCase())) {
         seen.set(cat.toLowerCase(), cat);
@@ -105,10 +113,11 @@ export default function Home() {
       const ib = preferred.findIndex((x) => x.toLowerCase() === b.toLowerCase());
       return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     });
-  }, [products]);
+  }, [safeProducts]);
 
-  const featured = products.filter((p) => p.featured).slice(0, 4);
-  const hero = products.find((p) => p.featured) || products[0];
+  const featuredOnly = safeProducts.filter((p) => p.featured);
+  const featured = (featuredOnly.length > 0 ? featuredOnly : safeProducts).slice(0, 4);
+  const hero = featuredOnly[0] || safeProducts[0];
   const status = getShopStatus();
 
   return (
@@ -153,88 +162,92 @@ export default function Home() {
       {/* PANGGUNG CONCIERGE PERCAKAPAN BERSAMA KOYO */}
       <ConversationalBar />
 
-      {/* KATEGORI EDITORIAL (DINAMIS) */}
-      <section className="section">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="kicker">Koleksi Kayu Jati Solid</span>
-            <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
-              Eksplorasi berdasarkan <span className="italic text-teak">kategori</span>
-            </h2>
-            <p className="mt-2 text-muted">Temukan karya jati terbaik untuk setiap ruang rumahmu.</p>
+      {/* KATEGORI EDITORIAL (DINAMIS DARI DASHBOARD OWNER) */}
+      {categoryList.length > 0 && (
+        <section className="section">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="kicker">Koleksi Kayu Jati Solid</span>
+              <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
+                Eksplorasi berdasarkan <span className="italic text-teak">kategori</span>
+              </h2>
+              <p className="mt-2 text-muted">Temukan karya jati terbaik untuk setiap ruang rumahmu.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openKoyoWith('Rekomendasi produk unggulan')}
+              className="btn-soft !min-h-[42px] !rounded-full !px-4 !py-2 text-sm"
+            >
+              <Sparkles size={15} className="text-gold-dark" /> Minta Koyo pilihkan
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => openKoyoWith('Rekomendasi produk unggulan')}
-            className="btn-soft !min-h-[42px] !rounded-full !px-4 !py-2 text-sm"
-          >
-            <Sparkles size={15} className="text-gold-dark" /> Minta Koyo pilihkan
-          </button>
-        </div>
 
-        <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-          {categoryList.map((cat, i) => {
-            const list = products.filter(
-              (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
-            );
-            return (
-              <Reveal key={cat} delay={i * 0.06}>
-                <Link
-                  to={`/catalog?tab=catalog&category=${encodeURIComponent(cat)}`}
-                  className="card-alive group relative block overflow-hidden border-gold/25"
-                >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-sand sm:aspect-[4/5]">
-                    {list[0] && (
-                      <ResponsiveImage
-                        src={list[0].image}
-                        alt={cat}
-                        widths={[360, 560, 800]}
-                        sizes="(max-width: 767px) 46vw, 20vw"
-                        defaultWidth={560}
-                        className="h-full w-full object-cover object-center transition duration-700 ease-out group-hover:scale-105 md:group-hover:scale-110"
-                      />
-                    )}
-                    <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-white/25 transition duration-300 group-hover:border-gold-light/65" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/20 to-transparent" />
-                    <span className="absolute right-3.5 top-3.5 rounded-full border border-gold/40 bg-espresso/80 px-2.5 py-0.5 text-[11px] font-bold text-gold-light backdrop-blur-md">
-                      {list.length} item
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 p-4 text-cream">
-                      <h3 className="font-heading text-xl font-bold">{cat}</h3>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-gold-light/90 transition group-hover:text-gold-light">
-                        Lihat <ArrowRight size={13} className="transition group-hover:translate-x-1" />
-                      </p>
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+            {categoryList.map((cat, i) => {
+              const list = safeProducts.filter(
+                (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
+              );
+              return (
+                <Reveal key={cat} delay={i * 0.06}>
+                  <Link
+                    to={`/catalog?tab=catalog&category=${encodeURIComponent(cat)}`}
+                    className="card-alive group relative block overflow-hidden border-gold/25"
+                  >
+                    <div className="relative aspect-[4/3] overflow-hidden bg-sand sm:aspect-[4/5]">
+                      {list[0]?.image && (
+                        <ResponsiveImage
+                          src={list[0].image}
+                          alt={cat}
+                          widths={[360, 560, 800]}
+                          sizes="(max-width: 767px) 46vw, 20vw"
+                          defaultWidth={560}
+                          className="h-full w-full object-cover object-center transition duration-700 ease-out group-hover:scale-105 md:group-hover:scale-110"
+                        />
+                      )}
+                      <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-white/25 transition duration-300 group-hover:border-gold-light/65" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/20 to-transparent" />
+                      <span className="absolute right-3.5 top-3.5 rounded-full border border-gold/40 bg-espresso/80 px-2.5 py-0.5 text-[11px] font-bold text-gold-light backdrop-blur-md">
+                        {list.length} item
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 p-4 text-cream">
+                        <h3 className="font-heading text-xl font-bold">{cat}</h3>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-gold-light/90 transition group-hover:text-gold-light">
+                          Lihat <ArrowRight size={13} className="transition group-hover:translate-x-1" />
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              </Reveal>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* UNGGULAN */}
-      <section className="section !pt-2">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="kicker">Signature Collection</span>
-            <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
-              Produk <span className="italic text-teak">unggulan</span> kami
-            </h2>
-            <p className="mt-2 text-muted">Karya jati solid pilihan terbaik dari Meuble Le&apos;Koyo Jambi.</p>
+                  </Link>
+                </Reveal>
+              );
+            })}
           </div>
-          <Link to="/catalog" className="group inline-flex items-center gap-1.5 font-semibold text-teak transition hover:text-espresso">
-            Lihat semua katalog <ArrowRight size={17} className="text-gold-dark transition group-hover:translate-x-1" />
-          </Link>
-        </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {featured.map((product, i) => (
-            <Reveal key={product.id} delay={i * 0.08}>
-              <ProductCard product={product} />
-            </Reveal>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* UNGGULAN (DINAMIS DARI DASHBOARD OWNER) */}
+      {featured.length > 0 && (
+        <section className="section !pt-2">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="kicker">Signature Collection</span>
+              <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
+                Produk <span className="italic text-teak">unggulan</span> kami
+              </h2>
+              <p className="mt-2 text-muted">Karya jati solid pilihan terbaik dari Meuble Le&apos;Koyo Jambi.</p>
+            </div>
+            <Link to="/catalog" className="group inline-flex items-center gap-1.5 font-semibold text-teak transition hover:text-espresso">
+              Lihat semua katalog <ArrowRight size={17} className="text-gold-dark transition group-hover:translate-x-1" />
+            </Link>
+          </div>
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {featured.map((product, i) => (
+              <Reveal key={product.id} delay={i * 0.08}>
+                <ProductCard product={product} />
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ALUR PESAN + LINIMASA PENGERJAAN 2 BULAN */}
       <section className="wood-grain-bg relative overflow-hidden border-y border-gold/25 bg-gradient-to-b from-sand/70 via-cream to-sand/55">
