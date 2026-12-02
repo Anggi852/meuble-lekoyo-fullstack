@@ -24,7 +24,7 @@ export const openApiSpec = {
         type: 'object',
         required: ['url'],
         properties: {
-          url: { type: 'string', example: 'https://images.unsplash.com/photo-1617806118233-18e1de247200?w=800&q=80' },
+          url: { type: 'string', example: 'https://res.cloudinary.com/epsgu56t/image/upload/v1796224188/meuble-lekoyo/agy67qudscyyihyknazn.jpg' },
           label: { type: 'string', example: 'Tampak Depan' },
         },
       },
