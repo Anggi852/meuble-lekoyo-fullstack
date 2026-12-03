@@ -2672,6 +2672,7 @@ export default function Furniture3DPreview({
         fabric: [],
       },
     };
+    engineRef.current = engine;
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
 
