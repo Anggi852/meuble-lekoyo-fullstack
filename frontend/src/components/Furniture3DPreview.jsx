@@ -2057,14 +2057,16 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   const scale = Math.max(145, Math.min(195, Number(heightCm) || 170)) / 170;
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0xf0eae0,
-    roughness: 0.44,
+    color: 0x7b8188, // abu-batu arsitektur matte (jelas di Putih Duco maupun kayu gelap)
+    roughness: 0.62,
     metalness: 0.04,
+    envMapIntensity: 0.45,
   });
   const jointMat = new THREE.MeshStandardMaterial({
-    color: 0xd7cdc0,
-    roughness: 0.52,
+    color: 0x52575d, // sendi lebih gelap agar artikulasi tubuh terlihat tegas
+    roughness: 0.68,
     metalness: 0.05,
+    envMapIntensity: 0.4,
   });
 
   const shinLen = 0.42;
@@ -2236,8 +2238,8 @@ export default function Furniture3DPreview({
     const width = el.clientWidth || 420;
     const height = el.clientHeight || 320;
 
-    // Latar panggung studio hangat (mulus tanpa grid kasar)
-    const studioBg = 0xf2e8d8;
+    // Latar studio sedikit lebih hangat & otomatis lebih teduh saat memilih Putih Duco
+    const studioBg = finish === 'putih' ? 0xd9cbb6 : 0xe6dac8;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(studioBg);
 
@@ -2247,7 +2249,7 @@ export default function Furniture3DPreview({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.84;
 
     // Pencahayaan PBR Studio Environment (membuat kayu, cermin, & kuningan terasa hidup)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -2396,11 +2398,11 @@ export default function Furniture3DPreview({
     };
     applyCamera();
 
-    // Lampu utama studio + bayangan lembut presisi tinggi
-    const hemiLight = new THREE.HemisphereLight(0xfffaf2, 0xd8c7af, 0.72);
+    // Pencahayaan seimbang (tidak overexposed saat digabung RoomEnvironment)
+    const hemiLight = new THREE.HemisphereLight(0xfff9f0, 0xbda98e, 0.32);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff4e2, 1.35);
+    const dirLight = new THREE.DirectionalLight(0xfff3df, 0.92);
     const shadowBound = Math.max(2.2, maxDim * 1.15);
     dirLight.position.set(center.x + maxDim * 1.8, maxDim * 2.6 + 1.2, center.z + maxDim * 1.9);
     dirLight.target.position.copy(center);
@@ -2417,24 +2419,30 @@ export default function Furniture3DPreview({
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xf3f7ff, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xeef4ff, 0.22);
     rimLight.position.set(center.x - maxDim * 1.6, maxDim * 1.5, center.z - maxDim * 1.8);
     scene.add(rimLight);
 
-    // Lantai studio krem mulus + contact shadow lembut tanpa garis grid
+    // Lantai studio sedikit lebih redup agar tidak memantul jadi putih silau
+    const floorColor = finish === 'putih' ? 0xc7b69f : 0xd8cab4;
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(maxDim * 20, maxDim * 20),
-      new THREE.MeshStandardMaterial({ color: studioBg, roughness: 0.96, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        color: floorColor,
+        roughness: 0.96,
+        metalness: 0,
+        envMapIntensity: 0.22,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(center.x, 0, center.z);
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Bayangan lantai lembut tambahan
+    // Bayangan lantai dipertegas supaya furnitur & kaki orang terasa menapak
     const shadowOverlay = new THREE.Mesh(
       new THREE.PlaneGeometry(maxDim * 12, maxDim * 12),
-      new THREE.ShadowMaterial({ opacity: 0.14, color: 0x3a2818 }),
+      new THREE.ShadowMaterial({ opacity: 0.26, color: 0x3a2818 }),
     );
     shadowOverlay.rotation.x = -Math.PI / 2;
     shadowOverlay.position.set(center.x, 0.001, center.z);
