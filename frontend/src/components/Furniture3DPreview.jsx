@@ -13,40 +13,282 @@ function getCushionHex(colorKey) {
   return found ? found.hex : '#EBE0CC';
 }
 
-/* ================================================================== */
-/* TEKSTUR PROSEDURAL (SERAT JATI, CERMIN TERANG, ROTAN, KAIN JOK)    */
-/* ================================================================== */
-function createWoodTexture(baseHex, grainHex) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
+function shadeHex(hex, amt) {
+  const clean = hex.replace('#', '');
+  const n = parseInt(clean, 16);
+  const clamp = (v) => Math.max(0, Math.min(255, v + amt));
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    .map((v) => clamp(v).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
 
+function detectLainnyaKind(name = '') {
+  const s = String(name).toLowerCase();
+  if (/(mimbar|podium|khotbah|khutbah|ceramah|pidato)/.test(s)) return 'mimbar';
+  if (/(gazebo|saung|pendopo|bale)/.test(s)) return 'gazebo';
+  if (/(kasir|bar|kafe|cafe|kopi|resepsionis|counter|resepsi)/.test(s)) return 'kasir';
+  if (/(rak|buku|display|sepatu|pajang|etalase|perpustakaan)/.test(s)) return 'rak';
+  if (/(tingkat|susun|bunk|ranjang\s?anak)/.test(s)) return 'dipan_tingkat';
+  if (/(tangga|railing|undak)/.test(s)) return 'tangga';
+  return 'kabinet';
+}
+
+function isSittableFurniture(type, opts) {
+  if (SITTABLE_TYPES.has(type)) return true;
+  if (type === 'lainnya') {
+    const kind = detectLainnyaKind(opts?.jenisBebas);
+    return kind === 'gazebo' || kind === 'dipan_tingkat';
+  }
+  return false;
+}
+
+/* ================================================================== */
+/* TEKSTUR PROSEDURAL: SERAT JATI, UKIRAN JEPARA + BUMP MAP, CERMIN   */
+/* ================================================================== */
+function paintWoodBase(ctx, w, h, baseHex, grainHex) {
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
   ctx.strokeStyle = grainHex;
-  ctx.globalAlpha = 0.24;
-  for (let y = 2; y < 256; y += 5) {
+  ctx.globalAlpha = 0.22;
+  for (let y = 2; y < h; y += 5) {
     ctx.lineWidth = 1 + ((y * 7) % 3) * 0.45;
     ctx.beginPath();
     ctx.moveTo(0, y);
-    for (let x = 0; x <= 256; x += 32) {
+    for (let x = 0; x <= w; x += 32) {
       const wave = Math.sin((x + y * 2) * 0.035) * 2.2;
       ctx.lineTo(x, y + wave);
     }
     ctx.stroke();
   }
-  ctx.globalAlpha = 0.08;
+  ctx.globalAlpha = 0.07;
   ctx.fillStyle = '#ffffff';
-  for (let y = 0; y < 256; y += 24) {
-    ctx.fillRect(0, y, 256, 5);
+  for (let y = 0; y < h; y += 24) {
+    ctx.fillRect(0, y, w, 4);
   }
+  ctx.restore();
+}
+
+function createWoodTexture(baseHex, grainHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  paintWoodBase(ctx, 256, 256, baseHex, grainHex);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// Relief Ukiran Jepara Panel (bingkai cekung + ornamen sudut + medali bunga & sulur daun)
+function createCarvedPanelTextures(baseHex, grainHex) {
+  const size = 256;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+
+  const darkTone = shadeHex(baseHex, -42);
+  const lightTone = shadeHex(baseHex, 34);
+
+  paintWoodBase(ctx, size, size, baseHex, grainHex);
+  bctx.fillStyle = '#787878';
+  bctx.fillRect(0, 0, size, size);
+
+  const drawCarving = (targetCtx, strokeDark, strokeLight, fillLeaf, isBump) => {
+    targetCtx.save();
+    // Bingkai profil ukiran
+    targetCtx.strokeStyle = strokeDark;
+    targetCtx.lineWidth = 6;
+    targetCtx.strokeRect(14, 14, size - 28, size - 28);
+    targetCtx.strokeStyle = strokeLight;
+    targetCtx.lineWidth = 2.5;
+    targetCtx.strokeRect(20, 20, size - 40, size - 40);
+
+    // Ornamen sulur di 4 sudut panel
+    const corners = [
+      [26, 26, 1, 1],
+      [size - 26, 26, -1, 1],
+      [26, size - 26, 1, -1],
+      [size - 26, size - 26, -1, -1],
+    ];
+    corners.forEach(([cx, cy, sx, sy]) => {
+      targetCtx.save();
+      targetCtx.translate(cx, cy);
+      targetCtx.scale(sx, sy);
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, 0);
+      targetCtx.lineTo(36, 0);
+      targetCtx.quadraticCurveTo(22, 8, 18, 18);
+      targetCtx.quadraticCurveTo(8, 22, 0, 36);
+      targetCtx.closePath();
+      targetCtx.fillStyle = fillLeaf;
+      targetCtx.fill();
+      targetCtx.strokeStyle = strokeDark;
+      targetCtx.lineWidth = 2.4;
+      targetCtx.stroke();
+      targetCtx.restore();
+    });
+
+    // Medali bunga & sulur daun Jepara di tengah panel
+    targetCtx.translate(size / 2, size / 2);
+
+    // Sulur kiri-kanan & atas-bawah simetris
+    [-1, 1].forEach((dirX) => {
+      [-1, 1].forEach((dirY) => {
+        targetCtx.save();
+        targetCtx.scale(dirX, dirY);
+        targetCtx.beginPath();
+        targetCtx.moveTo(10, 12);
+        targetCtx.bezierCurveTo(34, 46, 68, 42, 68, 18);
+        targetCtx.bezierCurveTo(68, 4, 48, 2, 42, 14);
+        targetCtx.strokeStyle = strokeDark;
+        targetCtx.lineWidth = isBump ? 7 : 6;
+        targetCtx.lineCap = 'round';
+        targetCtx.stroke();
+
+        targetCtx.strokeStyle = strokeLight;
+        targetCtx.lineWidth = isBump ? 4 : 3.2;
+        targetCtx.stroke();
+        targetCtx.restore();
+      });
+    });
+
+    // 8 kelopak bunga teratai tengah
+    for (let i = 0; i < 8; i += 1) {
+      targetCtx.save();
+      targetCtx.rotate((i * Math.PI) / 4);
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -10);
+      targetCtx.bezierCurveTo(14, -26, 14, -46, 0, -56);
+      targetCtx.bezierCurveTo(-14, -46, -14, -26, 0, -10);
+      targetCtx.closePath();
+      targetCtx.fillStyle = fillLeaf;
+      targetCtx.fill();
+      targetCtx.strokeStyle = strokeDark;
+      targetCtx.lineWidth = 2.5;
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    // Putik tengah pahatan kayu
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, 11, 0, Math.PI * 2);
+    targetCtx.fillStyle = strokeDark;
+    targetCtx.fill();
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, 6, 0, Math.PI * 2);
+    targetCtx.fillStyle = strokeLight;
+    targetCtx.fill();
+    targetCtx.restore();
+  };
+
+  drawCarving(ctx, darkTone, lightTone, shadeHex(baseHex, 20), false);
+  drawCarving(bctx, '#202020', '#f0f0f0', '#d0d0d0', true);
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  return { map, bumpMap };
+}
+
+// Relief Pita Sulur Daun Horizontal (untuk apron meja, pintu buffet, kepala ranjang, lisplang gazebo)
+function createCarvedBorderTextures(baseHex, grainHex) {
+  const w = 512;
+  const h = 128;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = w;
+  colorCanvas.height = h;
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bctx = bumpCanvas.getContext('2d');
+
+  const darkTone = shadeHex(baseHex, -42);
+  const lightTone = shadeHex(baseHex, 34);
+
+  paintWoodBase(ctx, w, h, baseHex, grainHex);
+  bctx.fillStyle = '#787878';
+  bctx.fillRect(0, 0, w, h);
+
+  const drawScroll = (targetCtx, strokeDark, strokeLight, fillLeaf) => {
+    targetCtx.save();
+    targetCtx.strokeStyle = strokeDark;
+    targetCtx.lineWidth = 4;
+    targetCtx.strokeRect(8, 10, w - 16, h - 20);
+
+    targetCtx.translate(w / 2, h / 2);
+
+    // Sulur simetris memanjang kiri & kanan
+    [-1, 1].forEach((dir) => {
+      targetCtx.save();
+      targetCtx.scale(dir, 1);
+      targetCtx.beginPath();
+      targetCtx.moveTo(22, 0);
+      targetCtx.bezierCurveTo(50, -38, 92, -38, 114, -4);
+      targetCtx.bezierCurveTo(132, 22, 168, 22, 188, -6);
+      targetCtx.bezierCurveTo(204, -26, 228, -22, 234, 0);
+      targetCtx.strokeStyle = strokeDark;
+      targetCtx.lineWidth = 9;
+      targetCtx.lineCap = 'round';
+      targetCtx.stroke();
+
+      targetCtx.strokeStyle = strokeLight;
+      targetCtx.lineWidth = 4.5;
+      targetCtx.stroke();
+
+      // Daun pahatan
+      [66, 148, 206].forEach((lx, idx) => {
+        const ly = idx % 2 === 0 ? -18 : 14;
+        targetCtx.beginPath();
+        targetCtx.ellipse(lx, ly, 16, 8, idx % 2 === 0 ? -0.45 : 0.45, 0, Math.PI * 2);
+        targetCtx.fillStyle = fillLeaf;
+        targetCtx.fill();
+        targetCtx.strokeStyle = strokeDark;
+        targetCtx.lineWidth = 2.5;
+        targetCtx.stroke();
+      });
+      targetCtx.restore();
+    });
+
+    // Bunga ukir di tengah
+    for (let i = 0; i < 6; i += 1) {
+      targetCtx.save();
+      targetCtx.rotate((i * Math.PI) / 3);
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, -18, 7, 14, 0, 0, Math.PI * 2);
+      targetCtx.fillStyle = fillLeaf;
+      targetCtx.fill();
+      targetCtx.strokeStyle = strokeDark;
+      targetCtx.lineWidth = 2.2;
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, 7, 0, Math.PI * 2);
+    targetCtx.fillStyle = strokeDark;
+    targetCtx.fill();
+    targetCtx.restore();
+  };
+
+  drawScroll(ctx, darkTone, lightTone, shadeHex(baseHex, 22));
+  drawScroll(bctx, '#202020', '#f0f0f0', '#d2d2d2');
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  return { map, bumpMap };
 }
 
 function createMirrorTexture() {
@@ -62,7 +304,6 @@ function createMirrorTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Kilau refleksi diagonal seperti kaca asli
   ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
   ctx.beginPath();
   ctx.moveTo(28, 0);
@@ -126,7 +367,7 @@ function createFabricTexture(baseHex) {
   ctx.fillRect(0, 0, 128, 128);
   ctx.fillStyle = 'rgba(0,0,0,0.06)';
   for (let y = 0; y < 128; y += 4) {
-    for (let x = (y % 8 === 0 ? 0 : 2); x < 128; x += 4) {
+    for (let x = y % 8 === 0 ? 0 : 2; x < 128; x += 4) {
       ctx.fillRect(x, y, 2, 2);
     }
   }
@@ -139,7 +380,7 @@ function createFabricTexture(baseHex) {
 }
 
 /* ================================================================== */
-/* GEOMETRI BENTUK KHUSUS: ARCH, OVAL, MAHKOTA UKIR JEPARA 3D         */
+/* GEOMETRI KHUSUS: ARCH, OVAL, MAHKOTA UKIRAN KAYU JEPARA 3D         */
 /* ================================================================== */
 function createArchShape(w, h) {
   const r = Math.min(w / 2, h * 0.46);
@@ -169,37 +410,64 @@ function createRectShape(w, h) {
   return shape;
 }
 
-function createJeparaCrestMesh(width, height, depth, mat, accentMat) {
+// Mahkota Ukiran Jepara 3D berlapis kayu pahatan (senada warna kayu, bukan bola emas)
+function createJeparaCrestMesh(width, height, depth, mats) {
   const g = new THREE.Group();
   const hw = width / 2;
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw, 0);
-  shape.bezierCurveTo(-hw * 0.82, height * 0.08, -hw * 0.68, height * 0.56, -hw * 0.48, height * 0.46);
-  shape.bezierCurveTo(-hw * 0.3, height * 0.38, -hw * 0.22, height * 0.92, 0, height);
-  shape.bezierCurveTo(hw * 0.22, height * 0.92, hw * 0.3, height * 0.38, hw * 0.48, height * 0.46);
-  shape.bezierCurveTo(hw * 0.68, height * 0.56, hw * 0.82, height * 0.08, hw, 0);
-  shape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
+  const makeCrestShape = (sx, sy) => {
+    const s = new THREE.Shape();
+    s.moveTo(-hw * sx, 0);
+    s.bezierCurveTo(-hw * 0.84 * sx, height * 0.08 * sy, -hw * 0.68 * sx, height * 0.56 * sy, -hw * 0.48 * sx, height * 0.44 * sy);
+    s.bezierCurveTo(-hw * 0.28 * sx, height * 0.34 * sy, -hw * 0.2 * sx, height * 0.92 * sy, 0, height * sy);
+    s.bezierCurveTo(hw * 0.2 * sx, height * 0.92 * sy, hw * 0.28 * sx, height * 0.34 * sy, hw * 0.48 * sx, height * 0.44 * sy);
+    s.bezierCurveTo(hw * 0.68 * sx, height * 0.56 * sy, hw * 0.84 * sx, height * 0.08 * sy, hw * sx, 0);
+    s.closePath();
+    return s;
+  };
+
+  // Lapisan dasar mahkota kayu jati
+  const baseGeo = new THREE.ExtrudeGeometry(makeCrestShape(1, 1), {
     depth,
     bevelEnabled: true,
-    bevelThickness: Math.min(0.006, depth * 0.3),
+    bevelThickness: Math.min(0.006, depth * 0.28),
     bevelSize: Math.min(0.006, width * 0.012),
     bevelSegments: 2,
   });
-  geo.translate(0, 0, -depth / 2);
-  const base = new THREE.Mesh(geo, mat);
+  baseGeo.translate(0, 0, -depth / 2);
+  const base = new THREE.Mesh(baseGeo, mats.wood);
   base.castShadow = true;
   g.add(base);
 
-  // Relief bunga puncak tengah
-  const relief = new THREE.Mesh(
-    new THREE.SphereGeometry(Math.min(width * 0.09, height * 0.34), 14, 14),
-    accentMat,
-  );
-  relief.scale.set(1.1, 1.35, 0.45);
-  relief.position.set(0, height * 0.54, depth * 0.5);
-  g.add(relief);
+  // Lapisan relief pahatan dalam yang sedikit menonjol (warna kayu gelap + highlight kayu)
+  const innerGeo = new THREE.ExtrudeGeometry(makeCrestShape(0.76, 0.74), {
+    depth: depth * 0.4,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 1,
+  });
+  innerGeo.translate(0, height * 0.06, depth * 0.35);
+  const inner = new THREE.Mesh(innerGeo, mats.dark);
+  g.add(inner);
+
+  // Kuncup bunga teratai kayu di puncak tengah (senada kayu jati terang)
+  const budShape = new THREE.Shape();
+  const bw = Math.min(width * 0.075, height * 0.38);
+  const bh = height * 0.52;
+  budShape.moveTo(0, 0);
+  budShape.bezierCurveTo(bw, bh * 0.35, bw * 0.75, bh * 0.8, 0, bh);
+  budShape.bezierCurveTo(-bw * 0.75, bh * 0.8, -bw, bh * 0.35, 0, 0);
+  const budGeo = new THREE.ExtrudeGeometry(budShape, {
+    depth: depth * 0.28,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.002,
+    bevelSegments: 1,
+  });
+  budGeo.translate(0, height * 0.22, depth * 0.56);
+  const bud = new THREE.Mesh(budGeo, mats.woodLight);
+  g.add(bud);
 
   return g;
 }
@@ -226,7 +494,6 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
         ? createArchShape(innerW, innerH)
         : createRectShape(innerW, innerH);
 
-  // Bingkai depan berlubang (agar kaca benar-benar masuk ke dalam bingkai)
   const frameWithHole = outerShape.clone();
   frameWithHole.holes.push(innerShape);
   const frameGeo = new THREE.ExtrudeGeometry(frameWithHole, {
@@ -242,17 +509,14 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
   frameMesh.receiveShadow = true;
   g.add(frameMesh);
 
-  // Papan belakang kayu penutup
   const backGeo = new THREE.ExtrudeGeometry(outerShape, { depth: 0.012, bevelEnabled: false });
   backGeo.translate(0, 0, -depth / 2 - 0.006);
   const backMesh = new THREE.Mesh(backGeo, mats.dark);
   backMesh.castShadow = true;
   g.add(backMesh);
 
-  // Kaca cermin cerah di bagian tengah bingkai
   const glassGeo = new THREE.ExtrudeGeometry(innerShape, { depth: 0.008, bevelEnabled: false });
   glassGeo.translate(0, 0, depth * 0.14);
-  // Normalisasi UV agar tekstur kilau cermin tampil rapi di seluruh kaca
   const pos = glassGeo.attributes.position;
   const uv = glassGeo.attributes.uv;
   for (let i = 0; i < pos.count; i += 1) {
@@ -262,26 +526,28 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
   const glassMesh = new THREE.Mesh(glassGeo, mats.mirror);
   g.add(glassMesh);
 
-  // Mahkota Ukiran Jepara di puncak & ornamen sudut jika dipilih
   if (isCarved) {
     const crestH = Math.min(0.18, Math.max(0.1, w * 0.22));
     const crestW = bentuk === 'Oval' ? w * 0.64 : bentuk === 'Lengkung (Arch)' ? w * 0.72 : w * 0.92;
-    const crest = createJeparaCrestMesh(crestW, crestH, 0.036, mats.wood, mats.gold);
+    const crest = createJeparaCrestMesh(crestW, crestH, 0.036, mats);
     const crestY = bentuk === 'Persegi' ? h / 2 - 0.008 : h / 2 - crestH * 0.22;
     crest.position.set(0, crestY, 0.004);
     g.add(crest);
 
-    // Ornamen sudut bawah untuk Persegi / Arch
-    if (bentuk !== 'Oval') {
+    if (bentuk === 'Oval') {
+      const botCrest = createJeparaCrestMesh(w * 0.52, crestH * 0.65, 0.03, mats);
+      botCrest.scale.y = -1;
+      botCrest.position.set(0, -h / 2 + crestH * 0.16, 0.004);
+      g.add(botCrest);
+    } else {
       [-1, 1].forEach((sx) => {
-        const corner = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.02), mats.dark);
-        corner.position.set(sx * (w / 2 - 0.035), -h / 2 + 0.035, depth / 2);
+        const corner = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.068, 0.016), mats.woodLight);
+        corner.position.set(sx * (w / 2 - 0.038), -h / 2 + 0.038, depth / 2);
         g.add(corner);
       });
     }
   }
 
-  // Lampu LED hangat di belakang bingkai
   if (led) {
     const haloShape =
       bentuk === 'Oval'
@@ -289,14 +555,10 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
         : bentuk === 'Lengkung (Arch)'
           ? createArchShape(w + 0.09, h + 0.09)
           : createRectShape(w + 0.09, h + 0.09);
-    const haloGeo = new THREE.ShapeGeometry(haloShape);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xfde68a,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
+    const halo = new THREE.Mesh(
+      new THREE.ShapeGeometry(haloShape),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+    );
     halo.position.z = -depth / 2 - 0.015;
     g.add(halo);
   }
@@ -305,7 +567,7 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
 }
 
 /* ================================================================== */
-/* KOMPONEN MODULAR FURNITUR 3D (KURSI, SOFA, MEJA, LEMARI, RIAS)     */
+/* KOMPONEN MODULAR FURNITUR 3D                                       */
 /* ================================================================== */
 function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   const g = new THREE.Group();
@@ -318,9 +580,8 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   const isCarved = opts.ukiran === 'Ukiran Jepara';
   const sandaran = opts.sandaran || 'Jeruji';
 
-  // 4 kaki
   const legGeo = isCarved
-    ? new THREE.CylinderGeometry(postW * 0.55, postW * 0.36, legH, 10)
+    ? new THREE.CylinderGeometry(postW * 0.55, postW * 0.34, legH, 10)
     : new THREE.BoxGeometry(postW, legH, postW);
   [
     [-w / 2 + postW / 2, -d / 2 + postW / 2],
@@ -334,18 +595,19 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     g.add(leg);
   });
 
-  // Dudukan kayu + apron depan
   const seat = new THREE.Mesh(new THREE.BoxGeometry(w, seatThick, d), mats.wood);
   seat.position.set(0, legH + seatThick / 2, 0);
   seat.castShadow = true;
   seat.receiveShadow = true;
   g.add(seat);
 
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(w - 0.05, 0.055, d - 0.05), mats.dark);
-  apron.position.set(0, legH - 0.025, 0);
+  const apron = new THREE.Mesh(
+    new THREE.BoxGeometry(w - 0.05, 0.06, d - 0.05),
+    isCarved ? mats.carvedBorder : mats.dark,
+  );
+  apron.position.set(0, legH - 0.03, 0);
   g.add(apron);
 
-  // Jok busa
   const cushionH = hasJok ? 0.065 : 0;
   if (hasJok) {
     const cushion = new THREE.Mesh(new THREE.BoxGeometry(w - 0.03, cushionH, d - 0.04), mats.cushion);
@@ -355,7 +617,6 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     g.add(cushion);
   }
 
-  // Tiang sandaran belakang
   const backH = Math.max(0.28, h - seatH);
   const postGeo = new THREE.BoxGeometry(postW, backH, postW);
   [-1, 1].forEach((side) => {
@@ -371,12 +632,11 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   g.add(topRail);
 
   if (isCarved) {
-    const crest = createJeparaCrestMesh(w * 0.88, Math.min(0.14, w * 0.24), 0.036, mats.wood, mats.gold);
+    const crest = createJeparaCrestMesh(w * 0.88, Math.min(0.14, w * 0.24), 0.036, mats);
     crest.position.set(0, h - 0.008, -d / 2 + postW / 2);
     g.add(crest);
   }
 
-  // Isi sandaran: Jeruji / Panel Solid / Anyaman Rotan
   const innerW = Math.max(0.15, w - 2 * postW - 0.02);
   const innerH = Math.max(0.18, backH - 0.12);
   const innerY = seatH + 0.07 + innerH / 2;
@@ -396,16 +656,13 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     panel.castShadow = true;
     g.add(panel);
   } else {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(innerW, innerH, 0.03), mats.wood);
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW, innerH, 0.03),
+      isCarved ? mats.carvedPanel : mats.wood,
+    );
     panel.position.set(0, innerY, -d / 2 + postW / 2);
     panel.castShadow = true;
     g.add(panel);
-    if (isCarved) {
-      const med = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 16), mats.gold);
-      med.rotation.x = Math.PI / 2;
-      med.position.set(0, innerY, -d / 2 + postW / 2 + 0.018);
-      g.add(med);
-    }
   }
 
   if (hasArmrest) {
@@ -455,7 +712,10 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
     g.add(leg);
   });
 
-  const frameBase = new THREE.Mesh(new THREE.BoxGeometry(w, frameThick, d), mats.wood);
+  const frameBase = new THREE.Mesh(
+    new THREE.BoxGeometry(w, frameThick, d),
+    isCarved ? mats.carvedBorder : mats.wood,
+  );
   frameBase.position.set(0, legH + frameThick / 2, 0);
   frameBase.castShadow = true;
   frameBase.receiveShadow = true;
@@ -468,7 +728,7 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
   g.add(backFrame);
 
   if (isCarved) {
-    const crest = createJeparaCrestMesh(w * 0.62, 0.15, 0.045, mats.wood, mats.gold);
+    const crest = createJeparaCrestMesh(w * 0.62, 0.16, 0.045, mats);
     crest.position.set(0, h - 0.02, -d / 2 + 0.038);
     g.add(crest);
   }
@@ -500,7 +760,6 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
       g.add(backCush);
     }
   } else {
-    // Jika Tanpa Jok: jeruji kayu solid di sandaran belakang agar tidak polos
     const slats = Math.max(5, Math.round(innerW / 0.14));
     for (let i = 0; i < slats; i += 1) {
       const sx = -innerW / 2 + ((i + 0.5) * innerW) / slats;
@@ -526,7 +785,11 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   top.receiveShadow = true;
   g.add(top);
 
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, apronH, d - 0.12), mats.dark);
+  // Apron meja: jika Ukiran Jepara dan tanpa laci, tampilkan pita ukiran sulur Jepara kayu
+  const apron = new THREE.Mesh(
+    new THREE.BoxGeometry(w - 0.12, apronH, d - 0.12),
+    isCarved && opts.laci !== '2 Laci' ? mats.carvedBorder : mats.dark,
+  );
   apron.position.set(0, legH - apronH / 2, 0);
   apron.castShadow = true;
   g.add(apron);
@@ -535,18 +798,17 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     const dw = (w - 0.24) / 2 - 0.02;
     [-1, 1].forEach((side) => {
       const dx = side * (dw / 2 + 0.02);
-      const front = new THREE.Mesh(new THREE.BoxGeometry(dw, apronH - 0.025, 0.022), mats.wood);
+      const front = new THREE.Mesh(
+        new THREE.BoxGeometry(dw, apronH - 0.025, 0.022),
+        isCarved ? mats.carvedBorder : mats.wood,
+      );
       front.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.011);
       g.add(front);
 
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 12), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), mats.gold);
       knob.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.032);
       g.add(knob);
     });
-  } else if (isCarved) {
-    const ornament = new THREE.Mesh(new THREE.BoxGeometry(w * 0.45, apronH * 0.42, 0.02), mats.gold);
-    ornament.position.set(0, legH - apronH / 2, (d - 0.12) / 2 + 0.008);
-    g.add(ornament);
   }
 
   if (opts.kaki === 'Silang (X)') {
@@ -630,7 +892,7 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
   g.add(crown);
 
   if (isCarved) {
-    const crest = createJeparaCrestMesh(w * 0.85, 0.18, 0.045, mats.wood, mats.gold);
+    const crest = createJeparaCrestMesh(w * 0.85, 0.18, 0.045, mats);
     crest.position.set(0, h - 0.005, d / 2 - 0.02);
     g.add(crest);
   }
@@ -646,14 +908,13 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
 
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(doorW - 0.015, doorH, 0.024),
-      isMirror ? mats.mirror : mats.wood,
+      isMirror ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
     );
     door.position.set(dx, plinth + drawerH + 0.03 + doorH / 2, d / 2 + zOffset);
     door.castShadow = true;
     g.add(door);
 
-    // Bingkai profil pintu
-    if (!isMirror) {
+    if (!isMirror && !isCarved) {
       const trim = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.09, doorH - 0.14, 0.01), mats.dark);
       trim.position.set(dx, plinth + drawerH + 0.03 + doorH / 2, d / 2 + zOffset + 0.012);
       g.add(trim);
@@ -672,11 +933,14 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
     const dw = (w - 0.08) / 2;
     [-1, 1].forEach((side) => {
       const dx = side * (dw / 2);
-      const drawer = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.02, drawerH - 0.03, 0.025), mats.dark);
+      const drawer = new THREE.Mesh(
+        new THREE.BoxGeometry(dw - 0.02, drawerH - 0.03, 0.025),
+        isCarved ? mats.carvedBorder : mats.dark,
+      );
       drawer.position.set(dx, plinth + drawerH / 2, d / 2 + 0.012);
       g.add(drawer);
 
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), mats.gold);
       knob.position.set(dx, plinth + drawerH / 2, d / 2 + 0.032);
       g.add(knob);
     });
@@ -688,7 +952,15 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
 function makeVanityUnit({ w = 0.9, d = 0.46, isCarved = false, mats }) {
   const g = new THREE.Group();
   const tableH = 0.74;
-  g.add(makeTableMesh({ w, h: tableH, d, opts: { laci: '2 Laci', ukiran: isCarved ? 'Ukiran Jepara' : 'Polos' }, mats }));
+  g.add(
+    makeTableMesh({
+      w,
+      h: tableH,
+      d,
+      opts: { laci: '2 Laci', ukiran: isCarved ? 'Ukiran Jepara' : 'Polos' },
+      mats,
+    }),
+  );
   const mirror = makeMirrorUnit({
     w: 0.52,
     h: 0.7,
@@ -729,7 +1001,6 @@ function makeMimbarMesh({ w = 1.1, d = 0.95, h = 1.4, opts = {}, mats }) {
   body.castShadow = true;
   g.add(body);
 
-  // Pilar depan kiri-kanan
   [-1, 1].forEach((side) => {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, bodyH, 0.09), mats.dark);
     col.position.set(side * (bodyW / 2 + 0.02), 0.1 + bodyH / 2, d * 0.36);
@@ -737,22 +1008,19 @@ function makeMimbarMesh({ w = 1.1, d = 0.95, h = 1.4, opts = {}, mats }) {
     g.add(col);
   });
 
-  // Panel depan & ornamen ukir
-  const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.76, bodyH * 0.72, 0.02), mats.dark);
+  const frontPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(bodyW * 0.78, bodyH * 0.74, 0.022),
+    isCarved ? mats.carvedPanel : mats.dark,
+  );
   frontPanel.position.set(0, 0.1 + bodyH * 0.5, d * 0.41);
   g.add(frontPanel);
 
   if (isCarved) {
-    const crest = createJeparaCrestMesh(w * 0.82, 0.14, 0.035, mats.wood, mats.gold);
+    const crest = createJeparaCrestMesh(w * 0.82, 0.14, 0.035, mats);
     crest.position.set(0, h - 0.06, d * 0.41);
     g.add(crest);
-    const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 20), mats.gold);
-    medal.rotation.x = Math.PI / 2;
-    medal.position.set(0, 0.1 + bodyH * 0.52, d * 0.425);
-    g.add(medal);
   }
 
-  // Papan baca miring & mikrofon
   const lectern = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.05, d * 0.58), mats.wood);
   lectern.position.set(0, h - 0.04, d * 0.18);
   lectern.rotation.x = -0.18;
@@ -768,21 +1036,10 @@ function makeMimbarMesh({ w = 1.1, d = 0.95, h = 1.4, opts = {}, mats }) {
   return { mesh: g, stepH };
 }
 
-function detectLainnyaKind(name = '') {
-  const s = String(name).toLowerCase();
-  if (/(mimbar|podium|khotbah|khutbah|ceramah|pidato)/.test(s)) return 'mimbar';
-  if (/(gazebo|saung|pendopo|bale)/.test(s)) return 'gazebo';
-  if (/(kasir|bar|kafe|cafe|kopi|resepsionis|counter|resepsi)/.test(s)) return 'kasir';
-  if (/(rak|buku|display|sepatu|pajang|etalase|perpustakaan)/.test(s)) return 'rak';
-  if (/(tingkat|susun|bunk|ranjang\s?anak)/.test(s)) return 'dipan_tingkat';
-  if (/(tangga|railing|undak)/.test(s)) return 'tangga';
-  return 'kabinet';
-}
-
 /* ================================================================== */
-/* BUILDER UTAMA SCENE 3D (SINKRON 100% DENGAN SEMUA OPSI CUSTOM)     */
+/* BUILDER UTAMA SCENE 3D                                             */
 /* ================================================================== */
-function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) {
+function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
   const group = new THREE.Group();
   let sitSpot = null;
   let standSpot = { x: 1.0, y: 0, z: 0.15, rotY: 0 };
@@ -829,7 +1086,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       mirrorUnit.rotation.x = -0.12;
       group.add(mirrorUnit);
 
-      // Kaki penyangga belakang (kickstand) yang kokoh
       const standH = h * 0.78;
       [-1, 1].forEach((side) => {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.036, standH, 0.036), mats.dark);
@@ -847,7 +1103,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       mirrorUnit.position.set(0, 0.76 + h / 2, -0.18);
       group.add(mirrorUnit);
     } else {
-      // Cermin Dinding dengan papan dinding tipis di belakang
       const wallH = Math.max(h + 0.85, 2.1);
       const wall = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.9, wallH, 0.035),
@@ -869,11 +1124,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     group.add(makeWardrobeMesh({ w, h, d, opts, mats }));
     standSpot = { x: w / 2 + 0.48, y: 0, z: 0.15, rotY: 0 };
   } else if (type === 'kamar') {
-    // Sinkron 100% dengan getKamarLayout (Rias + Nakas + Ranjang + Nakas + Lemari)
     const { bw, headH, items, gap, totalWidth } = getKamarLayout(opts);
     const totalM = totalWidth / 100;
     const gapM = gap / 100;
-    const wallZ = -1.04; // Semua furnitur sejajar rapi di garis dinding belakang
+    const wallZ = -1.04;
     const isCarved = opts.headboard === 'Ukiran Jepara';
 
     let cursorX = -totalM / 2;
@@ -898,7 +1152,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         body.castShadow = true;
         nk.add(body);
 
-        const drawer = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.07, 0.16, 0.02), mats.dark);
+        const drawer = new THREE.Mesh(
+          new THREE.BoxGeometry(unitW - 0.07, 0.16, 0.02),
+          isCarved ? mats.carvedBorder : mats.dark,
+        );
         drawer.position.set(0, 0.34, 0.215);
         nk.add(drawer);
 
@@ -931,14 +1188,12 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         const bedG = new THREE.Group();
         bedG.position.set(cx, 0, wallZ + bedL / 2);
 
-        // Rangka dipan
         const frame = new THREE.Mesh(new THREE.BoxGeometry(unitW, frameH, bedL), mats.wood);
         frame.position.set(0, frameH / 2, 0);
         frame.castShadow = true;
         frame.receiveShadow = true;
         bedG.add(frame);
 
-        // Laci penyimpanan di bawah dipan (depan & samping agar jelas terlihat)
         if (opts.laciDipan) {
           const frontDw = (unitW - 0.2) / 2;
           [-1, 1].forEach((side) => {
@@ -957,7 +1212,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
           });
         }
 
-        // Kepala ranjang
         const head = new THREE.Mesh(new THREE.BoxGeometry(unitW + 0.04, headHM, 0.09), mats.wood);
         head.position.set(0, headHM / 2, -bedL / 2 + 0.045);
         head.castShadow = true;
@@ -968,12 +1222,18 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
           pad.position.set(0, frameH + 0.22 + (headHM - 0.56) / 2, -bedL / 2 + 0.1);
           bedG.add(pad);
         } else if (isCarved) {
-          const crest = createJeparaCrestMesh(unitW * 0.85, 0.22, 0.045, mats.wood, mats.gold);
+          const crest = createJeparaCrestMesh(unitW * 0.85, 0.22, 0.045, mats);
           crest.position.set(0, headHM - 0.01, -bedL / 2 + 0.045);
           bedG.add(crest);
+
+          const carvedStrip = new THREE.Mesh(
+            new THREE.BoxGeometry(bedM - 0.08, 0.24, 0.02),
+            mats.carvedBorder,
+          );
+          carvedStrip.position.set(0, headHM - 0.26, -bedL / 2 + 0.095);
+          bedG.add(carvedStrip);
         }
 
-        // Kasur, selimut, bantal
         const mattMat = new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.86 });
         const matt = new THREE.Mesh(new THREE.BoxGeometry(bedM, mattH, 1.96), mattMat);
         matt.position.set(0, frameH + mattH / 2, 0.02);
@@ -991,7 +1251,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         const pillowCount = bw <= 120 ? 1 : 2;
         for (let p = 0; p < pillowCount; p += 1) {
           const px = pillowCount === 1 ? 0 : (p === 0 ? -1 : 1) * (bedM * 0.24);
-          const pillow = new THREE.Mesh(new THREE.BoxGeometry(pillowCount === 1 ? bedM * 0.55 : bedM * 0.38, 0.12, 0.36), mattMat);
+          const pillow = new THREE.Mesh(
+            new THREE.BoxGeometry(pillowCount === 1 ? bedM * 0.55 : bedM * 0.38, 0.12, 0.36),
+            mattMat,
+          );
           pillow.position.set(px, frameH + mattH + 0.06, -0.68);
           pillow.castShadow = true;
           bedG.add(pillow);
@@ -1091,7 +1354,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     );
 
     const chairOpts = {
-      sandaran: 'Jeruji',
+      sandaran: opts.ukiran === 'Ukiran Jepara' ? 'Panel Solid' : 'Jeruji',
       ukiran: opts.ukiran,
       bantalan: opts.bantalan,
       warnaKain: opts.warnaKain,
@@ -1136,9 +1399,9 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     const baseH = 0.85;
     const upperH = 0.72;
     const isCarved = opts.gaya === 'Ukiran Jepara';
+    const isClassic = opts.gaya === 'Klasik Profil' || isCarved;
     const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf1ebe0, roughness: 0.24 });
 
-    // Backsplash dinding dapur
     const splash = new THREE.Mesh(
       new THREE.BoxGeometry(w, h - baseH, 0.03),
       new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.9 }),
@@ -1146,7 +1409,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     splash.position.set(0, baseH + (h - baseH) / 2, -d / 2 + 0.015);
     group.add(splash);
 
-    // Kabinet bawah + pintu-pintu
     const baseCab = new THREE.Mesh(new THREE.BoxGeometry(w, baseH - 0.04, d), mats.wood);
     baseCab.position.set(0, (baseH - 0.04) / 2, 0);
     baseCab.castShadow = true;
@@ -1158,7 +1420,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     counter.castShadow = true;
     group.add(counter);
 
-    // Kompor & keran air di atas meja dapur
     const stove = new THREE.Mesh(
       new THREE.BoxGeometry(0.54, 0.025, 0.36),
       new THREE.MeshStandardMaterial({ color: 0x262321, roughness: 0.35 }),
@@ -1177,11 +1438,15 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     const doorW = (w - 0.06) / doors;
     for (let i = 0; i < doors; i += 1) {
       const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
-      const bDoor = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.018, baseH - 0.12, 0.02), mats.dark);
-      bDoor.position.set(dx, (baseH - 0.05) / 2, d / 2 + 0.01);
+      const bDoor = new THREE.Mesh(
+        new THREE.BoxGeometry(doorW - 0.018, baseH - 0.12, 0.022),
+        isCarved ? mats.carvedPanel : isClassic ? mats.dark : mats.wood,
+      );
+      bDoor.position.set(dx, (baseH - 0.05) / 2, d / 2 + 0.011);
       group.add(bDoor);
+
       const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.015, 0.02), mats.gold);
-      hdl.position.set(dx, baseH - 0.16, d / 2 + 0.025);
+      hdl.position.set(dx, baseH - 0.16, d / 2 + 0.026);
       group.add(hdl);
     }
 
@@ -1195,22 +1460,28 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       const midDoor = Math.floor(doors / 2);
       for (let i = 0; i < doors; i += 1) {
         const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
+        const isGlass = i === midDoor;
         const uDoor = new THREE.Mesh(
-          new THREE.BoxGeometry(doorW - 0.018, upperH - 0.06, 0.02),
-          i === midDoor ? mats.mirror : mats.wood,
+          new THREE.BoxGeometry(doorW - 0.018, upperH - 0.06, 0.022),
+          isGlass ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
         );
-        uDoor.position.set(dx, h - upperH / 2, -d / 2 + uDepth + 0.01);
+        uDoor.position.set(dx, h - upperH / 2, -d / 2 + uDepth + 0.011);
         group.add(uDoor);
+
+        if (!isGlass && isClassic && !isCarved) {
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.08, upperH - 0.14, 0.01), mats.dark);
+          trim.position.set(dx, h - upperH / 2, -d / 2 + uDepth + 0.022);
+          group.add(trim);
+        }
       }
 
       if (isCarved) {
-        const crest = createJeparaCrestMesh(w * 0.58, 0.14, 0.035, mats.wood, mats.gold);
+        const crest = createJeparaCrestMesh(w * 0.58, 0.15, 0.035, mats);
         crest.position.set(0, h - 0.005, -d / 2 + uDepth);
         group.add(crest);
       }
     }
 
-    // Sayap Sudut L & Huruf U
     if (opts.bentuk === 'Sudut (L)' || opts.bentuk === 'Huruf U') {
       const wingL = Math.min(1.4, w * 0.48);
       const sides = opts.bentuk === 'Huruf U' ? [-1, 1] : [1];
@@ -1221,6 +1492,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         wing.castShadow = true;
         group.add(wing);
 
+        const wingDoor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.02, baseH - 0.14, wingL - 0.12),
+          isCarved ? mats.carvedBorder : mats.dark,
+        );
+        wingDoor.position.set(wx - side * (d / 2 + 0.01), (baseH - 0.05) / 2, d / 2 + wingL / 2);
+        group.add(wingDoor);
+
         const wingTop = new THREE.Mesh(new THREE.BoxGeometry(d + 0.04, 0.045, wingL + 0.02), marbleMat);
         wingTop.position.set(wx, baseH - 0.02, d / 2 + wingL / 2);
         group.add(wingTop);
@@ -1229,7 +1507,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
 
     if (opts.minibar) {
       const barW = Math.min(w * 0.58, 1.6);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.92, 0.5), mats.wood);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(barW, 0.92, 0.5),
+        isCarved ? mats.carvedBorder : mats.wood,
+      );
       bar.position.set(-w * 0.1, 0.46, d + 0.85);
       bar.castShadow = true;
       group.add(bar);
@@ -1245,6 +1526,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     const h = (Number(dims.h) || 68) / 100;
     const d = (Number(dims.d) || 45) / 100;
     const isBackdrop = opts.model === 'Backdrop TV + Rak';
+    const isCarved = opts.ukiran === 'Ukiran Jepara';
     const credH = isBackdrop ? 0.58 : Math.min(0.85, h);
     const cols = Math.max(3, Math.min(5, Math.round(w / 0.5)));
 
@@ -1254,21 +1536,22 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
     cred.receiveShadow = true;
     group.add(cred);
 
-    // Kaki buffet
     [-w / 2 + 0.06, w / 2 - 0.06].forEach((lx) => {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, d - 0.06), mats.dark);
       foot.position.set(lx, 0.04, 0);
       group.add(foot);
     });
 
-    // Pintu-pintu buffet
     const cw = (w - 0.08) / cols;
     for (let i = 0; i < cols; i += 1) {
       const dx = -w / 2 + 0.04 + (i + 0.5) * cw;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.02, credH - 0.16, 0.02), mats.dark);
-      door.position.set(dx, 0.08 + (credH - 0.08) / 2, d / 2 + 0.01);
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(cw - 0.02, credH - 0.16, 0.022),
+        isCarved ? mats.carvedPanel : mats.dark,
+      );
+      door.position.set(dx, 0.08 + (credH - 0.08) / 2, d / 2 + 0.011);
       group.add(door);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
       knob.position.set(dx, credH - 0.12, d / 2 + 0.03);
       group.add(knob);
     }
@@ -1280,7 +1563,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       back.castShadow = true;
       group.add(back);
 
-      // Kisi-kisi vertikal
       const slatCount = 14;
       for (let i = 0; i < slatCount; i += 1) {
         const sx = -w / 2 + 0.06 + (i * (w - 0.12)) / (slatCount - 1);
@@ -1297,7 +1579,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       group.add(tv);
     }
 
-    // Rak pajangan samping
     if (opts.rakPajang) {
       const rackH = isBackdrop ? Math.max(1.6, h) : Math.max(1.45, credH + 0.85);
       const rackW = 0.42;
@@ -1334,8 +1615,11 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         slat.castShadow = true;
         group.add(slat);
       }
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.07, 0.11), mats.dark);
-      topBar.position.set(0, h - 0.035, 0);
+      const topBar = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.04, 0.09, 0.11),
+        isCarved ? mats.carvedBorder : mats.dark,
+      );
+      topBar.position.set(0, h - 0.045, 0);
       group.add(topBar);
       const botBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.07, 0.11), mats.dark);
       botBar.position.set(0, 0.035, 0);
@@ -1351,7 +1635,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       }
     } else {
       const leaves = opts.model === 'Pintu 2 Daun' ? 2 : 1;
-      // Kusen pintu
       const kusen = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.11), mats.dark);
       kusen.position.set(0, h / 2, 0);
       kusen.castShadow = true;
@@ -1364,11 +1647,17 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         leaf.position.set(dx, (h - 0.04) / 2, 0.04);
         group.add(leaf);
 
-        const topPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.14, h * 0.42, 0.02), mats.dark);
+        const topPanel = new THREE.Mesh(
+          new THREE.BoxGeometry(leafW - 0.14, h * 0.42, 0.02),
+          isCarved ? mats.carvedPanel : mats.dark,
+        );
         topPanel.position.set(dx, h * 0.66, 0.065);
         group.add(topPanel);
 
-        const botPanel = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.14, h * 0.28, 0.02), mats.dark);
+        const botPanel = new THREE.Mesh(
+          new THREE.BoxGeometry(leafW - 0.14, h * 0.28, 0.02),
+          isCarved ? mats.carvedPanel : mats.dark,
+        );
         botPanel.position.set(dx, h * 0.24, 0.065);
         group.add(botPanel);
 
@@ -1382,7 +1671,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       }
 
       if (isCarved) {
-        const crest = createJeparaCrestMesh(w * 0.85, 0.2, 0.05, mats.wood, mats.gold);
+        const crest = createJeparaCrestMesh(w * 0.85, 0.2, 0.05, mats);
         crest.position.set(0, h - 0.01, 0.03);
         group.add(crest);
       }
@@ -1390,23 +1679,33 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
 
     standSpot = { x: w / 2 + 0.48, y: 0, z: 0.18, rotY: 0 };
   } else {
-    // BEBAS REQUEST (lainnya) — Mendukung semua replika 2D secara 3D!
+    // BEBAS REQUEST (lainnya)
     const kind = detectLainnyaKind(opts.jenisBebas);
     const w = (Number(dims.w) || 180) / 100;
     const d = (Number(dims.d) || 68) / 100;
     const h = (Number(dims.h) || 110) / 100;
+    const isCarved = opts.gaya === 'Ukiran Jepara';
 
     if (kind === 'mimbar') {
       const { mesh, stepH } = makeMimbarMesh({ w, d, h, opts, mats });
       group.add(mesh);
       standSpot = { x: 0, y: stepH, z: -d * 0.26, rotY: 0 };
     } else if (kind === 'gazebo') {
-      const deckY = 0.28;
-      const eaveY = h * 0.66;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), mats.wood);
-      deck.position.set(0, deckY, 0);
+      // Dek lantai gazebo setinggi 45 cm agar nyaman diduduki di tepi depan
+      const deckTopY = 0.45;
+      const deckThick = 0.12;
+      const eaveY = Math.max(deckTopY + 1.55, h * 0.66);
+
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, deckThick, d), mats.wood);
+      deck.position.set(0, deckTopY - deckThick / 2, 0);
       deck.castShadow = true;
+      deck.receiveShadow = true;
       group.add(deck);
+
+      // Rangka kolong dek & balok bawah
+      const underFrame = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.09, d - 0.12), mats.dark);
+      underFrame.position.set(0, deckTopY - deckThick - 0.045, 0);
+      group.add(underFrame);
 
       // 4 tiang soko + umpak batu
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.9 });
@@ -1416,58 +1715,124 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         [-w / 2 + 0.1, d / 2 - 0.1],
         [w / 2 - 0.1, d / 2 - 0.1],
       ].forEach(([px, pz]) => {
-        const stone = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.18), stoneMat);
-        stone.position.set(px, 0.06, pz);
+        const stone = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.2), stoneMat);
+        stone.position.set(px, 0.07, pz);
         group.add(stone);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, eaveY, 0.11), mats.wood);
-        post.position.set(px, eaveY / 2, pz);
+
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, eaveY - 0.1, 0.11), mats.wood);
+        post.position.set(px, 0.1 + (eaveY - 0.1) / 2, pz);
         post.castShadow = true;
         group.add(post);
       });
 
-      // Pagar 3 sisi (depan terbuka untuk akses masuk)
-      const railH = 0.45;
-      const backRail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.06, 0.05), mats.dark);
-      backRail.position.set(0, deckY + railH, -d / 2 + 0.1);
-      group.add(backRail);
+      // Pagar jeruji kayu di 3 sisi (belakang, kiri, kanan) agar sisi depan terbuka untuk duduk & tangga masuk
+      const railTopY = deckTopY + 0.48;
+      const addRailingRun = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const angle = Math.atan2(x2 - x1, z2 - z1);
+        const runG = new THREE.Group();
+        runG.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+        runG.rotation.y = angle;
+
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, len), mats.wood);
+        topRail.position.set(0, railTopY, 0);
+        topRail.castShadow = true;
+        runG.add(topRail);
+
+        const botRail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, len), mats.dark);
+        botRail.position.set(0, deckTopY + 0.06, 0);
+        runG.add(botRail);
+
+        const balCount = Math.max(4, Math.round(len / 0.18));
+        for (let i = 1; i < balCount; i += 1) {
+          const bz = -len / 2 + (i * len) / balCount;
+          const bal = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.42, 0.032), mats.dark);
+          bal.position.set(0, deckTopY + 0.27, bz);
+          bal.castShadow = true;
+          runG.add(bal);
+        }
+        group.add(runG);
+      };
+
+      addRailingRun(-w / 2 + 0.1, -d / 2 + 0.1, w / 2 - 0.1, -d / 2 + 0.1);
+      addRailingRun(-w / 2 + 0.1, -d / 2 + 0.1, -w / 2 + 0.1, d / 2 - 0.1);
+      addRailingRun(w / 2 - 0.1, -d / 2 + 0.1, w / 2 - 0.1, d / 2 - 0.1);
+
+      // Tangga masuk 2 anak tangga di sisi kanan depan (sisi kiri depan lapang untuk duduk)
+      const stairX = w * 0.24;
+      const stairW = Math.min(0.66, w * 0.34);
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(stairW, 0.15, 0.24), mats.dark);
+      step1.position.set(stairX, 0.075, d / 2 + 0.32);
+      step1.castShadow = true;
+      group.add(step1);
+
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(stairW, 0.3, 0.24), mats.wood);
+      step2.position.set(stairX, 0.15, d / 2 + 0.12);
+      step2.castShadow = true;
+      group.add(step2);
+
+      // Balok lisplang keliling di bawah atap (berukir Jepara jika dipilih)
+      const fasciaH = isCarved ? 0.18 : 0.12;
+      const fasciaMat = isCarved ? mats.carvedBorder : mats.dark;
+      const frontFascia = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, fasciaH, 0.05), fasciaMat);
+      frontFascia.position.set(0, eaveY - fasciaH / 2, d / 2 - 0.06);
+      group.add(frontFascia);
+      const backFascia = frontFascia.clone();
+      backFascia.position.z = -d / 2 + 0.06;
+      group.add(backFascia);
+
       [-1, 1].forEach((side) => {
-        const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, d - 0.2), mats.dark);
-        sideRail.position.set(side * (w / 2 - 0.1), deckY + railH, 0);
-        group.add(sideRail);
+        const sideFascia = new THREE.Mesh(new THREE.BoxGeometry(0.05, fasciaH, d + 0.06), fasciaMat);
+        sideFascia.position.set(side * (w / 2 - 0.06), eaveY - fasciaH / 2, 0);
+        group.add(sideFascia);
       });
 
-      // Atap Joglo limasan 2 tingkat
+      // Atap Joglo limasan 2 tingkat + mustaka puncak
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x874325, roughness: 0.78 });
+      const lowerRoofH = (h - eaveY) * 0.56;
+      const topRoofH = (h - eaveY) * 0.48;
       const lowerRoof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.82, h * 0.26, 4),
+        new THREE.ConeGeometry(Math.max(w, d) * 0.84, lowerRoofH, 4),
         roofMat,
       );
       lowerRoof.rotation.y = Math.PI / 4;
-      lowerRoof.position.set(0, eaveY + h * 0.12, 0);
+      lowerRoof.position.set(0, eaveY + lowerRoofH * 0.44, 0);
       lowerRoof.castShadow = true;
       group.add(lowerRoof);
 
       const topRoof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.42, h * 0.22, 4),
+        new THREE.ConeGeometry(Math.max(w, d) * 0.44, topRoofH, 4),
         roofMat,
       );
       topRoof.rotation.y = Math.PI / 4;
-      topRoof.position.set(0, eaveY + h * 0.26, 0);
+      topRoof.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.42, 0);
+      topRoof.castShadow = true;
       group.add(topRoof);
 
-      standSpot = { x: w / 2 + 0.65, y: 0, z: d / 2, rotY: 0 };
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 8), mats.gold);
+      finial.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.92, 0);
+      group.add(finial);
+
+      // Bisa diduduki di tepi kiri depan dek gazebo (menghadap depan, kaki rileks di tepi dek)!
+      sitSpot = { x: -w * 0.2, z: d / 2 - 0.18, seatY: deckTopY, rotY: 0 };
+      standSpot = { x: w / 2 + 0.6, y: 0, z: d * 0.35, rotY: 0 };
     } else if (kind === 'kasir') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.06, d), mats.wood);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h - 0.06, d),
+        isCarved ? mats.carvedBorder : mats.wood,
+      );
       body.position.set(0, (h - 0.06) / 2, 0);
       body.castShadow = true;
       group.add(body);
 
-      const slats = Math.max(8, Math.round(w / 0.12));
-      for (let i = 0; i < slats; i += 1) {
-        const sx = -w / 2 + 0.04 + (i * (w - 0.08)) / (slats - 1);
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.025, h - 0.12, 0.02), mats.dark);
-        slat.position.set(sx, (h - 0.06) / 2, d / 2 + 0.01);
-        group.add(slat);
+      if (!isCarved) {
+        const slats = Math.max(8, Math.round(w / 0.12));
+        for (let i = 0; i < slats; i += 1) {
+          const sx = -w / 2 + 0.04 + (i * (w - 0.08)) / (slats - 1);
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.025, h - 0.12, 0.02), mats.dark);
+          slat.position.set(sx, (h - 0.06) / 2, d / 2 + 0.01);
+          group.add(slat);
+        }
       }
 
       const top = new THREE.Mesh(
@@ -1477,7 +1842,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       top.position.set(0, h - 0.03, 0.02);
       group.add(top);
 
-      // Monitor kasir POS
       const monitor = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.22, 0.03),
         new THREE.MeshStandardMaterial({ color: 0x242120, roughness: 0.3 }),
@@ -1497,9 +1861,18 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         group.add(wall);
       });
       const cabH = h * 0.26;
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, cabH, d - 0.02), mats.wood);
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(w - 0.06, cabH, d - 0.02),
+        isCarved ? mats.carvedBorder : mats.wood,
+      );
       cab.position.set(0, cabH / 2, 0);
       group.add(cab);
+
+      if (isCarved) {
+        const crest = createJeparaCrestMesh(w * 0.85, 0.16, 0.04, mats);
+        crest.position.set(0, h - 0.01, d / 2 - 0.02);
+        group.add(crest);
+      }
 
       const bookColors = [0x8c3b2b, 0x3e5c48, 0xb8893a, 0x4a5b73];
       for (let s = 0; s < 5; s += 1) {
@@ -1532,12 +1905,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         post.castShadow = true;
         group.add(post);
       });
+      const lowerSeatY = 0.34 + 0.07 + 0.16;
       [0.34, h * 0.65].forEach((yLvl, idx) => {
         const frame = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.14, d - 0.04), mats.wood);
         frame.position.set(0, yLvl, 0);
         group.add(frame);
         const matt = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, 0.16, d - 0.12), mattMat);
-        matt.position.set(0, yLvl + 0.14, 0);
+        matt.position.set(0, yLvl + 0.15, 0);
         group.add(matt);
         if (idx === 1) {
           const guard = new THREE.Mesh(new THREE.BoxGeometry(w * 0.66, 0.06, 0.04), mats.dark);
@@ -1545,7 +1919,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
           group.add(guard);
         }
       });
-      // Tangga naik di sisi kanan depan
       [-0.14, 0.14].forEach((lx) => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, h * 0.72, 0.04), mats.dark);
         rail.position.set(w / 2 - 0.3 + lx, h * 0.36, d / 2 + 0.02);
@@ -1556,6 +1929,8 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
         rung.position.set(w / 2 - 0.3, (r * h * 0.68) / 4.5, d / 2 + 0.02);
         group.add(rung);
       }
+      // Bisa diduduki di tepi ranjang bawah sebelah kiri tangga
+      sitSpot = { x: -w * 0.18, z: d / 2 - 0.16, seatY: lowerSeatY, rotY: 0 };
       standSpot = { x: w / 2 + 0.52, y: 0, z: 0.2, rotY: 0 };
     } else if (kind === 'tangga') {
       const steps = 7;
@@ -1578,7 +1953,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       }
       standSpot = { x: -w / 2 - 0.52, y: 0, z: 0.25, rotY: 0 };
     } else {
-      // Kabinet custom serbaguna (rak atas terbuka + 2 pintu bawah)
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.1, d), mats.wood);
       body.position.set(0, 0.08 + (h - 0.1) / 2, 0);
       body.castShadow = true;
@@ -1587,10 +1961,18 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
       top.position.set(0, h, 0);
       group.add(top);
       [-1, 1].forEach((side) => {
-        const door = new THREE.Mesh(new THREE.BoxGeometry(w / 2 - 0.06, h * 0.55, 0.02), mats.dark);
-        door.position.set(side * (w / 4), h * 0.35, d / 2 + 0.01);
+        const door = new THREE.Mesh(
+          new THREE.BoxGeometry(w / 2 - 0.06, h * 0.55, 0.022),
+          isCarved ? mats.carvedPanel : mats.dark,
+        );
+        door.position.set(side * (w / 4), h * 0.35, d / 2 + 0.011);
         group.add(door);
       });
+      if (isCarved) {
+        const crest = createJeparaCrestMesh(w * 0.8, 0.15, 0.04, mats);
+        crest.position.set(0, h + 0.01, d / 2 - 0.02);
+        group.add(crest);
+      }
       standSpot = { x: w / 2 + 0.48, y: 0, z: 0.15, rotY: 0 };
     }
   }
@@ -1599,7 +1981,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, finish, sheen, mats }) 
 }
 
 /* ================================================================== */
-/* MANEKIN 3D ARTIKULASI (TINGGI 145–195 CM, BERDIRI / DUDUK PAS)     */
+/* MANEKIN 3D ARTIKULASI                                              */
 /* ================================================================== */
 function createPersonMannequin({ heightCm = 170, pose = 'standing', seatY = 0.46 }) {
   const root = new THREE.Group();
@@ -1697,19 +2079,21 @@ export default function Furniture3DPreview({
   initialHeight = 170,
 }) {
   const containerRef = useRef(null);
-  const orbitRef = useRef({ theta: 0.42, phi: 1.24, lastType: type });
+  const lainnyaKind = type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '';
+  const sceneKey = `${type}:${lainnyaKind}`;
+  const orbitRef = useRef({ theta: 0.42, phi: 1.24, lastKey: sceneKey });
 
-  const canSit = SITTABLE_TYPES.has(type);
+  const canSit = isSittableFurniture(type, opts);
   const [showPerson, setShowPerson] = useState(true);
   const [pose, setPose] = useState(canSit ? 'sitting' : 'standing');
   const [personHeight, setPersonHeight] = useState(Number(initialHeight) || 170);
 
   useEffect(() => {
-    setPose(SITTABLE_TYPES.has(type) ? 'sitting' : 'standing');
-    if (orbitRef.current.lastType !== type) {
-      orbitRef.current = { theta: 0.42, phi: 1.24, lastType: type };
+    setPose(canSit ? 'sitting' : 'standing');
+    if (orbitRef.current.lastKey !== sceneKey) {
+      orbitRef.current = { theta: 0.42, phi: 1.24, lastKey: sceneKey };
     }
-  }, [type]);
+  }, [sceneKey, canSit]);
 
   const effectivePose = canSit ? pose : 'standing';
 
@@ -1723,11 +2107,13 @@ export default function Furniture3DPreview({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf7f2ea);
 
-    // Siapkan material bertekstur prosedural
     const fin = getFinishObj(finish);
     const isGlossy = sheen === 'glossy';
     const woodTex = createWoodTexture(fin.color, fin.grain);
     const darkTex = createWoodTexture(fin.grain, '#23150c');
+    const woodLightTex = createWoodTexture(shadeHex(fin.color, 26), fin.color);
+    const carvedPanel = createCarvedPanelTextures(fin.color, fin.grain);
+    const carvedBorder = createCarvedBorderTextures(fin.color, fin.grain);
     const mirrorTex = createMirrorTexture();
     const rattanTex = createRattanTexture();
     const fabricTex = createFabricTexture(getCushionHex(opts?.warnaKain));
@@ -1738,10 +2124,29 @@ export default function Furniture3DPreview({
         roughness: isGlossy ? 0.24 : 0.62,
         metalness: isGlossy ? 0.1 : 0.03,
       }),
+      woodLight: new THREE.MeshStandardMaterial({
+        map: woodLightTex,
+        roughness: isGlossy ? 0.26 : 0.58,
+        metalness: isGlossy ? 0.08 : 0.03,
+      }),
       dark: new THREE.MeshStandardMaterial({
         map: darkTex,
         roughness: isGlossy ? 0.3 : 0.7,
         metalness: 0.05,
+      }),
+      carvedPanel: new THREE.MeshStandardMaterial({
+        map: carvedPanel.map,
+        bumpMap: carvedPanel.bumpMap,
+        bumpScale: 0.028,
+        roughness: isGlossy ? 0.3 : 0.6,
+        metalness: isGlossy ? 0.08 : 0.03,
+      }),
+      carvedBorder: new THREE.MeshStandardMaterial({
+        map: carvedBorder.map,
+        bumpMap: carvedBorder.bumpMap,
+        bumpScale: 0.025,
+        roughness: isGlossy ? 0.3 : 0.6,
+        metalness: isGlossy ? 0.08 : 0.03,
       }),
       mirror: new THREE.MeshStandardMaterial({
         map: mirrorTex,
@@ -1770,8 +2175,6 @@ export default function Furniture3DPreview({
       type,
       dims,
       opts,
-      finish,
-      sheen,
       mats,
     });
     subjectRoot.add(furniture);
@@ -1795,7 +2198,6 @@ export default function Furniture3DPreview({
     }
     scene.add(subjectRoot);
 
-    // Hitung bounding box otomatis agar kamera selalu pas membingkai seluruh furnitur + orang
     const box = new THREE.Box3().setFromObject(subjectRoot);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
@@ -1832,7 +2234,6 @@ export default function Furniture3DPreview({
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
-    // Pencahayaan studio hangat agar tekstur kayu & cermin cerah
     const hemiLight = new THREE.HemisphereLight(0xfffcf5, 0xd4c3a8, 1.2);
     scene.add(hemiLight);
 
@@ -1919,7 +2320,6 @@ export default function Furniture3DPreview({
       dom.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
 
-      // Bersihkan memori WebGL
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
@@ -1927,7 +2327,18 @@ export default function Furniture3DPreview({
           arr.forEach((m) => m.dispose());
         }
       });
-      [woodTex, darkTex, mirrorTex, rattanTex, fabricTex].forEach((t) => t.dispose());
+      [
+        woodTex,
+        darkTex,
+        woodLightTex,
+        carvedPanel.map,
+        carvedPanel.bumpMap,
+        carvedBorder.map,
+        carvedBorder.bumpMap,
+        mirrorTex,
+        rattanTex,
+        fabricTex,
+      ].forEach((t) => t.dispose());
       renderer.dispose();
     };
   }, [type, dims, opts, finish, sheen, showPerson, effectivePose, personHeight]);
