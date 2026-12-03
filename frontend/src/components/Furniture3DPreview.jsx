@@ -1715,16 +1715,30 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const doorW = (w - 0.06) / doors;
     for (let i = 0; i < doors; i += 1) {
       const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
+      const isLeftHinge = i % 2 === 0;
+      const hingeX = isLeftHinge ? dx - doorW / 2 : dx + doorW / 2;
+      const offsetX = isLeftHinge ? doorW / 2 : -doorW / 2;
+
+      const hingeG = new THREE.Group();
+      hingeG.position.set(hingeX, (baseH - 0.05) / 2, d / 2 + 0.011);
+
       const bDoor = new THREE.Mesh(
         rBox(doorW - 0.018, baseH - 0.12, 0.022, 0.006),
         isCarved ? mats.carvedPanel : isClassic ? mats.dark : mats.wood,
       );
-      bDoor.position.set(dx, (baseH - 0.05) / 2, d / 2 + 0.011);
-      group.add(bDoor);
+      bDoor.position.set(offsetX, 0, 0);
+      bDoor.castShadow = true;
+      hingeG.add(bDoor);
 
       const hdl = new THREE.Mesh(rBox(0.1, 0.015, 0.02, 0.005), mats.gold);
-      hdl.position.set(dx, baseH - 0.16, d / 2 + 0.026);
-      group.add(hdl);
+      hdl.position.set(offsetX, (baseH - 0.05) / 2 - 0.14, 0.015);
+      hingeG.add(hdl);
+
+      registerInteractive(hingeG, {
+        kind: 'hinge',
+        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+      });
+      group.add(hingeG);
     }
 
     if (opts.kabinetAtas) {
@@ -1738,18 +1752,32 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       for (let i = 0; i < doors; i += 1) {
         const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
         const isGlass = i === midDoor;
+        const isLeftHinge = i % 2 === 0;
+        const hingeX = isLeftHinge ? dx - doorW / 2 : dx + doorW / 2;
+        const offsetX = isLeftHinge ? doorW / 2 : -doorW / 2;
+
+        const hingeG = new THREE.Group();
+        hingeG.position.set(hingeX, h - upperH / 2, -d / 2 + uDepth + 0.011);
+
         const uDoor = new THREE.Mesh(
           rBox(doorW - 0.018, upperH - 0.06, 0.022, 0.006),
           isGlass ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
         );
-        uDoor.position.set(dx, h - upperH / 2, -d / 2 + uDepth + 0.011);
-        group.add(uDoor);
+        uDoor.position.set(offsetX, 0, 0);
+        uDoor.castShadow = true;
+        hingeG.add(uDoor);
 
         if (!isGlass && isClassic && !isCarved) {
           const trim = new THREE.Mesh(rBox(doorW - 0.08, upperH - 0.14, 0.01, 0.004), mats.dark);
-          trim.position.set(dx, h - upperH / 2, -d / 2 + uDepth + 0.022);
-          group.add(trim);
+          trim.position.set(offsetX, 0, 0.011);
+          hingeG.add(trim);
         }
+
+        registerInteractive(hingeG, {
+          kind: 'hinge',
+          amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+        });
+        group.add(hingeG);
       }
 
       if (isCarved) {
@@ -1823,15 +1851,31 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const cw = (w - 0.08) / cols;
     for (let i = 0; i < cols; i += 1) {
       const dx = -w / 2 + 0.04 + (i + 0.5) * cw;
+      const isLeftHinge = i % 2 === 0;
+      const hingeX = isLeftHinge ? dx - cw / 2 : dx + cw / 2;
+      const offsetX = isLeftHinge ? cw / 2 : -cw / 2;
+      const doorCenterY = 0.08 + (credH - 0.08) / 2;
+
+      const hingeG = new THREE.Group();
+      hingeG.position.set(hingeX, doorCenterY, d / 2 + 0.011);
+
       const door = new THREE.Mesh(
         rBox(cw - 0.02, credH - 0.16, 0.022, 0.006),
         isCarved ? mats.carvedPanel : mats.dark,
       );
-      door.position.set(dx, 0.08 + (credH - 0.08) / 2, d / 2 + 0.011);
-      group.add(door);
+      door.position.set(offsetX, 0, 0);
+      door.castShadow = true;
+      hingeG.add(door);
+
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
-      knob.position.set(dx, credH - 0.12, d / 2 + 0.03);
-      group.add(knob);
+      knob.position.set(offsetX, credH - 0.12 - doorCenterY, 0.019);
+      hingeG.add(knob);
+
+      registerInteractive(hingeG, {
+        kind: 'hinge',
+        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+      });
+      group.add(hingeG);
     }
 
     if (isBackdrop) {
@@ -1910,39 +1954,63 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       }
     } else {
       const leaves = opts.model === 'Pintu 2 Daun' ? 2 : 1;
-      const kusen = new THREE.Mesh(rBox(w, h, 0.11, 0.014), mats.dark);
-      kusen.position.set(0, h / 2, 0);
-      kusen.castShadow = true;
-      group.add(kusen);
+      const kusenT = 0.06;
 
-      const leafW = (w - 0.12) / leaves;
+      // Kusen berongga (tiang kiri, tiang kanan, ambang atas) agar tembus pandang saat pintu dibuka
+      [-1, 1].forEach((side) => {
+        const post = new THREE.Mesh(rBox(kusenT, h, 0.11, 0.012), mats.dark);
+        post.position.set(side * (w / 2 - kusenT / 2), h / 2, 0);
+        post.castShadow = true;
+        group.add(post);
+      });
+      const header = new THREE.Mesh(rBox(w, kusenT, 0.11, 0.012), mats.dark);
+      header.position.set(0, h - kusenT / 2, 0);
+      header.castShadow = true;
+      group.add(header);
+
+      const leafW = (w - kusenT * 2) / leaves;
+      const leafH = h - kusenT - 0.02;
       for (let i = 0; i < leaves; i += 1) {
-        const dx = -w / 2 + 0.06 + (i + 0.5) * leafW;
-        const leaf = new THREE.Mesh(rBox(leafW - 0.02, h - 0.08, 0.05, 0.01), mats.wood);
-        leaf.position.set(dx, (h - 0.04) / 2, 0.04);
-        group.add(leaf);
+        const dx = -w / 2 + kusenT + (i + 0.5) * leafW;
+        const isLeftHinge = leaves === 1 ? true : i === 0;
+        const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
+        const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
+
+        const hingeG = new THREE.Group();
+        hingeG.position.set(hingeX, leafH / 2 + 0.01, 0.02);
+
+        const leaf = new THREE.Mesh(rBox(leafW - 0.016, leafH, 0.05, 0.01), mats.wood);
+        leaf.position.set(offsetX, 0, 0);
+        leaf.castShadow = true;
+        hingeG.add(leaf);
 
         const topPanel = new THREE.Mesh(
           rBox(leafW - 0.14, h * 0.42, 0.02, 0.006),
           isCarved ? mats.carvedPanel : mats.dark,
         );
-        topPanel.position.set(dx, h * 0.66, 0.065);
-        group.add(topPanel);
+        topPanel.position.set(offsetX, h * 0.66 - (leafH / 2 + 0.01), 0.025);
+        hingeG.add(topPanel);
 
         const botPanel = new THREE.Mesh(
           rBox(leafW - 0.14, h * 0.28, 0.02, 0.006),
           isCarved ? mats.carvedPanel : mats.dark,
         );
-        botPanel.position.set(dx, h * 0.24, 0.065);
-        group.add(botPanel);
+        botPanel.position.set(offsetX, h * 0.24 - (leafH / 2 + 0.01), 0.025);
+        hingeG.add(botPanel);
 
         const handle = new THREE.Mesh(rBox(0.02, 0.18, 0.03, 0.007), mats.gold);
         handle.position.set(
-          leaves === 2 ? dx + (i === 0 ? leafW * 0.38 : -leafW * 0.38) : dx + leafW * 0.38,
-          h * 0.48,
-          0.08,
+          offsetX + (isLeftHinge ? leafW * 0.38 : -leafW * 0.38),
+          h * 0.48 - (leafH / 2 + 0.01),
+          0.04,
         );
-        group.add(handle);
+        hingeG.add(handle);
+
+        registerInteractive(hingeG, {
+          kind: 'hinge',
+          amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+        });
+        group.add(hingeG);
       }
 
       if (isCarved) {
