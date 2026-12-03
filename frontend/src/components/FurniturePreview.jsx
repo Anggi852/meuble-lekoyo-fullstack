@@ -2007,8 +2007,39 @@ export default function FurniturePreview({
       {type === 'kitchen' && <Kitchen {...common} />}
       {type === 'meja' && <Meja {...common} />}
       {type === 'kursi' && <Kursi {...common} />}
+      {type === 'sofa' && (
+        <Kursi
+          {...common}
+          dims={{ w: dims.w || 175, h: dims.h || 90 }}
+          o={{ ...opts, sandaran: 'Panel Solid', bantalan: 'Pakai Jok' }}
+        />
+      )}
       {type === 'lemari' && <Lemari {...common} />}
       {type === 'kamar' && <Kamar {...common} />}
+      {type === 'mimbar' && <MimbarReplica {...common} />}
+      {type === 'set_tamu' && (
+        <Kursi
+          {...common}
+          dims={{ w: 185, h: 94 }}
+          o={{ ...opts, sandaran: 'Panel Solid', armrest: true }}
+        />
+      )}
+      {type === 'set_makan' && (
+        <Meja
+          {...common}
+          dims={{
+            w: Number(opts.jumlahKursi || 6) >= 8 ? 220 : Number(opts.jumlahKursi || 6) >= 6 ? 180 : 135,
+            d: 90,
+            h: 76,
+          }}
+          o={{
+            kaki: opts.ukiran === 'Ukiran Jepara' ? 'Ukir Klasik' : 'Minimalis Kotak',
+            ukiran: opts.ukiran,
+            laci: 'Tanpa Laci',
+            rakBawah: false,
+          }}
+        />
+      )}
       {type === 'buffet' && <Buffet {...common} />}
       {type === 'partisi' && <Partisi {...common} />}
       {type === 'cermin' && <Cermin {...common} />}
