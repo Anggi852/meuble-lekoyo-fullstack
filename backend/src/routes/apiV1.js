@@ -126,26 +126,13 @@ router.put(
 );
 
 /* -------------------- AUTH (OWNER & CUSTOMER GOOGLE) -------------------- */
-router.post(
-  '/auth/login',
-  loginRateLimiter,
-  validate(loginSchema),
-  asyncHandler(async (req, res) => {
-    if (req.body.password !== env.adminPassword) {
-      return res.status(401).json({
-        success: false,
-        code: 'INVALID_CREDENTIALS',
-        message: 'Password owner salah. Silakan coba lagi.',
-      });
-    }
-    const token = signAdminToken({ role: 'owner', name: STORE.owner });
-    return res.json({
-      success: true,
-      message: 'Login berhasil.',
-      data: { token, owner: STORE.owner },
-    });
-  }),
-);
+router.post('/auth/login', (_req, res) => {
+  return res.status(403).json({
+    success: false,
+    code: 'PASSWORD_LOGIN_DISABLED',
+    message: 'Login dengan kode akses darurat dinonaktifkan. Gunakan akun Google Owner resmi.',
+  });
+});
 
 router.post(
   '/auth/google',

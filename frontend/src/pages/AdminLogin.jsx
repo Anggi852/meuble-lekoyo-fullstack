@@ -174,59 +174,6 @@ export default function AdminLogin() {
               {errorMsg}
             </p>
           )}
-
-          {/* Opsi Cadangan Tersembunyi (tanpa membocorkan password) */}
-          <div className="mt-5 border-t border-line pt-4">
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmergencyForm((v) => !v);
-                setErrorMsg('');
-              }}
-              className="flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-muted transition hover:text-espresso"
-            >
-              <KeyRound size={13} />
-              Masuk dengan Kode Akses Darurat
-              {showEmergencyForm ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-
-            {showEmergencyForm && (
-              <form onSubmit={handleEmergencyPasswordLogin} className="mt-4 space-y-3">
-                <div>
-                  <label htmlFor="pw" className="mb-1.5 block text-xs font-semibold text-espresso">
-                    Kode Akses Owner
-                  </label>
-                  <input
-                    id="pw"
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (errorMsg) setErrorMsg('');
-                    }}
-                    className="field"
-                    placeholder="Masukkan kode akses"
-                    disabled={submitting}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary btn-shimmer w-full disabled:opacity-65"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin text-gold-light" /> Memverifikasi...
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck size={16} className="text-gold-light" /> Buka Dashboard Owner
-                    </>
-                  )}
-                </button>
-              </form>
-            )}
-          </div>
         </div>
 
         <Link
