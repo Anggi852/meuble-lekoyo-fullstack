@@ -334,14 +334,7 @@ export default function Custom() {
           photoCount: photos.length,
         },
       });
-      window.open(
-        buildCustomWhatsAppLink({
-          spec,
-          order: { ...data, phone: cleanPhone, photoCount: photos.length, hasPhoto: photos.length > 0 },
-        }),
-        '_blank',
-      );
-      toast.success('Pengajuan custom & foto referensi tersimpan! Membuka WhatsApp Pak Nanang...');
+      toast.success('Pesanan custom berhasil dibuat! Silakan pantau status & harga finalnya di halaman Pesanan Saya.');
     } catch {
       // Error validasi/anti-spam sudah ditampilkan
     } finally {
