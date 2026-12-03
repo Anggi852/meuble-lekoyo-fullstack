@@ -1068,7 +1068,7 @@ export default function Custom() {
                       </>
                     ) : (
                       <>
-                        <MessageCircle size={18} /> Ajukan &amp; Kirim ke WhatsApp
+                        <MessageCircle size={18} /> Ajukan Pesanan Custom
                       </>
                     )}
                   </button>
