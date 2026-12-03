@@ -469,14 +469,15 @@ function createFabricTextures(baseHex) {
 /* GEOMETRI KHUSUS: ARCH, OVAL, MAHKOTA UKIRAN KAYU JEPARA 3D         */
 /* ================================================================== */
 function createArchShape(w, h) {
-  const r = Math.min(w / 2, h * 0.46);
-  const archCenterY = h / 2 - r;
+  const rx = w / 2;
+  const ry = Math.min(w / 2, h * 0.46);
+  const archCenterY = h / 2 - ry;
   const shape = new THREE.Shape();
-  shape.moveTo(-w / 2, -h / 2);
-  shape.lineTo(w / 2, -h / 2);
-  shape.lineTo(w / 2, archCenterY);
-  shape.absarc(0, archCenterY, r, 0, Math.PI, false);
-  shape.lineTo(-w / 2, -h / 2);
+  shape.moveTo(-rx, -h / 2);
+  shape.lineTo(rx, -h / 2);
+  shape.lineTo(rx, archCenterY);
+  shape.absellipse(0, archCenterY, rx, ry, 0, Math.PI, false, 0);
+  shape.lineTo(-rx, -h / 2);
   return shape;
 }
 

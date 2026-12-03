@@ -254,8 +254,9 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
   const mH = mirrorHcm * s;
   const mFt = Math.max(4.5, 5.2 * s);
   const archPath = (x, y, bw, bh) => {
-    const r = Math.min(bw / 2, bh * 0.46);
-    return `M${x} ${y + bh} L${x} ${y + r} A${r} ${r} 0 0 1 ${x + bw} ${y + r} L${x + bw} ${y + bh} Z`;
+    const rx = bw / 2;
+    const ry = Math.min(bw / 2, bh * 0.46);
+    return `M${x} ${y + bh} L${x} ${y + ry} A${rx} ${ry} 0 0 1 ${x + bw} ${y + ry} L${x + bw} ${y + bh} Z`;
   };
 
   return (
@@ -709,8 +710,9 @@ function Cermin({ dims, o, c, view, showScale, pid }) {
   }
 
   const archPath = (x, y, bw, bh) => {
-    const r = Math.min(bw / 2, bh * 0.46);
-    return `M${x} ${y + bh} L${x} ${y + r} A${r} ${r} 0 0 1 ${x + bw} ${y + r} L${x + bw} ${y + bh} Z`;
+    const rx = bw / 2;
+    const ry = Math.min(bw / 2, bh * 0.46);
+    return `M${x} ${y + bh} L${x} ${y + ry} A${rx} ${ry} 0 0 1 ${x + bw} ${y + ry} L${x + bw} ${y + bh} Z`;
   };
 
   const outerHalfW = isVanity ? fullW / 2 : W / 2;
