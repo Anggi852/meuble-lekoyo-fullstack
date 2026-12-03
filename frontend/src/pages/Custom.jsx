@@ -1,3 +1,4 @@
+import Furniture3DPreview from '../components/Furniture3DPreview';
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -399,6 +400,17 @@ export default function Custom() {
                 >
                   Samping
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === '3d'}
+                  onClick={() => { setView('3d'); setMobilePreviewOpen(true); }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    view === '3d' ? 'bg-gold text-espresso' : 'text-cream/75 hover:bg-white/10'
+                  }`}
+                >
+                  3D
+                </button>
                 {type === 'lemari' && (
                   <button
                     type="button"
@@ -436,18 +448,22 @@ export default function Custom() {
             </div>
 
             {mobilePreviewOpen ? (
-              <div className="mx-auto max-w-[340px] sm:max-w-[420px]">
-                <FurniturePreview
-                  type={type}
-                  dims={dims}
-                  opts={opts}
-                  finish={finish}
-                  sheen={sheen}
-                  view={view}
-                  showScale={showScale}
-                />
-              </div>
-            ) : (
+           <div className="mx-auto max-w-[340px] sm:max-w-[420px]">
+             {view === '3d' ? (
+               <Furniture3DPreview type={type} dims={dims} finish={finish} initialHeight={170} />
+             ) : (
+               <FurniturePreview
+                 type={type}
+                 dims={dims}
+                 opts={opts}
+                 finish={finish}
+                 sheen={sheen}
+                 view={view}
+                 showScale={showScale}
+               />
+             )}
+           </div>
+         ) : (
               <div className="flex items-center justify-between gap-2 bg-cream/90 px-3.5 py-2 text-xs">
                 <span className="truncate font-bold text-espresso">{spec.title}</span>
                 <span className="shrink-0 font-semibold text-teak">{spec.size}</span>
@@ -970,6 +986,17 @@ export default function Custom() {
                   >
                     Tampak Samping
                   </button>
+                  <button
+                 type="button"
+                 role="tab"
+                 aria-selected={view === '3d'}
+                 onClick={() => setView('3d')}
+                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                   view === '3d' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
+                 }`}
+               >
+                 Tampak 3D
+               </button>
                   {type === 'lemari' && (
                     <button
                       type="button"
@@ -998,15 +1025,26 @@ export default function Custom() {
                 </button>
               </div>
 
-              <FurniturePreview
-                type={type}
-                dims={dims}
-                opts={opts}
-                finish={finish}
-                sheen={sheen}
-                view={view}
-                showScale={showScale}
-              />
+              {view === '3d' ? (
+             <div className="p-3">
+               <Furniture3DPreview
+                 type={type}
+                 dims={dims}
+                 finish={finish}
+                 initialHeight={showScale ? 170 : 170}
+               />
+             </div>
+           ) : (
+             <FurniturePreview
+               type={type}
+               dims={dims}
+               opts={opts}
+               finish={finish}
+               sheen={sheen}
+               view={view}
+               showScale={showScale}
+             />
+           )}
             </div>
 
             {/* Saran Singkat dari Koyo */}
