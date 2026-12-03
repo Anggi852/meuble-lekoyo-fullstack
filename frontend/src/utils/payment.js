@@ -2,7 +2,7 @@ export const DEFAULT_PAYMENT_SETTINGS = {
   accounts: [],
   qrisImage: '',
   cashNote:
-    "Pembayaran tunai dapat dibayarkan langsung di showroom Meuble Le'Koyo (Telanaipura, Kota Jambi) atau transfer penuh sesuai nominal tagihan.",
+  "Pembayaran Tunai (Lunas) wajib diselesaikan maksimal 7 hari setelah harga final disetujui. Jika melewati 7 hari belum lunas, pesanan otomatis dibatalkan dan dihapus 1 hari kemudian.",
   tabungNote:
     'Sistem Tabung fleksibel tanpa batas tanggal. Barang baru diantar setelah lunas 100%. Jika unit selesai sebelum lunas dan terjual ke pembeli tunai di toko, unit baru akan dibuatkan kembali begitu tabungan Anda lunas.',
 };

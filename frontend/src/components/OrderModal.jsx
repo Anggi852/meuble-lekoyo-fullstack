@@ -329,6 +329,14 @@ export default function OrderModal({ product, customItem, onClose }) {
               </ul>
             </div>
           )}
+          {payment === 'Tunai' && (
+          <div className="mt-3 rounded-xl border border-gold/40 bg-cream p-3 text-xs leading-relaxed text-bark">
+            <p className="font-semibold">Ketentuan Pembayaran Lunas (Tunai):</p>
+            <p className="mt-1">
+              Pelunasan wajib dilakukan maksimal <strong>7 hari</strong> setelah harga final disetujui. Jika melewati batas waktu, pesanan otomatis dibatalkan dan dihapus 1 hari kemudian.
+            </p>
+          </div>
+        )}
         </div>
 
         <div>

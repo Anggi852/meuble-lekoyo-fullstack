@@ -386,13 +386,69 @@ router.delete(
     return res.json({ success: true, message: 'Karya custom dihapus.' });
   }),
 );
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
 
+async function cleanupExpiredCashOrders(orders) {
+  const now = Date.now();
+  const activeOrders = [];
+
+  for (const order of orders) {
+    const isTabung = String(order.payment || '').toLowerCase().includes('tabung');
+    if (isTabung || !order.priceAgreedAt || order.status === 'Selesai') {
+      activeOrders.push(order);
+      continue;
+    }
+
+    const agreedMs = new Date(order.priceAgreedAt).getTime();
+    if (!Number.isFinite(agreedMs)) {
+      activeOrders.push(order);
+      continue;
+    }
+
+    const elapsed = now - agreedMs;
+    const bill = Number(order.finalPrice || order.total || 0);
+    const records = Array.isArray(order.paymentRecords) ? order.paymentRecords : [];
+    const paid = records
+      .filter((r) => r.status === 'Terverifikasi')
+      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    const hasPending = records.some((r) => r.status === 'Menunggu Verifikasi');
+    const isPaidOff = bill > 0 && paid >= bill;
+
+    if (isPaidOff || hasPending) {
+      activeOrders.push(order);
+      continue;
+    }
+
+    // 1 hari setelah dibatalkan (hari ke-8) -> hapus permanen
+    if (order.status === 'Dibatalkan' && elapsed >= EIGHT_DAYS_MS) {
+      await db.deleteOrder(order.id);
+      continue;
+    }
+
+    // Lewat 7 hari belum lunas -> otomatis batalkan
+    if (order.status !== 'Dibatalkan' && elapsed >= SEVEN_DAYS_MS) {
+      const note = order.ownerNote
+        ? `${order.ownerNote} | Dibatalkan otomatis: melewati batas pelunasan tunai 7 hari.`
+        : 'Dibatalkan otomatis: melewati batas pelunasan tunai 7 hari.';
+      const updated = await db.updateOrder(order.id, { status: 'Dibatalkan', ownerNote: note });
+      activeOrders.push(updated || { ...order, status: 'Dibatalkan', ownerNote: note });
+      continue;
+    }
+
+    activeOrders.push(order);
+  }
+
+  return activeOrders;
+}
 /* -------------------- ORDERS, KESEPAKATAN HARGA & PEMBAYARAN -------------------- */
+
 router.get(
   '/orders',
   requireAdmin,
   asyncHandler(async (_req, res) => {
-    const list = await db.getOrders();
+    const rawList = await db.getOrders();
+    const list = await cleanupExpiredCashOrders(rawList);
     res.json({ success: true, data: list });
   }),
 );
@@ -401,7 +457,8 @@ router.get(
   '/orders/me',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const list = await db.getOrdersByEmail(req.user.email);
+    const rawList = await db.getOrdersByEmail(req.user.email);
+    const list = await cleanupExpiredCashOrders(rawList);
     res.json({ success: true, data: list });
   }),
 );
