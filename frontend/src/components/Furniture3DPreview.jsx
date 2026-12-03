@@ -44,8 +44,8 @@ function isSittableFurniture(type, opts) {
   return false;
 }
 
-// Helper geometri kotak dengan sudut membulat aman (beveled) agar menangkap cahaya realistis
-function rBox(w, h, d, radius = 0.012, segments = 3) {
+// Kotak dengan sudut tumpul/bevel halus (ringan untuk 60fps saat slider digeser)
+function rBox(w, h, d, radius = 0.012, segments = 2) {
   const sw = Math.max(0.008, w);
   const sh = Math.max(0.008, h);
   const sd = Math.max(0.008, d);
@@ -54,8 +54,24 @@ function rBox(w, h, d, radius = 0.012, segments = 3) {
   return new RoundedBoxGeometry(sw, sh, sd, segments, r);
 }
 
+function clearGroup(group, sharedMatsSet) {
+  while (group.children.length > 0) {
+    const child = group.children[0];
+    child.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const arr = Array.isArray(obj.material) ? obj.material : [obj.material];
+        arr.forEach((m) => {
+          if (!sharedMatsSet.has(m)) m.dispose();
+        });
+      }
+    });
+    group.remove(child);
+  }
+}
+
 /* ================================================================== */
-/* TEKSTUR PROSEDURAL HD (512PX SERAT JATI, BUMP, ROUGHNESS, KAIN)    */
+/* TEKSTUR PROSEDURAL HD (DI-CACHE, HANYA REBUILD SAAT GANTI WARNA)   */
 /* ================================================================== */
 function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
   ctx.fillStyle = baseHex;
@@ -66,7 +82,6 @@ function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
     bctx.fillRect(0, 0, w, h);
   }
 
-  // Variasi papan kayu tipis agar tampak alami
   const planks = 4;
   const plankH = h / planks;
   for (let p = 0; p < planks; p += 1) {
@@ -74,11 +89,10 @@ function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
     ctx.fillRect(0, p * plankH, w, plankH);
   }
 
-  // Serat kayu jati halus bergelombang
   ctx.save();
   if (bctx) bctx.save();
   for (let y = 1; y < h; y += 3) {
-    const phase = (y * 0.09) + Math.sin(y * 0.03) * 1.4;
+    const phase = y * 0.09 + Math.sin(y * 0.03) * 1.4;
     const alpha = 0.09 + ((y * 13) % 7) * 0.025;
     const lw = 0.7 + ((y * 7) % 4) * 0.38;
 
@@ -107,7 +121,6 @@ function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
     }
   }
 
-  // Pori-pori halus jati
   ctx.fillStyle = grainHex;
   ctx.globalAlpha = 0.12;
   for (let i = 0; i < 420; i += 1) {
@@ -503,7 +516,7 @@ function createJeparaCrestMesh(width, height, depth, mats) {
     bevelEnabled: true,
     bevelThickness: Math.min(0.007, depth * 0.3),
     bevelSize: Math.min(0.007, width * 0.014),
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   baseGeo.translate(0, 0, -depth / 2);
   const base = new THREE.Mesh(baseGeo, mats.wood);
@@ -515,7 +528,7 @@ function createJeparaCrestMesh(width, height, depth, mats) {
     bevelEnabled: true,
     bevelThickness: 0.003,
     bevelSize: 0.003,
-    bevelSegments: 2,
+    bevelSegments: 1,
   });
   innerGeo.translate(0, height * 0.06, depth * 0.35);
   const inner = new THREE.Mesh(innerGeo, mats.dark);
@@ -532,7 +545,7 @@ function createJeparaCrestMesh(width, height, depth, mats) {
     bevelEnabled: true,
     bevelThickness: 0.003,
     bevelSize: 0.002,
-    bevelSegments: 2,
+    bevelSegments: 1,
   });
   budGeo.translate(0, height * 0.22, depth * 0.56);
   const bud = new THREE.Mesh(budGeo, mats.woodLight);
@@ -570,7 +583,7 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
     bevelEnabled: true,
     bevelThickness: 0.008,
     bevelSize: 0.007,
-    bevelSegments: 3,
+    bevelSegments: 2,
   });
   frameGeo.translate(0, 0, -depth / 2);
   const frameMesh = new THREE.Mesh(frameGeo, mats.wood);
@@ -628,7 +641,7 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
       new THREE.ShapeGeometry(haloShape),
       new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
     );
-    halo.position.z = -depth / 2 - 0.015;
+    halo.position.z = -depth / 2 - 0.018;
     g.add(halo);
   }
 
@@ -636,7 +649,7 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
 }
 
 /* ================================================================== */
-/* KOMPONEN MODULAR FURNITUR 3D (BEVELED & ROUNDED STUDIO HD)         */
+/* KOMPONEN MODULAR FURNITUR 3D                                       */
 /* ================================================================== */
 function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   const g = new THREE.Group();
@@ -650,7 +663,7 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   const sandaran = opts.sandaran || 'Jeruji';
 
   const legGeo = isCarved
-    ? new THREE.CylinderGeometry(postW * 0.54, postW * 0.34, legH, 16)
+    ? new THREE.CylinderGeometry(postW * 0.54, postW * 0.34, legH, 14)
     : new THREE.CylinderGeometry(postW * 0.48, postW * 0.4, legH, 12);
   [
     [-w / 2 + postW / 2, -d / 2 + postW / 2],
@@ -665,7 +678,6 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     g.add(leg);
   });
 
-  // Palang penguat samping bawah agar kursi tampak kokoh
   [-1, 1].forEach((side) => {
     const stretcher = new THREE.Mesh(rBox(0.026, 0.032, d - postW * 1.4, 0.008), mats.dark);
     stretcher.position.set(side * (w / 2 - postW / 2), legH * 0.3, 0);
@@ -673,7 +685,6 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     g.add(stretcher);
   });
 
-  // Dudukan kayu membulat halus
   const seat = new THREE.Mesh(rBox(w, seatThick, d, 0.014), mats.wood);
   seat.position.set(0, legH + seatThick / 2, 0);
   seat.castShadow = true;
@@ -687,17 +698,15 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   apron.position.set(0, legH - 0.028, 0);
   g.add(apron);
 
-  // Jok busa empuk dengan ujung sangat membulat
   const cushionH = hasJok ? 0.075 : 0;
   if (hasJok) {
-    const cushion = new THREE.Mesh(rBox(w - 0.035, cushionH, d - 0.04, 0.032, 4), mats.cushion);
+    const cushion = new THREE.Mesh(rBox(w - 0.035, cushionH, d - 0.04, 0.032, 3), mats.cushion);
     cushion.position.set(0, seatH + cushionH / 2 - 0.005, 0.01);
     cushion.castShadow = true;
     cushion.receiveShadow = true;
     g.add(cushion);
   }
 
-  // Tiang sandaran belakang
   const backH = Math.max(0.28, h - seatH);
   const postGeo = rBox(postW, backH, postW, 0.012);
   [-1, 1].forEach((side) => {
@@ -778,7 +787,7 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
   const armW = hasArmrest ? 0.11 : 0.045;
   const innerW = Math.max(0.6, w - armW * 2);
 
-  const legGeo = new THREE.CylinderGeometry(0.034, 0.022, legH, 14);
+  const legGeo = new THREE.CylinderGeometry(0.034, 0.022, legH, 12);
   [
     [-w / 2 + 0.07, -d / 2 + 0.07],
     [w / 2 - 0.07, -d / 2 + 0.07],
@@ -825,14 +834,14 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
     const segW = innerW / segments - 0.016;
     for (let i = 0; i < segments; i += 1) {
       const sx = -innerW / 2 + ((i + 0.5) * innerW) / segments;
-      const seatCush = new THREE.Mesh(rBox(segW, cushionH, d - 0.12, 0.055, 4), mats.cushion);
+      const seatCush = new THREE.Mesh(rBox(segW, cushionH, d - 0.12, 0.055, 3), mats.cushion);
       seatCush.position.set(sx, seatSurfaceY - cushionH / 2, 0.04);
       seatCush.castShadow = true;
       seatCush.receiveShadow = true;
       g.add(seatCush);
 
       const backCushH = Math.max(0.32, h - seatSurfaceY - 0.05);
-      const backCush = new THREE.Mesh(rBox(segW, backCushH, 0.15, 0.055, 4), mats.cushion);
+      const backCush = new THREE.Mesh(rBox(segW, backCushH, 0.15, 0.055, 3), mats.cushion);
       backCush.position.set(sx, seatSurfaceY + backCushH / 2 - 0.01, -d / 2 + 0.15);
       backCush.rotation.x = -0.12;
       backCush.castShadow = true;
@@ -883,7 +892,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
       front.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.011);
       g.add(front);
 
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 14), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), mats.gold);
       knob.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.032);
       g.add(knob);
     });
@@ -905,7 +914,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   } else {
     const legGeo =
       opts.kaki === 'Ukir Klasik'
-        ? new THREE.CylinderGeometry(0.044, 0.026, legH, 16)
+        ? new THREE.CylinderGeometry(0.044, 0.026, legH, 14)
         : rBox(0.06, legH, 0.06, 0.012);
     [
       [-w / 2 + 0.07, -d / 2 + 0.07],
@@ -1018,7 +1027,7 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
       drawer.position.set(dx, plinth + drawerH / 2, d / 2 + 0.012);
       g.add(drawer);
 
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 12), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), mats.gold);
       knob.position.set(dx, plinth + drawerH / 2, d / 2 + 0.032);
       g.add(knob);
     });
@@ -1105,8 +1114,7 @@ function makeMimbarMesh({ w = 1.1, d = 0.95, h = 1.4, opts = {}, mats }) {
   lectern.castShadow = true;
   g.add(lectern);
 
-  const micMat = new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.35, metalness: 0.4 });
-  const micStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 10), micMat);
+  const micStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), mats.mic);
   micStem.position.set(w * 0.22, h + 0.07, d * 0.12);
   micStem.rotation.x = -0.35;
   g.add(micStem);
@@ -1182,11 +1190,8 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       group.add(mirrorUnit);
     } else {
       const wallH = Math.max(h + 0.85, 2.1);
-      const wall = new THREE.Mesh(
-        rBox(w + 0.9, wallH, 0.035, 0.008),
-        new THREE.MeshStandardMaterial({ color: 0xefe7da, roughness: 0.94 }),
-      );
-      wall.position.set(0, wallH / 2, -0.06);
+      const wall = new THREE.Mesh(rBox(w + 0.9, wallH, 0.035, 0.008), mats.wall);
+      wall.position.set(0, wallH / 2, -0.07);
       wall.receiveShadow = true;
       group.add(wall);
 
@@ -1237,7 +1242,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         drawer.position.set(0, 0.34, 0.215);
         nk.add(drawer);
 
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), mats.gold);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
         knob.position.set(0, 0.34, 0.235);
         nk.add(knob);
 
@@ -1279,7 +1284,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
             dr.position.set(side * (frontDw / 2), 0.17, bedL / 2 + 0.012);
             bedG.add(dr);
 
-            const kb = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 12), mats.gold);
+            const kb = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), mats.gold);
             kb.position.set(side * (frontDw / 2), 0.17, bedL / 2 + 0.034);
             bedG.add(kb);
           });
@@ -1296,7 +1301,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         bedG.add(head);
 
         if (opts.headboard === 'Busa Jok') {
-          const pad = new THREE.Mesh(rBox(bedM - 0.06, headHM - 0.56, 0.08, 0.03, 4), mats.cushion);
+          const pad = new THREE.Mesh(rBox(bedM - 0.06, headHM - 0.56, 0.08, 0.03, 3), mats.cushion);
           pad.position.set(0, frameH + 0.22 + (headHM - 0.56) / 2, -bedL / 2 + 0.1);
           bedG.add(pad);
         } else if (isCarved) {
@@ -1312,17 +1317,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
           bedG.add(carvedStrip);
         }
 
-        const mattMat = new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.88 });
-        const matt = new THREE.Mesh(rBox(bedM, mattH, 1.96, 0.055, 4), mattMat);
+        const matt = new THREE.Mesh(rBox(bedM, mattH, 1.96, 0.055, 3), mats.mattress);
         matt.position.set(0, frameH + mattH / 2, 0.02);
         matt.castShadow = true;
         matt.receiveShadow = true;
         bedG.add(matt);
 
-        const blanket = new THREE.Mesh(
-          rBox(bedM + 0.03, 0.05, 1.18, 0.022, 3),
-          new THREE.MeshStandardMaterial({ color: 0x7e997c, roughness: 0.9 }),
-        );
+        const blanket = new THREE.Mesh(rBox(bedM + 0.03, 0.05, 1.18, 0.022, 2), mats.blanket);
         blanket.position.set(0, frameH + mattH + 0.012, 0.42);
         blanket.castShadow = true;
         bedG.add(blanket);
@@ -1331,8 +1332,8 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         for (let p = 0; p < pillowCount; p += 1) {
           const px = pillowCount === 1 ? 0 : (p === 0 ? -1 : 1) * (bedM * 0.24);
           const pillow = new THREE.Mesh(
-            rBox(pillowCount === 1 ? bedM * 0.55 : bedM * 0.38, 0.13, 0.36, 0.05, 4),
-            mattMat,
+            rBox(pillowCount === 1 ? bedM * 0.55 : bedM * 0.38, 0.13, 0.36, 0.05, 3),
+            mats.mattress,
           );
           pillow.position.set(px, frameH + mattH + 0.06, -0.68);
           pillow.castShadow = true;
@@ -1479,14 +1480,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const upperH = 0.72;
     const isCarved = opts.gaya === 'Ukiran Jepara';
     const isClassic = opts.gaya === 'Klasik Profil' || isCarved;
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.18, metalness: 0.05 });
 
     const splashTop = opts.kabinetAtas ? h - upperH : h - 0.02;
     const splashH = Math.max(0.2, splashTop - baseH);
-    const splash = new THREE.Mesh(
-      new THREE.BoxGeometry(w - 0.008, splashH, 0.024),
-      new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.85 }),
-    );
+    const splash = new THREE.Mesh(new THREE.BoxGeometry(w - 0.008, splashH, 0.024), mats.splash);
     splash.position.set(0, baseH + splashH / 2, -d / 2 + 0.016);
     group.add(splash);
 
@@ -1496,22 +1493,16 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     baseCab.receiveShadow = true;
     group.add(baseCab);
 
-    const counter = new THREE.Mesh(rBox(w + 0.04, 0.046, d + 0.04, 0.012), marbleMat);
+    const counter = new THREE.Mesh(rBox(w + 0.04, 0.046, d + 0.04, 0.012), mats.marble);
     counter.position.set(0, baseH - 0.02, 0.01);
     counter.castShadow = true;
     group.add(counter);
 
-    const stove = new THREE.Mesh(
-      rBox(0.54, 0.024, 0.36, 0.008),
-      new THREE.MeshStandardMaterial({ color: 0x24211f, roughness: 0.2, metalness: 0.25 }),
-    );
+    const stove = new THREE.Mesh(rBox(0.54, 0.024, 0.36, 0.008), mats.stove);
     stove.position.set(w * 0.22, baseH + 0.014, 0);
     group.add(stove);
 
-    const faucet = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.015, 0.22, 12),
-      new THREE.MeshStandardMaterial({ color: 0xc2beb8, metalness: 0.85, roughness: 0.18 }),
-    );
+    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.22, 10), mats.faucet);
     faucet.position.set(-w * 0.25, baseH + 0.11, -d * 0.25);
     group.add(faucet);
 
@@ -1581,7 +1572,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         group.add(wingDoor);
 
         const wingTopLen = Math.max(0.2, wingL - 0.01);
-        const wingTop = new THREE.Mesh(rBox(d + 0.04, 0.046, wingTopLen, 0.012), marbleMat);
+        const wingTop = new THREE.Mesh(rBox(d + 0.04, 0.046, wingTopLen, 0.012), mats.marble);
         wingTop.position.set(wx, baseH - 0.02, d / 2 + 0.03 + wingTopLen / 2);
         group.add(wingTop);
       });
@@ -1597,7 +1588,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       bar.castShadow = true;
       group.add(bar);
 
-      const barTop = new THREE.Mesh(rBox(barW + 0.08, 0.05, 0.58, 0.014), marbleMat);
+      const barTop = new THREE.Mesh(rBox(barW + 0.08, 0.05, 0.58, 0.014), mats.marble);
       barTop.position.set(-w * 0.1, 0.94, d + 0.85);
       group.add(barTop);
     }
@@ -1633,33 +1624,30 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       );
       door.position.set(dx, 0.08 + (credH - 0.08) / 2, d / 2 + 0.011);
       group.add(door);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), mats.gold);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
       knob.position.set(dx, credH - 0.12, d / 2 + 0.03);
       group.add(knob);
     }
 
     if (isBackdrop) {
-    const panelH = Math.max(1.6, h);
-    const back = new THREE.Mesh(rBox(w, panelH, 0.045, 0.01), mats.wood);
-    back.position.set(0, panelH / 2, -d / 2 - 0.026);
-    back.castShadow = true;
-    group.add(back);
+      const panelH = Math.max(1.6, h);
+      const back = new THREE.Mesh(rBox(w, panelH, 0.045, 0.01), mats.wood);
+      back.position.set(0, panelH / 2, -d / 2 - 0.026);
+      back.castShadow = true;
+      group.add(back);
 
-    const slatCount = 14;
-    for (let i = 0; i < slatCount; i += 1) {
-      const sx = -w / 2 + 0.06 + (i * (w - 0.12)) / (slatCount - 1);
-      const slat = new THREE.Mesh(rBox(0.025, panelH - 0.08, 0.018, 0.006), mats.dark);
-      slat.position.set(sx, panelH / 2, -d / 2 + 0.006);
-      group.add(slat);
+      const slatCount = 14;
+      for (let i = 0; i < slatCount; i += 1) {
+        const sx = -w / 2 + 0.06 + (i * (w - 0.12)) / (slatCount - 1);
+        const slat = new THREE.Mesh(rBox(0.025, panelH - 0.08, 0.018, 0.006), mats.dark);
+        slat.position.set(sx, panelH / 2, -d / 2 + 0.006);
+        group.add(slat);
+      }
+
+      const tv = new THREE.Mesh(rBox(w * 0.54, panelH * 0.36, 0.04, 0.01), mats.tv);
+      tv.position.set(0, credH + panelH * 0.3, -d / 2 + 0.038);
+      group.add(tv);
     }
-
-    const tv = new THREE.Mesh(
-      rBox(w * 0.54, panelH * 0.36, 0.04, 0.01),
-      new THREE.MeshStandardMaterial({ color: 0x151413, roughness: 0.14, metalness: 0.3 }),
-    );
-    tv.position.set(0, credH + panelH * 0.3, -d / 2 + 0.038);
-    group.add(tv);
-  }
 
     if (opts.rakPajang) {
       const rackH = isBackdrop ? Math.max(1.6, h) : Math.max(1.45, credH + 0.85);
@@ -1786,14 +1774,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       underFrame.position.set(0, deckTopY - deckThick - 0.045, 0);
       group.add(underFrame);
 
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8f877d, roughness: 0.92 });
       [
         [-w / 2 + 0.1, -d / 2 + 0.1],
         [w / 2 - 0.1, -d / 2 + 0.1],
         [-w / 2 + 0.1, d / 2 - 0.1],
         [w / 2 - 0.1, d / 2 - 0.1],
       ].forEach(([px, pz]) => {
-        const stone = new THREE.Mesh(rBox(0.2, 0.14, 0.2, 0.018), stoneMat);
+        const stone = new THREE.Mesh(rBox(0.2, 0.14, 0.2, 0.018), mats.stone);
         stone.position.set(px, 0.07, pz);
         group.add(stone);
 
@@ -1862,12 +1849,11 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         group.add(sideFascia);
       });
 
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x874325, roughness: 0.72 });
       const lowerRoofH = (h - eaveY) * 0.56;
       const topRoofH = (h - eaveY) * 0.48;
       const lowerRoof = new THREE.Mesh(
         new THREE.ConeGeometry(Math.max(w, d) * 0.84, lowerRoofH, 4),
-        roofMat,
+        mats.roof,
       );
       lowerRoof.rotation.y = Math.PI / 4;
       lowerRoof.position.set(0, eaveY + lowerRoofH * 0.44, 0);
@@ -1876,14 +1862,14 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 
       const topRoof = new THREE.Mesh(
         new THREE.ConeGeometry(Math.max(w, d) * 0.44, topRoofH, 4),
-        roofMat,
+        mats.roof,
       );
       topRoof.rotation.y = Math.PI / 4;
       topRoof.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.42, 0);
       topRoof.castShadow = true;
       group.add(topRoof);
 
-      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 12), mats.gold);
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), mats.gold);
       finial.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.92, 0);
       group.add(finial);
 
@@ -1908,17 +1894,11 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         }
       }
 
-      const top = new THREE.Mesh(
-        rBox(w + 0.08, 0.06, d + 0.1, 0.015),
-        new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.2 }),
-      );
+      const top = new THREE.Mesh(rBox(w + 0.08, 0.06, d + 0.1, 0.015), mats.marble);
       top.position.set(0, h - 0.03, 0.02);
       group.add(top);
 
-      const monitor = new THREE.Mesh(
-        rBox(0.32, 0.22, 0.028, 0.008),
-        new THREE.MeshStandardMaterial({ color: 0x1d1b1a, roughness: 0.22, metalness: 0.25 }),
-      );
+      const monitor = new THREE.Mesh(rBox(0.32, 0.22, 0.028, 0.008), mats.tv);
       monitor.position.set(w * 0.22, h + 0.16, 0);
       group.add(monitor);
 
@@ -1966,7 +1946,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       }
       standSpot = { x: w / 2 + 0.48, y: 0, z: 0.15, rotY: 0 };
     } else if (kind === 'dipan_tingkat') {
-      const mattMat = new THREE.MeshStandardMaterial({ color: 0xf6f1e8, roughness: 0.88 });
       [
         [-w / 2 + 0.04, -d / 2 + 0.04],
         [w / 2 - 0.04, -d / 2 + 0.04],
@@ -1983,7 +1962,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         const frame = new THREE.Mesh(rBox(w - 0.08, 0.14, d - 0.04, 0.014), mats.wood);
         frame.position.set(0, yLvl, 0);
         group.add(frame);
-        const matt = new THREE.Mesh(rBox(w - 0.14, 0.16, d - 0.12, 0.045, 4), mattMat);
+        const matt = new THREE.Mesh(rBox(w - 0.14, 0.16, d - 0.12, 0.045, 3), mats.mattress);
         matt.position.set(0, yLvl + 0.15, 0);
         group.add(matt);
         if (idx === 1) {
@@ -2053,24 +2032,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 }
 
 /* ================================================================== */
-/* MANEKIN ARSITEKTUR MATTE IVORY (PROPORSIONAL & ELEGAN)             */
+/* MANEKIN ARSITEKTUR ABU-BATU MATTE                                  */
 /* ================================================================== */
-function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY = 0.46 }) {
+function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY = 0.46, mats }) {
   const root = new THREE.Group();
   const scale = Math.max(145, Math.min(195, Number(heightCm) || 170)) / 170;
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0x7b8188, // abu-batu arsitektur matte (jelas di Putih Duco maupun kayu gelap)
-    roughness: 0.62,
-    metalness: 0.04,
-    envMapIntensity: 0.45,
-  });
-  const jointMat = new THREE.MeshStandardMaterial({
-    color: 0x52575d, // sendi lebih gelap agar artikulasi tubuh terlihat tegas
-    roughness: 0.68,
-    metalness: 0.05,
-    envMapIntensity: 0.4,
-  });
+  const bodyMat = mats.mannequinBody;
+  const jointMat = mats.mannequinJoint;
 
   const shinLen = 0.42;
   const thighLen = 0.41;
@@ -2082,42 +2050,37 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   pelvis.position.set(0, pelvisLocalY, 0);
   root.add(pelvis);
 
-  // Panggul bawah melengkung halus
-  const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.138, 0.17, 22), bodyMat);
+  const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.138, 0.17, 18), bodyMat);
   hipMesh.scale.set(1.16, 1, 0.72);
   hipMesh.castShadow = true;
   pelvis.add(hipMesh);
 
-  // Cincin pinggang
-  const waistRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.112, 0.055, 22), jointMat);
+  const waistRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.112, 0.055, 18), jointMat);
   waistRing.scale.set(1.12, 1, 0.72);
   waistRing.position.set(0, 0.11, 0);
   pelvis.add(waistRing);
 
-  // Dada/torso ramping arsitektur
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.11, 0.31, 24), bodyMat);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.11, 0.31, 20), bodyMat);
   chest.scale.set(1.18, 1, 0.72);
   chest.position.set(0, 0.29, 0);
   chest.castShadow = true;
   pelvis.add(chest);
 
-  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.146, 20, 14), bodyMat);
+  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.146, 16, 12), bodyMat);
   shoulderCap.scale.set(1.18, 0.42, 0.72);
   shoulderCap.position.set(0, 0.44, 0);
   pelvis.add(shoulderCap);
 
-  // Leher & kepala oval halus
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.08, 16), jointMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.08, 14), jointMat);
   neck.position.set(0, 0.51, 0);
   pelvis.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), bodyMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), bodyMat);
   head.scale.set(0.86, 1.1, 0.94);
   head.position.set(0, 0.65, 0.01);
   head.castShadow = true;
   pelvis.add(head);
 
-  // Sudut lutut otomatis agar telapak kaki tidak tembus lantai
   let kneeRotX = Math.PI / 2;
   if (isSitting) {
     const kneeWorldY = (pelvisLocalY - 0.04) * scale;
@@ -2130,16 +2093,14 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   }
 
   [-1, 1].forEach((side) => {
-    // Sendi bahu + lengan atas + siku + lengan bawah + tangan
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.2, 0.42, 0);
     shoulder.rotation.x = isSitting ? -0.34 : -0.04;
     shoulder.rotation.z = side * (isSitting ? 0.12 : 0.06);
 
-    const shoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 16), jointMat);
-    shoulder.add(shoulderBall);
+    shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), jointMat));
 
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.035, 0.25, 16), bodyMat);
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.035, 0.25, 14), bodyMat);
     upperArm.position.set(0, -0.14, 0);
     upperArm.castShadow = true;
     shoulder.add(upperArm);
@@ -2147,11 +2108,9 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.27, 0);
     elbow.rotation.x = isSitting ? -0.62 : -0.12;
+    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), jointMat));
 
-    const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 14), jointMat);
-    elbow.add(elbowBall);
-
-    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.025, 0.23, 16), bodyMat);
+    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.025, 0.23, 14), bodyMat);
     foreArm.position.set(0, -0.125, 0);
     foreArm.castShadow = true;
     elbow.add(foreArm);
@@ -2164,16 +2123,14 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
     shoulder.add(elbow);
     pelvis.add(shoulder);
 
-    // Sendi pinggul + paha + lutut + betis + kaki
     const hipJoint = new THREE.Group();
     hipJoint.position.set(side * 0.095, -0.05, 0);
     hipJoint.rotation.x = isSitting ? -Math.PI / 2 : 0;
     hipJoint.rotation.y = isSitting ? side * 0.06 : 0;
 
-    const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 16), jointMat);
-    hipJoint.add(hipBall);
+    hipJoint.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), jointMat));
 
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.048, thighLen - 0.04, 18), bodyMat);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.048, thighLen - 0.04, 14), bodyMat);
     thigh.position.set(0, -thighLen / 2, 0);
     thigh.castShadow = true;
     hipJoint.add(thigh);
@@ -2181,16 +2138,14 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
     const kneeJoint = new THREE.Group();
     kneeJoint.position.set(0, -thighLen, 0);
     kneeJoint.rotation.x = isSitting ? kneeRotX : 0;
+    kneeJoint.add(new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), jointMat));
 
-    const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 16), jointMat);
-    kneeJoint.add(kneeBall);
-
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.033, shinLen - 0.05, 18), bodyMat);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.033, shinLen - 0.05, 14), bodyMat);
     shin.position.set(0, -shinLen / 2, 0);
     shin.castShadow = true;
     kneeJoint.add(shin);
 
-    const ankleBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), jointMat);
+    const ankleBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), jointMat);
     ankleBall.position.set(0, -shinLen + 0.02, 0);
     kneeJoint.add(ankleBall);
 
@@ -2207,6 +2162,84 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   return root;
 }
 
+function syncPersonAndFraming(engine, personState, snapCamera = false) {
+  const {
+    personGroup,
+    subjectRoot,
+    sharedMatsSet,
+    mats,
+    spots,
+    camera,
+    scene,
+    dirLight,
+    rimLight,
+    floor,
+    shadowOverlay,
+    orbit,
+  } = engine;
+
+  clearGroup(personGroup, sharedMatsSet);
+
+  if (personState.showPerson) {
+    const useSit = personState.effectivePose === 'sitting' && spots.sitSpot;
+    const person = createArchitecturalMannequin({
+      heightCm: personState.personHeight,
+      pose: useSit ? 'sitting' : 'standing',
+      seatY: useSit ? spots.sitSpot.seatY : 0.46,
+      mats,
+    });
+
+    if (useSit) {
+      person.position.set(spots.sitSpot.x, 0, spots.sitSpot.z);
+      person.rotation.y = spots.sitSpot.rotY || 0;
+    } else if (spots.standSpot) {
+      person.position.set(spots.standSpot.x, spots.standSpot.y || 0, spots.standSpot.z);
+      person.rotation.y = spots.standSpot.rotY || 0;
+    }
+    personGroup.add(person);
+  }
+
+  const box = new THREE.Box3().setFromObject(subjectRoot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const maxDim = Math.max(size.x, size.y, size.z, 1.35);
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const idealRadius = Math.max(2.0, (maxDim / (2 * Math.tan(fovRad / 2))) * 1.42);
+  const idealCenterY = Math.max(0.42, center.y);
+
+  orbit.maxDim = maxDim;
+  orbit.targetCenter.set(center.x, idealCenterY, center.z);
+  orbit.targetRadius = idealRadius;
+
+  if (snapCamera || !orbit.hasFramed) {
+    orbit.curCenter.copy(orbit.targetCenter);
+    orbit.curRadius = orbit.targetRadius;
+    orbit.hasFramed = true;
+  }
+
+  const shadowBound = Math.max(2.0, maxDim * 1.15);
+  dirLight.position.set(center.x + maxDim * 1.8, maxDim * 2.6 + 1.2, center.z + maxDim * 1.9);
+  dirLight.target.position.copy(center);
+  dirLight.shadow.camera.left = -shadowBound;
+  dirLight.shadow.camera.right = shadowBound;
+  dirLight.shadow.camera.top = shadowBound;
+  dirLight.shadow.camera.bottom = -shadowBound;
+  dirLight.shadow.camera.far = maxDim * 8 + 6;
+  dirLight.shadow.camera.updateProjectionMatrix();
+
+  rimLight.position.set(center.x - maxDim * 1.6, maxDim * 1.5, center.z - maxDim * 1.8);
+
+  if (scene.fog) {
+    scene.fog.near = maxDim * 2.8;
+    scene.fog.far = maxDim * 7.5;
+  }
+  floor.position.set(center.x, 0, center.z);
+  shadowOverlay.position.set(center.x, 0.003, center.z);
+}
+
 export default function Furniture3DPreview({
   type,
   dims,
@@ -2216,35 +2249,45 @@ export default function Furniture3DPreview({
   initialHeight = 170,
 }) {
   const containerRef = useRef(null);
+  const engineRef = useRef(null);
+
   const lainnyaKind = type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '';
   const sceneKey = `${type}:${lainnyaKind}`;
-  const orbitRef = useRef({ theta: 0.48, phi: 1.25, lastKey: sceneKey });
+  const lastKeyRef = useRef(sceneKey);
 
   const canSit = isSittableFurniture(type, opts);
   const [showPerson, setShowPerson] = useState(true);
   const [pose, setPose] = useState(canSit ? 'sitting' : 'standing');
   const [personHeight, setPersonHeight] = useState(Number(initialHeight) || 170);
 
+  const effectivePose = canSit ? pose : 'standing';
+  const personStateRef = useRef({ showPerson, effectivePose, personHeight });
+  personStateRef.current = { showPerson, effectivePose, personHeight };
+
   useEffect(() => {
     setPose(canSit ? 'sitting' : 'standing');
-    if (orbitRef.current.lastKey !== sceneKey) {
-      orbitRef.current = { theta: 0.48, phi: 1.25, lastKey: sceneKey };
+    if (lastKeyRef.current !== sceneKey) {
+      lastKeyRef.current = sceneKey;
+      const engine = engineRef.current;
+      if (engine) {
+        engine.orbit.targetTheta = 0.48;
+        engine.orbit.targetPhi = 1.25;
+      }
     }
   }, [sceneKey, canSit]);
 
-  const effectivePose = canSit ? pose : 'standing';
-
+  // 1. INISIALISASI WEBGL SEKALI SAJA (TIDAK REBUILD SAAT SLIDER DIGESER)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
 
     const width = el.clientWidth || 420;
     const height = el.clientHeight || 320;
+    const defaultBg = 0xe6dac8;
 
-    // Latar studio sedikit lebih hangat & otomatis lebih teduh saat memilih Putih Duco
-    const studioBg = finish === 'putih' ? 0xd9cbb6 : 0xe6dac8;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(studioBg);
+    scene.background = new THREE.Color(defaultBg);
+    scene.fog = new THREE.Fog(defaultBg, 6, 18);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -2254,7 +2297,6 @@ export default function Furniture3DPreview({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.84;
 
-    // Pencahayaan PBR Studio Environment (membuat kayu, cermin, & kuningan terasa hidup)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
@@ -2263,58 +2305,60 @@ export default function Furniture3DPreview({
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
-    const fin = getFinishObj(finish);
-    const isGlossy = sheen === 'glossy';
-    const woodSet = createWoodTextureSet(fin.color, fin.grain);
-    const darkSet = createWoodTextureSet(fin.grain, '#23150c');
-    const lightSet = createWoodTextureSet(shadeHex(fin.color, 26), fin.color);
-    const carvedPanel = createCarvedPanelTextures(fin.color, fin.grain);
-    const carvedBorder = createCarvedBorderTextures(fin.color, fin.grain);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.25, 65);
+
+    const hemiLight = new THREE.HemisphereLight(0xfff9f0, 0xbda98e, 0.32);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff3df, 0.92);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.radius = 3.0;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    const rimLight = new THREE.DirectionalLight(0xeef4ff, 0.22);
+    scene.add(rimLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({
+        color: 0xd8cab4,
+        roughness: 0.96,
+        metalness: 0,
+        envMapIntensity: 0.22,
+      }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const shadowOverlay = new THREE.Mesh(
+      new THREE.PlaneGeometry(50, 50),
+      new THREE.ShadowMaterial({
+        opacity: 0.26,
+        color: 0x3a2818,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    );
+    shadowOverlay.rotation.x = -Math.PI / 2;
+    shadowOverlay.position.y = 0.003;
+    shadowOverlay.receiveShadow = true;
+    scene.add(shadowOverlay);
+
     const mirrorTex = createMirrorTexture();
     const rattanTex = createRattanTexture();
-    const fabricSet = createFabricTextures(getCushionHex(opts?.warnaKain));
 
     const mats = {
-      wood: new THREE.MeshStandardMaterial({
-        map: woodSet.map,
-        bumpMap: woodSet.bumpMap,
-        bumpScale: 0.008,
-        roughness: isGlossy ? 0.2 : 0.56,
-        metalness: isGlossy ? 0.08 : 0.02,
-        envMapIntensity: isGlossy ? 1.15 : 0.65,
-      }),
-      woodLight: new THREE.MeshStandardMaterial({
-        map: lightSet.map,
-        bumpMap: lightSet.bumpMap,
-        bumpScale: 0.007,
-        roughness: isGlossy ? 0.22 : 0.54,
-        metalness: isGlossy ? 0.06 : 0.02,
-        envMapIntensity: 0.7,
-      }),
-      dark: new THREE.MeshStandardMaterial({
-        map: darkSet.map,
-        bumpMap: darkSet.bumpMap,
-        bumpScale: 0.008,
-        roughness: isGlossy ? 0.25 : 0.62,
-        metalness: 0.04,
-        envMapIntensity: 0.65,
-      }),
-      carvedPanel: new THREE.MeshStandardMaterial({
-        map: carvedPanel.map,
-        bumpMap: carvedPanel.bumpMap,
-        bumpScale: 0.032,
-        roughness: isGlossy ? 0.26 : 0.56,
-        metalness: 0.04,
-        envMapIntensity: 0.75,
-      }),
-      carvedBorder: new THREE.MeshStandardMaterial({
-        map: carvedBorder.map,
-        bumpMap: carvedBorder.bumpMap,
-        bumpScale: 0.028,
-        roughness: isGlossy ? 0.26 : 0.56,
-        metalness: 0.04,
-        envMapIntensity: 0.75,
-      }),
+      wood: new THREE.MeshStandardMaterial({ bumpScale: 0.008 }),
+      woodLight: new THREE.MeshStandardMaterial({ bumpScale: 0.007 }),
+      dark: new THREE.MeshStandardMaterial({ bumpScale: 0.008 }),
+      carvedPanel: new THREE.MeshStandardMaterial({ bumpScale: 0.032 }),
+      carvedBorder: new THREE.MeshStandardMaterial({ bumpScale: 0.028 }),
       mirror: new THREE.MeshStandardMaterial({
         map: mirrorTex,
         roughness: 0.05,
@@ -2327,8 +2371,6 @@ export default function Furniture3DPreview({
         envMapIntensity: 0.45,
       }),
       cushion: new THREE.MeshStandardMaterial({
-        map: fabricSet.map,
-        bumpMap: fabricSet.bumpMap,
         bumpScale: 0.006,
         roughness: 0.9,
         metalness: 0,
@@ -2340,123 +2382,74 @@ export default function Furniture3DPreview({
         metalness: 0.85,
         envMapIntensity: 1.3,
       }),
+      marble: new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.18, metalness: 0.05 }),
+      splash: new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.85 }),
+      stove: new THREE.MeshStandardMaterial({ color: 0x24211f, roughness: 0.2, metalness: 0.25 }),
+      faucet: new THREE.MeshStandardMaterial({ color: 0xc2beb8, metalness: 0.85, roughness: 0.18 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xefe7da, roughness: 0.94 }),
+      mattress: new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.88 }),
+      blanket: new THREE.MeshStandardMaterial({ color: 0x7e997c, roughness: 0.9 }),
+      tv: new THREE.MeshStandardMaterial({ color: 0x151413, roughness: 0.14, metalness: 0.3 }),
+      stone: new THREE.MeshStandardMaterial({ color: 0x8f877d, roughness: 0.92 }),
+      roof: new THREE.MeshStandardMaterial({ color: 0x874325, roughness: 0.72 }),
+      mic: new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.35, metalness: 0.4 }),
+      mannequinBody: new THREE.MeshStandardMaterial({
+        color: 0x7b8188,
+        roughness: 0.62,
+        metalness: 0.04,
+        envMapIntensity: 0.45,
+      }),
+      mannequinJoint: new THREE.MeshStandardMaterial({
+        color: 0x52575d,
+        roughness: 0.68,
+        metalness: 0.05,
+        envMapIntensity: 0.4,
+      }),
     };
+
+    const sharedMatsSet = new Set(Object.values(mats));
 
     const subjectRoot = new THREE.Group();
-    const { group: furniture, sitSpot, standSpot } = buildSceneContent({
-      type,
-      dims,
-      opts,
-      mats,
-    });
-    subjectRoot.add(furniture);
-
-    if (showPerson) {
-      const useSit = effectivePose === 'sitting' && sitSpot;
-      const person = createArchitecturalMannequin({
-        heightCm: personHeight,
-        pose: useSit ? 'sitting' : 'standing',
-        seatY: useSit ? sitSpot.seatY : 0.46,
-      });
-
-      if (useSit) {
-        person.position.set(sitSpot.x, 0, sitSpot.z);
-        person.rotation.y = sitSpot.rotY || 0;
-      } else if (standSpot) {
-        person.position.set(standSpot.x, standSpot.y || 0, standSpot.z);
-        person.rotation.y = standSpot.rotY || 0;
-      }
-      subjectRoot.add(person);
-    }
+    const furnitureGroup = new THREE.Group();
+    const personGroup = new THREE.Group();
+    subjectRoot.add(furnitureGroup);
+    subjectRoot.add(personGroup);
     scene.add(subjectRoot);
 
-    // Hitung ukuran otomatis + kabut latar mulus agar transisi lantai tak terlihat patah
-    const box = new THREE.Box3().setFromObject(subjectRoot);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    const maxDim = Math.max(size.x, size.y, size.z, 1.35);
-    scene.fog = new THREE.Fog(studioBg, maxDim * 2.8, maxDim * 7.5);
-
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.25, 65);
-    const fovRad = (camera.fov * Math.PI) / 180;
-    let targetRadius = Math.max(2.0, (maxDim / (2 * Math.tan(fovRad / 2))) * 1.42);
-    let curRadius = targetRadius;
-    const target = new THREE.Vector3(center.x, Math.max(0.42, center.y), center.z);
-
-    let targetTheta = orbitRef.current.theta;
-    let targetPhi = orbitRef.current.phi;
-    let curTheta = targetTheta;
-    let curPhi = targetPhi;
-
-    const applyCamera = () => {
-      camera.position.set(
-        target.x + curRadius * Math.sin(curPhi) * Math.sin(curTheta),
-        target.y + curRadius * Math.cos(curPhi),
-        target.z + curRadius * Math.sin(curPhi) * Math.cos(curTheta),
-      );
-      camera.lookAt(target);
+    const orbit = {
+      targetTheta: 0.48,
+      targetPhi: 1.25,
+      curTheta: 0.48,
+      curPhi: 1.25,
+      targetRadius: 3.2,
+      curRadius: 3.2,
+      targetCenter: new THREE.Vector3(0, 0.7, 0),
+      curCenter: new THREE.Vector3(0, 0.7, 0),
+      maxDim: 2.0,
+      hasFramed: false,
     };
-    applyCamera();
 
-    // Pencahayaan seimbang (tidak overexposed saat digabung RoomEnvironment)
-    const hemiLight = new THREE.HemisphereLight(0xfff9f0, 0xbda98e, 0.32);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfff3df, 0.92);
-    const shadowBound = Math.max(2.2, maxDim * 1.15);
-    dirLight.position.set(center.x + maxDim * 1.8, maxDim * 2.6 + 1.2, center.z + maxDim * 1.9);
-    dirLight.target.position.copy(center);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
-    dirLight.shadow.camera.left = -shadowBound;
-    dirLight.shadow.camera.right = shadowBound;
-    dirLight.shadow.camera.top = shadowBound;
-    dirLight.shadow.camera.bottom = -shadowBound;
-    dirLight.shadow.camera.near = 0.5;
-    dirLight.shadow.camera.far = maxDim * 8 + 6;
-    dirLight.shadow.bias = -0.0004;
-    dirLight.shadow.radius = 3.5;
-    scene.add(dirLight);
-    scene.add(dirLight.target);
-
-    const rimLight = new THREE.DirectionalLight(0xeef4ff, 0.22);
-    rimLight.position.set(center.x - maxDim * 1.6, maxDim * 1.5, center.z - maxDim * 1.8);
-    scene.add(rimLight);
-
-    // Lantai studio sedikit lebih redup agar tidak memantul jadi putih silau
-    const floorColor = finish === 'putih' ? 0xc7b69f : 0xd8cab4;
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(maxDim * 20, maxDim * 20),
-      new THREE.MeshStandardMaterial({
-        color: floorColor,
-        roughness: 0.96,
-        metalness: 0,
-        envMapIntensity: 0.22,
-      }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(center.x, 0, center.z);
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    // Bayangan lantai dipertegas supaya furnitur & kaki orang terasa menapak
-    const shadowOverlay = new THREE.Mesh(
-    new THREE.PlaneGeometry(maxDim * 12, maxDim * 12),
-    new THREE.ShadowMaterial({
-      opacity: 0.26,
-      color: 0x3a2818,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    }),
-  );
-  shadowOverlay.rotation.x = -Math.PI / 2;
-  shadowOverlay.position.set(center.x, 0.003, center.z);
-  shadowOverlay.receiveShadow = true;
-  scene.add(shadowOverlay);
+    const engine = {
+      scene,
+      camera,
+      renderer,
+      dirLight,
+      rimLight,
+      floor,
+      shadowOverlay,
+      subjectRoot,
+      furnitureGroup,
+      personGroup,
+      mats,
+      sharedMatsSet,
+      orbit,
+      spots: { sitSpot: null, standSpot: null },
+      dynamicTextures: {
+        wood: [],
+        fabric: [],
+      },
+    };
+    engineRef.current = engine;
 
     let dragging = false;
     let prevX = 0;
@@ -2474,15 +2467,15 @@ export default function Furniture3DPreview({
       const dy = e.clientY - prevY;
       prevX = e.clientX;
       prevY = e.clientY;
-      targetTheta -= dx * 0.008;
-      targetPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.05, targetPhi - dy * 0.008));
+      orbit.targetTheta -= dx * 0.008;
+      orbit.targetPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.05, orbit.targetPhi - dy * 0.008));
     };
     const onPointerUp = () => {
       dragging = false;
     };
     const onWheel = (e) => {
       e.preventDefault();
-      targetRadius = Math.max(1.1, Math.min(maxDim * 4.2, targetRadius + e.deltaY * 0.003));
+      orbit.targetRadius = Math.max(1.1, Math.min(orbit.maxDim * 4.2, orbit.targetRadius + e.deltaY * 0.003));
     };
 
     const dom = renderer.domElement;
@@ -2504,12 +2497,17 @@ export default function Furniture3DPreview({
     let rafId = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      curTheta += (targetTheta - curTheta) * 0.14;
-      curPhi += (targetPhi - curPhi) * 0.14;
-      curRadius += (targetRadius - curRadius) * 0.14;
-      orbitRef.current.theta = curTheta;
-      orbitRef.current.phi = curPhi;
-      applyCamera();
+      orbit.curTheta += (orbit.targetTheta - orbit.curTheta) * 0.16;
+      orbit.curPhi += (orbit.targetPhi - orbit.curPhi) * 0.16;
+      orbit.curRadius += (orbit.targetRadius - orbit.curRadius) * 0.16;
+      orbit.curCenter.lerp(orbit.targetCenter, 0.16);
+
+      camera.position.set(
+        orbit.curCenter.x + orbit.curRadius * Math.sin(orbit.curPhi) * Math.sin(orbit.curTheta),
+        orbit.curCenter.y + orbit.curRadius * Math.cos(orbit.curPhi),
+        orbit.curCenter.z + orbit.curRadius * Math.sin(orbit.curPhi) * Math.cos(orbit.curTheta),
+      );
+      camera.lookAt(orbit.curCenter);
       renderer.render(scene, camera);
     };
     animate();
@@ -2522,41 +2520,146 @@ export default function Furniture3DPreview({
       dom.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
 
-      scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          const arr = Array.isArray(obj.material) ? obj.material : [obj.material];
-          arr.forEach((m) => m.dispose());
-        }
-      });
-      [
-        woodSet.map,
-        woodSet.bumpMap,
-        darkSet.map,
-        darkSet.bumpMap,
-        lightSet.map,
-        lightSet.bumpMap,
-        carvedPanel.map,
-        carvedPanel.bumpMap,
-        carvedBorder.map,
-        carvedBorder.bumpMap,
-        mirrorTex,
-        rattanTex,
-        fabricSet.map,
-        fabricSet.bumpMap,
-      ].forEach((t) => t.dispose());
+      clearGroup(furnitureGroup, sharedMatsSet);
+      clearGroup(personGroup, sharedMatsSet);
+      floor.geometry.dispose();
+      floor.material.dispose();
+      shadowOverlay.geometry.dispose();
+      shadowOverlay.material.dispose();
+
+      sharedMatsSet.forEach((m) => m.dispose());
+      engine.dynamicTextures.wood.forEach((t) => t.dispose());
+      engine.dynamicTextures.fabric.forEach((t) => t.dispose());
+      mirrorTex.dispose();
+      rattanTex.dispose();
       envRT.dispose();
       roomEnv.dispose();
       pmremGenerator.dispose();
       renderer.dispose();
+      engineRef.current = null;
     };
-  }, [type, dims, opts, finish, sheen, showPerson, effectivePose, personHeight]);
+  }, []);
+
+  // 2. PERBARUI TEKSTUR KAYU HANYA SAAT FINISHING / SHEEN BERUBAH
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    const fin = getFinishObj(finish);
+    const isGlossy = sheen === 'glossy';
+
+    const woodSet = createWoodTextureSet(fin.color, fin.grain);
+    const darkSet = createWoodTextureSet(fin.grain, '#23150c');
+    const lightSet = createWoodTextureSet(shadeHex(fin.color, 26), fin.color);
+    const carvedPanel = createCarvedPanelTextures(fin.color, fin.grain);
+    const carvedBorder = createCarvedBorderTextures(fin.color, fin.grain);
+
+    const oldWoodTextures = engine.dynamicTextures.wood;
+    const { mats, scene, floor } = engine;
+
+    mats.wood.map = woodSet.map;
+    mats.wood.bumpMap = woodSet.bumpMap;
+    mats.wood.roughness = isGlossy ? 0.2 : 0.56;
+    mats.wood.metalness = isGlossy ? 0.08 : 0.02;
+    mats.wood.envMapIntensity = isGlossy ? 1.15 : 0.65;
+    mats.wood.needsUpdate = true;
+
+    mats.woodLight.map = lightSet.map;
+    mats.woodLight.bumpMap = lightSet.bumpMap;
+    mats.woodLight.roughness = isGlossy ? 0.22 : 0.54;
+    mats.woodLight.metalness = isGlossy ? 0.06 : 0.02;
+    mats.woodLight.envMapIntensity = 0.7;
+    mats.woodLight.needsUpdate = true;
+
+    mats.dark.map = darkSet.map;
+    mats.dark.bumpMap = darkSet.bumpMap;
+    mats.dark.roughness = isGlossy ? 0.25 : 0.62;
+    mats.dark.metalness = 0.04;
+    mats.dark.envMapIntensity = 0.65;
+    mats.dark.needsUpdate = true;
+
+    mats.carvedPanel.map = carvedPanel.map;
+    mats.carvedPanel.bumpMap = carvedPanel.bumpMap;
+    mats.carvedPanel.roughness = isGlossy ? 0.26 : 0.56;
+    mats.carvedPanel.metalness = 0.04;
+    mats.carvedPanel.envMapIntensity = 0.75;
+    mats.carvedPanel.needsUpdate = true;
+
+    mats.carvedBorder.map = carvedBorder.map;
+    mats.carvedBorder.bumpMap = carvedBorder.bumpMap;
+    mats.carvedBorder.roughness = isGlossy ? 0.26 : 0.56;
+    mats.carvedBorder.metalness = 0.04;
+    mats.carvedBorder.envMapIntensity = 0.75;
+    mats.carvedBorder.needsUpdate = true;
+
+    const studioBg = finish === 'putih' ? 0xd9cbb6 : 0xe6dac8;
+    const floorColor = finish === 'putih' ? 0xc7b69f : 0xd8cab4;
+    scene.background.setHex(studioBg);
+    if (scene.fog) scene.fog.color.setHex(studioBg);
+    floor.material.color.setHex(floorColor);
+
+    engine.dynamicTextures.wood = [
+      woodSet.map,
+      woodSet.bumpMap,
+      darkSet.map,
+      darkSet.bumpMap,
+      lightSet.map,
+      lightSet.bumpMap,
+      carvedPanel.map,
+      carvedPanel.bumpMap,
+      carvedBorder.map,
+      carvedBorder.bumpMap,
+    ];
+    oldWoodTextures.forEach((t) => t.dispose());
+  }, [finish, sheen]);
+
+  // 3. PERBARUI TEKSTUR KAIN JOK HANYA SAAT WARNA KAIN BERUBAH
+  const fabricKey = opts?.warnaKain || 'krem';
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    const fabricSet = createFabricTextures(getCushionHex(fabricKey));
+    const oldFabric = engine.dynamicTextures.fabric;
+
+    engine.mats.cushion.map = fabricSet.map;
+    engine.mats.cushion.bumpMap = fabricSet.bumpMap;
+    engine.mats.cushion.needsUpdate = true;
+
+    engine.dynamicTextures.fabric = [fabricSet.map, fabricSet.bumpMap];
+    oldFabric.forEach((t) => t.dispose());
+  }, [fabricKey]);
+
+  // 4. PERBARUI GEOMETRI FURNITUR SAAT UKURAN / OPSI BERUBAH (MULUS 60 FPS)
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    clearGroup(engine.furnitureGroup, engine.sharedMatsSet);
+    const { group, sitSpot, standSpot } = buildSceneContent({
+      type,
+      dims,
+      opts,
+      mats: engine.mats,
+    });
+    engine.furnitureGroup.add(group);
+    engine.spots = { sitSpot, standSpot };
+
+    syncPersonAndFraming(engine, personStateRef.current, false);
+  }, [type, dims, opts]);
+
+  // 5. PERBARUI MANEKIN SAAT TINGGI / POSE BERUBAH (TANPA SENTUH FURNITUR)
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    syncPersonAndFraming(engine, { showPerson, effectivePose, personHeight }, false);
+  }, [showPerson, effectivePose, personHeight]);
 
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-3">
       <div
         ref={containerRef}
-        className="h-[290px] w-full cursor-grab touch-none overflow-hidden rounded-xl border border-line/80 active:cursor-grabbing sm:h-[330px]"
+        className="h-[290px] w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border border-line/80 active:cursor-grabbing sm:h-[330px]"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
