@@ -26,6 +26,13 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
   const { orders } = useApp();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [seenIds, setSeenIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('lekoyo_seen_notifs') || '[]');
+    } catch {
+      return [];
+    }
+  });
   const boxRef = useRef(null);
 
   useEffect(() => {
@@ -77,18 +84,33 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
         });
       }
 
+      if (resolveStatus(order) === 'Menunggu Harga Owner') {
+        items.push({
+          id: `ord-${order.id}`,
+          type: 'order',
+          orderId: order.id,
+          tab: 'detail',
+          orderCode: order.orderCode || `#${order.id}`,
+          title: `${order.name} · Pesanan Baru`,
+          detail: `${order.product} — Menunggu penetapan harga final`,
+          time: order.createdAt,
+        });
+      }
+
+      const agreedNotifId = `agreed-${order.id}`;
       if (
         order.priceAgreedAt &&
-        ['Harga Ditetapkan', 'Diproses'].includes(resolveStatus(order))
+        ['Harga Ditetapkan', 'Diproses'].includes(resolveStatus(order)) &&
+        !seenIds.includes(agreedNotifId)
       ) {
         items.push({
-          id: `agreed-${order.id}`,
+          id: agreedNotifId,
           type: 'order',
           orderId: order.id,
           tab: 'detail',
           orderCode: order.orderCode || `#${order.id}`,
           title: `${order.name} · Harga Disetujui`,
-          subtitle: `${order.product} · Rp ${Number(order.finalPrice || 0).toLocaleString('id-ID')} (Diproses)`,
+          detail: `${order.product} · ${formatRupiah(order.finalPrice || 0)} (Diproses)`,
           time: order.priceAgreedAt,
         });
       }
@@ -97,9 +119,18 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
     return items.sort(
       (a, b) => new Date(b.time || 0).getTime() - new Date(a.time || 0).getTime(),
     );
-  }, [orders]);
+  }, [orders, seenIds]);
 
   const handleOpenItem = (item) => {
+    if (String(item.id).startsWith('agreed-') && !seenIds.includes(item.id)) {
+      const next = [...seenIds, item.id];
+      setSeenIds(next);
+      try {
+        localStorage.setItem('lekoyo_seen_notifs', JSON.stringify(next));
+      } catch {
+        // abaikan jika storage penuh
+      }
+    }
     setOpen(false);
     if (onSelectItem) {
       onSelectItem(item.orderId, item.tab);
