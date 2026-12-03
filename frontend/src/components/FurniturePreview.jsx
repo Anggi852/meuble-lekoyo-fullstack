@@ -1959,114 +1959,335 @@ function Lainnya(props) {
   return <KabinetCustomReplica {...props} />;
 }
 
-function SetTamu2D({ o, c, sheen, showScale, pid }) {
-  const is211 = String(o.formasi || '').startsWith('2');
-  const is321 = String(o.formasi || '').startsWith('3-2');
+function SetTamu2D({ o, c, sheen, view, showScale, pid }) {
+  const isSide = view === 'side';
+  const formasi = o.formasi || '3-1-1 + Meja';
+  const is211 = formasi.startsWith('2');
+  const is321 = formasi.startsWith('3-2');
   const dark = shade(c, -34);
   const light = shade(c, 32);
   const isCarved = o.ukiran === 'Ukiran Jepara';
   const hasJok = o.bantalan !== 'Tanpa Jok';
   const kainHex = CUSHION_COLORS.find((x) => x.key === o.warnaKain)?.hex || '#EBE0CC';
 
-  const sofaW = is211 ? 82 : 106;
-  const sofaH = 54;
+  // Helper gambar kursi tampak samping (menghadap kiri/kanan)
+  const SideChair = ({ x, w, h, seatH, dir = 1 }) => {
+    const legW = 4.5;
+    const seatY = FLOOR - seatH;
+    const topY = FLOOR - h;
+    const backX = dir === 1 ? x : x + w - legW;
+    const frontX = dir === 1 ? x + w - legW : x;
+    return (
+      <g>
+        {/* Kaki & tiang belakang penuh */}
+        <R x={backX} y={topY} w={legW} h={h} fill={shade(c, -18)} stroke={dark} sw={0.8} rx={1.2} />
+        {/* Kaki depan */}
+        <R x={frontX} y={seatY} w={legW} h={seatH} fill={shade(c, -18)} stroke={dark} sw={0.8} rx={1.2} />
+        {/* Rangka dudukan */}
+        <R x={x} y={seatY} w={w} h={7} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1.5} />
+        {/* Sandaran tangan (armrest) */}
+        <R x={x + 1} y={seatY - 14} w={w - 2} h={4} fill={shade(c, 8)} stroke={dark} sw={0.8} rx={1.5} />
+        <R x={frontX} y={seatY - 14} w={legW} h={14} fill={shade(c, -14)} stroke={dark} sw={0.8} rx={1} />
+        {/* Jok dudukan & sandaran */}
+        {hasJok && (
+          <>
+            <R x={dir === 1 ? x + legW : x + 2} y={seatY - 7} w={w - legW - 2} h={7} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />
+            <R x={dir === 1 ? x + legW : x + w - legW - 7} y={topY + 5} w={7} h={h - seatH - 12} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />
+          </>
+        )}
+      </g>
+    );
+  };
+
+  if (isSide) {
+    const s = 0.72;
+    const sofaD = 78 * s;
+    const sofaH = 92 * s;
+    const seatH = 42 * s;
+    const tblD = 60 * s;
+    const tblH = 45 * s;
+    const chairW = 64 * s;
+    const totalW = sofaD + 26 + tblD + 26 + chairW;
+    const x0 = CX - totalW / 2;
+    const tblX = x0 + sofaD + 26;
+    const chX = tblX + tblD + 26;
+
+    return (
+      <g>
+        {showScale && <HumanScale scale={s} x={Math.max(24, x0 - 26)} />}
+        <Shadow w={totalW + 16} />
+
+        {/* Sofa utama tampak samping (menghadap kanan ke meja tamu) */}
+        <SideChair x={x0} w={sofaD} h={sofaH} seatH={seatH} dir={1} />
+        <text x={x0 + sofaD / 2} y={FLOOR - sofaH - 8} textAnchor="middle" fill="#7A4A2B" fontSize="8.5" fontWeight="700">
+          Sofa Utama
+        </text>
+
+        {/* Meja tamu di tengah */}
+        <R x={tblX} y={FLOOR - tblH} w={tblD} h={5.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1.5} />
+        <R x={tblX + 5} y={FLOOR - tblH + 5.5} w={4.5} h={tblH - 5.5} fill={shade(c, -20)} />
+        <R x={tblX + tblD - 9.5} y={FLOOR - tblH + 5.5} w={4.5} h={tblH - 5.5} fill={shade(c, -20)} />
+        <R x={tblX + 9} y={FLOOR - 12} w={tblD - 18} h={4} fill={shade(c, -8)} stroke={dark} sw={0.8} />
+        <text x={tblX + tblD / 2} y={FLOOR - tblH - 8} textAnchor="middle" fill="#7A4A2B" fontSize="8.5" fontWeight="700">
+          Meja Tamu
+        </text>
+
+        {/* Kursi sisi samping dilihat dari belakang/samping */}
+        <SideChair x={chX} w={chairW} h={sofaH} seatH={seatH} dir={-1} />
+        <text x={chX + chairW / 2} y={FLOOR - sofaH - 8} textAnchor="middle" fill="#7A4A2B" fontSize="8.5" fontWeight="700">
+          Kursi Sisi
+        </text>
+
+        <HDim x1={x0} x2={x0 + totalW} y={FLOOR + 14} label="Tampak Samping Set (Kedalaman ±220 cm)" />
+        <VDim y1={FLOOR - sofaH} y2={FLOOR} x={x0 + totalW + 14} label="T 92 cm" />
+      </g>
+    );
+  }
+
+  // TAMPAK DEPAN: Sofa Utama di tengah belakang, Kursi kiri & kanan menghadap ke dalam, Meja Tamu di tengah depan
+  const s = 0.68;
+  const sofaW = (is211 ? 145 : 190) * s;
+  const sofaH = 92 * s;
+  const seatH = 42 * s;
+  const sideD = 62 * s;
+  const tblW = 105 * s;
+  const tblH = 44 * s;
+  const totalW = sofaW + sideD * 2 + 24;
+  const x0 = CX - totalW / 2;
+  const sofaX = CX - sofaW / 2;
   const sofaY = FLOOR - sofaH;
-  const sideW = is321 ? 56 : 36;
-  const sideH = 50;
-  const sideY = FLOOR - sideH;
-  const tblW = 64;
-  const tblH = 26;
-  const tblY = FLOOR - tblH;
+  const seatY = FLOOR - seatH;
+  const segs = is211 ? 2 : 3;
 
   return (
     <g>
-      {showScale && <HumanScale scale={0.62} x={24} />}
-      <Shadow w={230} />
+      {showScale && <HumanScale scale={s} x={Math.max(18, x0 - 22)} />}
+      <Shadow w={totalW + 12} />
 
-      {/* Kursi/Sofa kiri */}
-      <R x={CX - sofaW / 2 - sideW - 10} y={sideY} w={sideW} h={sideH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={3} />
-      {hasJok && <R x={CX - sofaW / 2 - sideW - 8} y={sideY + sideH * 0.42} w={sideW - 4} h={8} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
+      {/* Denah Atas Mini */}
+      <g transform="translate(336 14)">
+        <rect width="74" height="50" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
+        <text x="37" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="7" fontWeight="700">
+          FORMASI {formasi.split(' ')[0]}
+        </text>
+        <rect x="20" y="17" width="34" height="8" rx="2" fill={c} stroke={dark} strokeWidth="0.8" />
+        <rect x="10" y="28" width="8" height={is321 ? 16 : 11} rx="1.5" fill={c} stroke={dark} strokeWidth="0.8" />
+        <rect x="56" y="28" width="8" height="11" rx="1.5" fill={c} stroke={dark} strokeWidth="0.8" />
+        <rect x="27" y="30" width="20" height="10" rx="1.5" fill={shade(c, 14)} stroke={dark} strokeWidth="0.8" />
+      </g>
 
-      {/* Sofa utama tengah */}
-      <R x={CX - sofaW / 2} y={sofaY} w={sofaW} h={sofaH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={4} />
-      {isCarved && <JeparaCrest cx={CX} y={sofaY + 2} width={sofaW * 0.75} height={11} fill={`url(#${pid}-wood)`} dark={dark} light={light} />}
-      {hasJok && <R x={CX - sofaW / 2 + 4} y={sofaY + sofaH * 0.44} w={sofaW - 8} h={9} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
-      {sheen === 'glossy' && <R x={CX - sofaW / 2 + 4} y={sofaY + 3} w={sofaW * 0.25} h={6} fill="#fff" opacity=".28" rx={2} />}
+      {/* Sofa Utama di tengah belakang (dengan kaki, armrest, & segmen dudukan) */}
+      <R x={sofaX + 4} y={FLOOR - 12} w={5} h={12} fill={shade(c, -22)} />
+      <R x={sofaX + sofaW - 9} y={FLOOR - 12} w={5} h={12} fill={shade(c, -22)} />
+      {isCarved && (
+        <JeparaCrest cx={CX} y={sofaY + 3} width={sofaW * 0.72} height={13} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
+      )}
+      <R x={sofaX + 6} y={sofaY + 2} w={sofaW - 12} h={sofaH - seatH + 4} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={3} />
+      <R x={sofaX} y={seatY} w={sofaW} h={10} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+      {/* Armrest kiri & kanan sofa */}
+      <R x={sofaX} y={seatY - 16} w={7} h={28} fill={shade(c, -6)} stroke={dark} sw={0.9} rx={2} />
+      <R x={sofaX + sofaW - 7} y={seatY - 16} w={7} h={28} fill={shade(c, -6)} stroke={dark} sw={0.9} rx={2} />
 
-      {/* Kursi kanan */}
-      <R x={CX + sofaW / 2 + 10} y={sideY} w={36} h={sideH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={3} />
-      {hasJok && <R x={CX + sofaW / 2 + 12} y={sideY + sideH * 0.42} w={32} h={8} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
+      {/* Segmen Jok Busa Sofa */}
+      {hasJok ? (
+        Array.from({ length: segs }).map((_, i) => {
+          const sw = (sofaW - 18) / segs;
+          const sx = sofaX + 9 + i * sw;
+          return (
+            <g key={i}>
+              <R x={sx + 1} y={sofaY + 8} w={sw - 2} h={sofaH - seatH - 14} fill={kainHex} stroke={shade(kainHex, -24)} sw={0.9} rx={3} />
+              <R x={sx + 1} y={seatY - 7} w={sw - 2} h={8} fill={kainHex} stroke={shade(kainHex, -24)} sw={0.9} rx={3} />
+            </g>
+          );
+        })
+      ) : (
+        <g stroke={dark} strokeWidth="1.5">
+          {Array.from({ length: 7 }).map((_, i) => {
+            const lx = sofaX + 16 + (i * (sofaW - 32)) / 6;
+            return <line key={i} x1={lx} x2={lx} y1={sofaY + 8} y2={seatY - 2} />;
+          })}
+        </g>
+      )}
+      {sheen === 'glossy' && <R x={sofaX + 8} y={seatY + 1.5} w={sofaW - 16} h={2} fill="#fff" opacity=".32" />}
 
-      {/* Meja tamu di depan tengah */}
-      <R x={CX - tblW / 2} y={tblY} w={tblW} h={6} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={2} />
-      <R x={CX - tblW / 2 + 6} y={tblY + 6} w={5} h={tblH - 6} fill={shade(c, -20)} />
-      <R x={CX + tblW / 2 - 11} y={tblY + 6} w={5} h={tblH - 6} fill={shade(c, -20)} />
-      <R x={CX - tblW / 2 + 8} y={FLOOR - 8} w={tblW - 16} h={4} fill={shade(c, -10)} />
+      {/* Kursi Sisi Kiri (menghadap ke dalam / kanan) */}
+      <SideChair x={x0} w={sideD} h={sofaH} seatH={seatH} dir={1} />
+      {/* Kursi Sisi Kanan (menghadap ke dalam / kiri) */}
+      <SideChair x={x0 + totalW - sideD} w={sideD} h={sofaH} seatH={seatH} dir={-1} />
 
-      <HDim x1={CX - sofaW / 2 - sideW - 10} x2={CX + sofaW / 2 + 46} y={FLOOR + 14} label={`Ruang Tamu Set (${o.formasi || '3-1-1 + Meja'})`} />
+      {/* Meja Tamu di depan tengah */}
+      <R x={CX - tblW / 2} y={FLOOR - tblH} w={tblW} h={6} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+      <R x={CX - tblW / 2 + 5} y={FLOOR - tblH + 6} w={5} h={tblH - 6} fill={shade(c, -22)} />
+      <R x={CX + tblW / 2 - 10} y={FLOOR - tblH + 6} w={5} h={tblH - 6} fill={shade(c, -22)} />
+      <R x={CX - tblW / 2 + 10} y={FLOOR - 11} w={tblW - 20} h={4} fill={shade(c, -8)} stroke={dark} sw={0.8} />
+
+      <HDim x1={x0} x2={x0 + totalW} y={FLOOR + 14} label={`Ruang Tamu Set (${formasi})`} />
+      <VDim y1={sofaY} y2={FLOOR} x={x0 + totalW + 12} label="T 92 cm" />
     </g>
   );
 }
 
-function SetMakan2D({ o, c, sheen, showScale, pid }) {
+function SetMakan2D({ o, c, sheen, view, showScale, pid }) {
+  const isSide = view === 'side';
   const count = Number(o.jumlahKursi || 6);
   const perSide = count >= 8 ? 3 : 2;
   const dark = shade(c, -34);
+  const light = shade(c, 32);
   const isCarved = o.ukiran === 'Ukiran Jepara';
   const hasJok = o.bantalan !== 'Tanpa Jok';
   const kainHex = CUSHION_COLORS.find((x) => x.key === o.warnaKain)?.hex || '#EBE0CC';
 
-  const tblW = count >= 8 ? 148 : count >= 6 ? 124 : 96;
-  const tblH = 44;
+  // Helper kursi makan tampak samping (menghadap kiri/kanan ke arah meja)
+  const SideDiningChair = ({ x, w, h, seatH, dir = 1 }) => {
+    const pw = 4;
+    const seatY = FLOOR - seatH;
+    const topY = FLOOR - h;
+    const backX = dir === 1 ? x : x + w - pw;
+    const frontX = dir === 1 ? x + w - pw : x;
+    return (
+      <g>
+        <R x={backX} y={topY} w={pw} h={h} fill={shade(c, -18)} stroke={dark} sw={0.8} rx={1} />
+        <R x={frontX} y={seatY} w={pw} h={seatH} fill={shade(c, -18)} stroke={dark} sw={0.8} rx={1} />
+        <R x={x} y={seatY} w={w} h={4.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1} />
+        {hasJok && (
+          <R x={dir === 1 ? x + pw : x + 1} y={seatY - 4.5} w={w - pw - 1} h={4.5} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.8} rx={2} />
+        )}
+      </g>
+    );
+  };
+
+  if (isSide) {
+    const s = 0.86;
+    const tblW = 90 * s;
+    const tblH = 76 * s;
+    const chW = 44 * s;
+    const chH = 94 * s;
+    const seatH = 45 * s;
+    const gap = 8;
+    const totalW = tblW + chW * 2 + gap * 2;
+    const x0 = CX - totalW / 2;
+    const tblX = CX - tblW / 2;
+    const tblY = FLOOR - tblH;
+
+    return (
+      <g>
+        {showScale && <HumanScale scale={s} x={Math.max(24, x0 - 28)} />}
+        <Shadow w={totalW + 16} />
+
+        {/* Kursi ujung tengah di belakang meja (khusus 6 atau 8 kursi) */}
+        {count >= 6 && (
+          <g opacity="0.88">
+            <R x={CX - 18} y={FLOOR - chH} w={36} h={chH - seatH} fill={shade(c, -10)} stroke={dark} sw={0.9} rx={2} />
+            <R x={CX - 18} y={FLOOR - seatH} w={4} h={seatH} fill={shade(c, -22)} />
+            <R x={CX + 14} y={FLOOR - seatH} w={4} h={seatH} fill={shade(c, -22)} />
+          </g>
+        )}
+
+        {/* Kursi Kiri & Kanan menghadap meja */}
+        <SideDiningChair x={x0} w={chW} h={chH} seatH={seatH} dir={1} />
+        <SideDiningChair x={tblX + tblW + gap} w={chW} h={chH} seatH={seatH} dir={-1} />
+
+        {/* Meja Makan Tampak Samping (Lebar 90 cm) */}
+        <R x={tblX + 5} y={tblY + 6} w={6} h={tblH - 6} fill={shade(c, -20)} />
+        <R x={tblX + tblW - 11} y={tblY + 6} w={6} h={tblH - 6} fill={shade(c, -20)} />
+        <R x={tblX + 10} y={tblY + 6} w={tblW - 20} h={9} fill={shade(c, -10)} />
+        <R x={tblX - 3} y={tblY} w={tblW + 6} h={6.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={2} />
+
+        <HDim x1={x0} x2={x0 + totalW} y={FLOOR + 14} label="Tampak Samping (Lebar Meja 90 cm)" />
+        <VDim y1={FLOOR - chH} y2={FLOOR} x={x0 + totalW + 14} label="T 94 cm" />
+      </g>
+    );
+  }
+
+  // TAMPAK DEPAN
+  const tblWcm = count >= 8 ? 220 : count >= 6 ? 180 : 135;
+  const s = count >= 8 ? 0.68 : 0.76;
+  const tblW = tblWcm * s;
+  const tblH = 76 * s;
   const tblY = FLOOR - tblH;
   const x0 = CX - tblW / 2;
-  const chW = 24;
-  const chH = 54;
+  const chW = 42 * s;
+  const chH = 94 * s;
+  const seatH = 45 * s;
   const chY = FLOOR - chH;
+  const endGap = 6;
+  const outerLeft = count >= 6 ? x0 - chW - endGap : x0;
+  const outerRight = count >= 6 ? x0 + tblW + chW + endGap : x0 + tblW;
 
   return (
     <g>
-      {showScale && <HumanScale scale={0.62} x={Math.max(20, x0 - 44)} />}
-      <Shadow w={tblW + 44} />
+      {showScale && <HumanScale scale={s} x={Math.max(18, outerLeft - 24)} />}
+      <Shadow w={outerRight - outerLeft + 14} />
 
-      {/* Kursi baris belakang */}
+      {/* Denah Atas Mini menunjukkan susunan 4 / 6 / 8 kursi */}
+      <g transform="translate(336 14)">
+        <rect width="74" height="50" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
+        <text x="37" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="7" fontWeight="700">
+          DENAH {count} KURSI
+        </text>
+        <rect x="19" y="23" width="36" height="14" rx="2" fill={c} stroke={dark} strokeWidth="0.8" />
+        {Array.from({ length: perSide }).map((_, i) => {
+          const cx = 19 + ((i + 0.5) * 36) / perSide - 3.5;
+          return (
+            <g key={i}>
+              <rect x={cx} y="16" width="7" height="5" rx="1" fill={shade(c, 15)} stroke={dark} strokeWidth="0.6" />
+              <rect x={cx} y="39" width="7" height="5" rx="1" fill={shade(c, 15)} stroke={dark} strokeWidth="0.6" />
+            </g>
+          );
+        })}
+        {count >= 6 && (
+          <>
+            <rect x="12" y="26.5" width="5" height="7" rx="1" fill={shade(c, 15)} stroke={dark} strokeWidth="0.6" />
+            <rect x="57" y="26.5" width="5" height="7" rx="1" fill={shade(c, 15)} stroke={dark} strokeWidth="0.6" />
+          </>
+        )}
+      </g>
+
+      {/* Baris Kursi Belakang (lengkap kaki, jeruji/panel, jok, & mahkota ukir) */}
       {Array.from({ length: perSide }).map((_, i) => {
         const cx = x0 + ((i + 0.5) * tblW) / perSide - chW / 2;
         return (
           <g key={`b-${i}`}>
-            <R x={cx} y={chY} w={chW} h={chH} fill={shade(c, -12)} stroke={dark} sw={1} rx={2.5} />
-            {hasJok && <R x={cx + 2} y={chY + chH * 0.48} w={chW - 4} h={5} fill={kainHex} rx={2} />}
+            {isCarved && (
+              <JeparaCrest cx={cx + chW / 2} y={chY + 2} width={chW * 0.9} height={9} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
+            )}
+            {/* Tiang kiri-kanan penuh ke lantai */}
+            <R x={cx} y={chY} w={3.8} h={chH} fill={shade(c, -22)} rx={1} />
+            <R x={cx + chW - 3.8} y={chY} w={3.8} h={chH} fill={shade(c, -22)} rx={1} />
+            {/* Sandaran */}
+            <R x={cx + 3.5} y={chY + 2} w={chW - 7} h={chH - seatH - 5} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1.5} />
+            {!isCarved && (
+              <g stroke={dark} strokeWidth="1.2">
+                {[-1, 0, 1].map((sl) => (
+                  <line key={sl} x1={cx + chW / 2 + sl * 5} x2={cx + chW / 2 + sl * 5} y1={chY + 5} y2={FLOOR - seatH - 4} />
+                ))}
+              </g>
+            )}
+            {/* Dudukan & Jok */}
+            <R x={cx} y={FLOOR - seatH} w={chW} h={4} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.8} />
+            {hasJok && <R x={cx + 2} y={FLOOR - seatH - 4} w={chW - 4} h={4} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.8} rx={1.5} />}
           </g>
         );
       })}
 
-      {/* Kursi ujung kiri & kanan jika 6/8 kursi */}
+      {/* Kursi Ujung Kiri & Kanan (menghadap ke dalam) khusus 6/8 Kursi */}
       {count >= 6 && (
         <>
-          <R x={x0 - chW - 4} y={chY + 6} w={chW} h={chH - 6} fill={shade(c, -10)} stroke={dark} sw={1} rx={2.5} />
-          <R x={x0 + tblW + 4} y={chY + 6} w={chW} h={chH - 6} fill={shade(c, -10)} stroke={dark} sw={1} rx={2.5} />
+          <SideDiningChair x={outerLeft} w={chW} h={chH} seatH={seatH} dir={1} />
+          <SideDiningChair x={x0 + tblW + endGap} w={chW} h={chH} seatH={seatH} dir={-1} />
         </>
       )}
 
-      {/* Meja makan utama di depan */}
-      <R x={x0 - 2} y={tblY} w={tblW + 4} h={7} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
-      <R x={x0 + 6} y={tblY + 7} w={7} h={tblH - 7} fill={shade(c, -20)} />
-      <R x={x0 + tblW - 13} y={tblY + 7} w={7} h={tblH - 7} fill={shade(c, -20)} />
-      {isCarved && <JeparaScrollBorder cx={CX} cy={tblY + 13} width={tblW - 24} height={8} dark={dark} light={shade(c, 32)} />}
-      {sheen === 'glossy' && <R x={x0} y={tblY + 1.5} w={tblW} h={2.5} fill="#fff" opacity=".32" rx={2} />}
+      {/* Meja Makan Utama di Depan */}
+      <R x={x0 + 6} y={tblY + 6} w={6.5} h={tblH - 6} fill={shade(c, -20)} rx={1} />
+      <R x={x0 + tblW - 12.5} y={tblY + 6} w={6.5} h={tblH - 6} fill={shade(c, -20)} rx={1} />
+      <R x={x0 + 12} y={tblY + 6} w={tblW - 24} h={10} fill={shade(c, -10)} stroke={dark} sw={0.8} />
+      {isCarved && <JeparaScrollBorder cx={CX} cy={tblY + 11} width={tblW - 28} height={8} dark={dark} light={light} />}
+      <R x={x0 - 3} y={tblY} w={tblW + 6} h={6.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+      {sheen === 'glossy' && <R x={x0} y={tblY + 1.5} w={tblW} h={2} fill="#fff" opacity=".32" rx={1} />}
 
-      {/* Kursi baris depan */}
-      {Array.from({ length: perSide }).map((_, i) => {
-        const cx = x0 + ((i + 0.5) * tblW) / perSide - chW / 2;
-        return (
-          <g key={`f-${i}`}>
-            <R x={cx} y={FLOOR - 24} w={chW} h={24} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={2} />
-            {hasJok && <R x={cx + 2} y={FLOOR - 27} w={chW - 4} h={4.5} fill={kainHex} rx={1.5} />}
-          </g>
-        );
-      })}
-
-      <HDim x1={x0} x2={x0 + tblW} y={FLOOR + 14} label={`Meja Makan Set (${count} Kursi)`} />
+      <HDim x1={x0} x2={x0 + tblW} y={FLOOR + 14} label={`Meja ${tblWcm}×90 cm + ${count} Kursi`} />
+      <VDim y1={chY} y2={FLOOR} x={outerRight + 12} label="T 94 cm" />
     </g>
   );
 }
@@ -2129,8 +2350,8 @@ export default function FurniturePreview({
       {type === 'lemari' && <Lemari {...common} />}
       {type === 'kamar' && <Kamar {...common} />}
       {type === 'mimbar' && <MimbarReplica {...common} />}
-      {type === 'set_tamu' && <SetTamu2D o={opts} c={c} sheen={sheen} showScale={showScale} pid={pid} />}
-      {type === 'set_makan' && <SetMakan2D o={opts} c={c} sheen={sheen} showScale={showScale} pid={pid} />}
+      {type === 'set_tamu' && <SetTamu2D o={opts} c={c} sheen={sheen} view={view} showScale={showScale} pid={pid} />}
+      {type === 'set_makan' && <SetMakan2D o={opts} c={c} sheen={sheen} view={view} showScale={showScale} pid={pid} />}
       {type === 'buffet' && <Buffet {...common} />}
       {type === 'partisi' && <Partisi {...common} />}
       {type === 'cermin' && <Cermin {...common} />}
