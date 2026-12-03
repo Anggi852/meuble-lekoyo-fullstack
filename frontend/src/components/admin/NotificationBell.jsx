@@ -77,16 +77,19 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
         });
       }
 
-      if (resolveStatus(order) === 'Menunggu Harga Owner') {
+      if (
+        order.priceAgreedAt &&
+        ['Harga Ditetapkan', 'Diproses'].includes(resolveStatus(order))
+      ) {
         items.push({
-          id: `ord-${order.id}`,
+          id: `agreed-${order.id}`,
           type: 'order',
           orderId: order.id,
           tab: 'detail',
           orderCode: order.orderCode || `#${order.id}`,
-          title: `${order.name} · Pesanan Baru`,
-          detail: `Menunggu penetapan harga — ${order.product}`,
-          time: order.createdAt,
+          title: `${order.name} · Harga Disetujui`,
+          subtitle: `${order.product} · Rp ${Number(order.finalPrice || 0).toLocaleString('id-ID')} (Diproses)`,
+          time: order.priceAgreedAt,
         });
       }
     });

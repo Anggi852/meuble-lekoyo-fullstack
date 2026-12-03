@@ -566,8 +566,12 @@ router.post(
 
     const nowIso = new Date().toISOString();
     const patch = { priceAgreedAt: nowIso };
-    if (['Menunggu Harga Owner', 'Baru', 'Menunggu Konfirmasi WA'].includes(order.status)) {
-      patch.status = 'Harga Ditetapkan';
+    if (
+      ['Menunggu Harga Owner', 'Baru', 'Menunggu Konfirmasi WA', 'Harga Ditetapkan'].includes(
+        order.status,
+      )
+    ) {
+      patch.status = 'Diproses';
     }
     const updated = await db.updateOrder(order.id, patch);
 
@@ -587,7 +591,7 @@ router.post(
 
     return res.json({
       success: true,
-      message: 'Harga final disepakati dan terkunci! Anda kini dapat melakukan pembayaran.',
+      message: 'Harga final disepakati dan terkunci! Pesanan Anda kini masuk tahap Diproses.',
       data: updated,
     });
   }),

@@ -1734,7 +1734,15 @@ function OrderCard({
   const hasFinal = order.finalPrice != null && Number(order.finalPrice) > 0;
   const isLocked = isOrderPriceLocked(order);
 
-  const allowedStatuses = hasFinal || isLocked ? FORWARD_STATUSES : ALL_STATUSES;
+  const isPastPriceStage =
+  currentStatus === 'Diproses' ||
+  currentStatus === 'Selesai' ||
+  currentStatus === 'Dibatalkan';
+const allowedStatuses = isPastPriceStage
+  ? ['Diproses', 'Selesai', 'Dibatalkan']
+  : hasFinal || isLocked
+    ? FORWARD_STATUSES
+    : ALL_STATUSES;
 
   const [activeTab, setActiveTab] = useState(focusedTab || (pendingPayCount > 0 ? 'payment' : null));
 
@@ -1924,15 +1932,14 @@ function OrderCard({
               className="field !min-h-[36px] !w-auto !py-1.5 text-xs font-semibold"
             >
               {allowedStatuses.map((s) => {
-                const needPrice =
-                  !hasFinal &&
-                  (s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Selesai');
+                const needPrice =!hasFinal &&(s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Selesai');
+                const lockedPriceOption = s === 'Harga Ditetapkan' && isLocked;
                 return (
-                  <option key={s} value={s} disabled={needPrice}>
-                    {needPrice ? `${s} (simpan harga dulu)` : s}
-                  </option>
-                );
-              })}
+                    <option key={s} value={s} disabled={needPrice || lockedPriceOption}>
+              {needPrice ? `${s} (simpan harga dulu)` : s}
+    </option>
+  );
+})}
             </select>
 
             {customerWaLink && (
