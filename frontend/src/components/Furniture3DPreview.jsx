@@ -40,7 +40,7 @@ function isSittableFurniture(type, opts) {
   if (SITTABLE_TYPES.has(type)) return true;
   if (type === 'lainnya') {
     const kind = detectLainnyaKind(opts?.jenisBebas);
-    return kind === 'gazebo' || kind === 'dipan_tingkat' || kind === 'kursi';
+    return kind === 'gazebo' || kind === 'kursi';
   }
   return false;
 }
@@ -2069,7 +2069,6 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         rung.position.set(w / 2 - 0.3, (r * h * 0.68) / 4.5, d / 2 + 0.02);
         group.add(rung);
       }
-      sitSpot = { x: -w * 0.18, z: d / 2 - 0.16, seatY: lowerSeatY, rotY: 0 };
       standSpot = { x: w / 2 + 0.52, y: 0, z: 0.2, rotY: 0 };
     } else if (kind === 'tangga') {
       const steps = 7;

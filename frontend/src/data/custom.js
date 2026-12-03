@@ -483,6 +483,27 @@ export const TYPES = {
       { key: 'gaya', label: 'Gaya Pengerjaan', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Minimalis Modern' },
     ],
   },
+  sketsa: {
+  label: 'Kirim Sketsa',
+  name: 'Custom Bebas (Kirim Sketsa)',
+  group: 'Interior & Bebas Request',
+  tagline: 'Punya desain unik di luar daftar? Tanpa pratinjau 2D/3D — cukup tuliskan nama furnitur, perkiraan ukuran, lalu unggah foto/sketsa contoh di Langkah 3.',
+  dims: [
+    ['w', 'Perkiraan Panjang / Lebar', 30, 500, 120],
+    ['d', 'Perkiraan Kedalaman', 25, 300, 60],
+    ['h', 'Perkiraan Tinggi', 30, 350, 100],
+  ],
+  presets: [],
+  opts: [
+    {
+      key: 'jenisBebas',
+      label: 'Nama / deskripsi furnitur yang ingin dibuat',
+      kind: 'text',
+      placeholder: 'Contoh: Ayunan Taman Jati, Meja Resepsionis Lengkung, Rak Sepatu Khusus...',
+      def: '',
+    },
+  ],
+},
 };
 
 export const CUSTOM_TYPE_KEYS = Object.keys(TYPES);
@@ -554,6 +575,10 @@ export function getKoyoDesignTip({ type, dims, opts, finish }) {
   if (type === 'partisi') {
     return `${opts.model} jati solid warna ${finName} kuat dan memberi kesan megah di rumah.`;
   }
+  if (type === 'sketsa') {
+  const nama = (opts.jenisBebas || 'desain khususmu').trim();
+  return `Siap! Untuk ${nama}, cukup unggah foto contoh atau sketsa tangan di Langkah 3 agar Pak Nanang bisa langsung hitung detail & harganya.`;
+}
   if (type === 'lainnya') {
     const nama = (opts.jenisBebas || 'furnitur khususmu').trim();
     return `Apa pun modelnya—termasuk ${nama}—bisa kami kerjakan dari kayu jati solid! Lampirkan foto contoh agar Pak Nanang bisa hitung detailnya.`;
@@ -572,6 +597,9 @@ export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
   const fin = `${finObj?.label ?? finish} (${sheenObj?.label ?? sheen})`;
 
   let size = '';
+  if (type === 'meja' || type === 'sofa' || type === 'mimbar' || type === 'lainnya' || type === 'sketsa') {
+  size = `P ${dims.w} × L ${dims.d} × T ${dims.h} cm`;
+}
   if (type === 'meja' || type === 'sofa' || type === 'mimbar' || type === 'lainnya') {
     size = `P ${dims.w} × L ${dims.d} × T ${dims.h} cm`;
   } else if (type === 'kitchen' || type === 'buffet') {
@@ -619,6 +647,7 @@ export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
   });
 
   let title = t.name;
+  if ((type === 'lainnya' || type === 'sketsa') && opts.jenisBebas?.trim()) title = opts.jenisBebas.trim();
   if (type === 'lainnya' && opts.jenisBebas?.trim()) title = opts.jenisBebas.trim();
   else if (type === 'meja' && opts.versi) title = `${opts.versi} Jati`;
   else if (type === 'mimbar' && opts.model) title = `${opts.model} Jati`;
