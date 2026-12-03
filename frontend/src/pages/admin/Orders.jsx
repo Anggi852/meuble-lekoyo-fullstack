@@ -1735,6 +1735,7 @@ function OrderCard({
   const isLocked = isOrderPriceLocked(order);
 
   const resolvedStatus = normalizeOrderStatus(order);
+  const isAgreed = Boolean(order.priceAgreedAt) || isLocked;
   const allowedStatuses =
     resolvedStatus === 'Diproses'
       ? ['Diproses', 'Selesai']
@@ -1742,9 +1743,11 @@ function OrderCard({
         ? ['Selesai']
         : resolvedStatus === 'Dibatalkan'
           ? ['Dibatalkan']
-          : hasFinal || isLocked
-            ? FORWARD_STATUSES
-            : ALL_STATUSES;
+          : hasFinal && !isAgreed
+            ? ['Harga Ditetapkan', 'Dibatalkan']
+            : hasFinal || isLocked
+              ? FORWARD_STATUSES
+              : ALL_STATUSES;
 
   const [activeTab, setActiveTab] = useState(focusedTab || (pendingPayCount > 0 ? 'payment' : null));
 
@@ -1867,13 +1870,19 @@ function OrderCard({
 
             <button
               type="button"
-              onClick={() => toggleTab('payment')}
+              disabled={!isAgreed}
+              title={!isAgreed ? 'Menunggu pelanggan menyetujui harga final' : undefined}
+              onClick={() => {
+                if (isAgreed) toggleTab('payment');
+              }}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                activeTab === 'payment'
-                  ? 'border-espresso bg-espresso text-gold-light'
-                  : pendingPayCount > 0
-                    ? 'border-amber-400 bg-amber-50 text-amber-900'
-                    : 'border-line bg-cream/70 text-bark hover:border-gold'
+                !isAgreed
+                  ? 'cursor-not-allowed border-line/60 bg-cream/40 text-muted/60 opacity-60'
+                  : activeTab === 'payment'
+                    ? 'border-espresso bg-espresso text-gold-light'
+                    : pendingPayCount > 0
+                      ? 'border-amber-400 bg-amber-50 text-amber-900'
+                      : 'border-line bg-cream/70 text-bark hover:border-gold'
               }`}
             >
               <Wallet size={13} />

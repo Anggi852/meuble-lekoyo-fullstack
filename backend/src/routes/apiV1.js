@@ -472,6 +472,15 @@ router.patch(
           message: `Pesanan yang sudah ${existing.status} tidak dapat diubah statusnya.`,
         });
       }
+      if (
+        (patch.status === 'Diproses' || patch.status === 'Selesai') &&
+        !existing.priceAgreedAt
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Pesanan belum bisa diproses sebelum pelanggan menyetujui harga final.',
+        });
+      }
     }
     const nextFinalPrice =
       patch.finalPrice !== undefined ? patch.finalPrice : existing.finalPrice;
