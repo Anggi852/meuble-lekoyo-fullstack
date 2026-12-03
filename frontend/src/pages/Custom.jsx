@@ -100,10 +100,9 @@ const StepHeader = ({ n, title, subtitle }) => (
 );
 
 const TYPE_GROUPS = [
-  { name: 'Dapur & Ruang Keluarga', keys: ['kitchen', 'buffet'] },
-  { name: 'Ruang Makan & Tamu', keys: ['meja', 'kursi'] },
-  { name: 'Kamar & Penyimpanan', keys: ['lemari', 'kamar', 'cermin'] },
-  { name: 'Interior & Bebas Request', keys: ['partisi', 'lainnya'] },
+  { name: 'Satuan (1 Unit)', keys: ['kursi', 'sofa', 'meja', 'cermin', 'lemari', 'kamar', 'mimbar'] },
+  { name: 'Set (Paket Multi-Unit)', keys: ['set_tamu', 'set_makan'] },
+  { name: 'Interior & Bebas Request', keys: ['kitchen', 'buffet', 'partisi', 'lainnya'] },
 ];
 
 const schema = yup
@@ -212,13 +211,13 @@ export default function Custom() {
   );
 
   const pickType = (k) => {
-    setType(k);
-    const d = defaultsFor(k);
-    setDims(d.dims);
-    setOpts(d.opts);
-    setActivePreset('');
-    setView('front');
-  };
+  setType(k);
+  const d = defaultsFor(k);
+  setDims(d.dims);
+  setOpts(d.opts);
+  setActivePreset('');
+  setView((prev) => (prev === '3d' ? '3d' : 'front'));
+};
 
   const applyPreset = (preset) => {
     setDims({ ...defaultsFor(type).dims, ...preset.dims });
@@ -450,7 +449,14 @@ export default function Custom() {
             {mobilePreviewOpen ? (
            <div className="mx-auto max-w-[340px] sm:max-w-[420px]">
              {view === '3d' ? (
-               <Furniture3DPreview type={type} dims={dims} finish={finish} initialHeight={170} />
+               <Furniture3DPreview
+                type={type}
+                dims={dims}
+                opts={opts}
+                finish={finish}
+                sheen={sheen}
+                initialHeight={170}
+              />
              ) : (
                <FurniturePreview
                  type={type}
@@ -1028,11 +1034,13 @@ export default function Custom() {
               {view === '3d' ? (
              <div className="p-3">
                <Furniture3DPreview
-                 type={type}
-                 dims={dims}
-                 finish={finish}
-                 initialHeight={showScale ? 170 : 170}
-               />
+                type={type}
+                dims={dims}
+                opts={opts}
+                finish={finish}
+                sheen={sheen}
+                initialHeight={170}
+                />
              </div>
            ) : (
              <FurniturePreview

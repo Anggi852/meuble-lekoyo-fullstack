@@ -1,8 +1,7 @@
-// Konfigurasi Custom Studio Meuble Le'Koyo (bisa membuat jenis furnitur kayu jati apa saja).
+// Konfigurasi Custom Studio Meuble Le'Koyo (Satuan, Set, & Interior)
 // Aturan bisnis Pak Nanang Suryadi:
 // - Bahan utama: Kayu Jati Solid asli
 // - Estimasi pembuatan: ± 2 bulan (minimal 60 hari, tidak menerima pesanan mendadak)
-// - Harga final disepakati langsung bersama owner lewat WhatsApp
 export const MIN_DAYS = 60;
 
 export const FINISHES = [
@@ -26,83 +25,14 @@ export const CUSHION_COLORS = [
 ];
 
 export const TYPES = {
-  kitchen: {
-    label: 'Kitchen Set',
-    name: 'Kitchen Set Jati',
-    group: 'Dapur & Ruang Keluarga',
-    tagline: 'Kitchen set kayu jati solid tahan lembap — model lurus, huruf L, hingga minibar.',
-    dims: [
-      ['w', 'Panjang Total', 150, 450, 260],
-      ['h', 'Tinggi Keseluruhan', 190, 260, 225],
-      ['d', 'Kedalaman Meja', 55, 75, 60],
-    ],
-    presets: [
-      {
-        name: 'Kitchen Set Lurus 2,4 m',
-        dims: { w: 240, h: 220, d: 60 },
-        opts: { bentuk: 'Lurus (I)', kabinetAtas: true, minibar: false, gaya: 'Minimalis Modern' },
-      },
-      {
-        name: 'Kitchen Set L + Minibar',
-        dims: { w: 320, h: 235, d: 62 },
-        opts: { bentuk: 'Sudut (L)', kabinetAtas: true, minibar: true, gaya: 'Klasik Profil' },
-      },
-      {
-        name: 'Kitchen Set Ukir Klasik',
-        dims: { w: 300, h: 240, d: 62 },
-        opts: { bentuk: 'Sudut (L)', kabinetAtas: true, minibar: false, gaya: 'Ukiran Jepara' },
-      },
-    ],
-    opts: [
-      { key: 'bentuk', label: 'Tata Letak Dapur', kind: 'choice', choices: ['Lurus (I)', 'Sudut (L)', 'Huruf U'], def: 'Lurus (I)' },
-      { key: 'gaya', label: 'Gaya Pintu Kabinet', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Minimalis Modern' },
-      { key: 'kabinetAtas', label: 'Sertakan kabinet gantung atas', kind: 'toggle', def: true },
-      { key: 'minibar', label: 'Tambahkan meja island / minibar', kind: 'toggle', def: false },
-    ],
-  },
-
-  meja: {
-    label: 'Meja',
-    name: 'Meja Jati',
-    group: 'Ruang Makan & Kerja',
-    tagline: 'Meja makan keluarga, meja kerja, meja tamu, hingga meja konsol.',
-    dims: [
-      ['w', 'Panjang', 80, 260, 160],
-      ['d', 'Lebar', 50, 110, 85],
-      ['h', 'Tinggi', 45, 95, 75],
-    ],
-    presets: [
-      {
-        name: 'Meja Makan 4–6 Org',
-        dims: { w: 160, d: 85, h: 75 },
-        opts: { kaki: 'Minimalis Kotak', ukiran: 'Polos', laci: 'Tanpa Laci', rakBawah: false },
-      },
-      {
-        name: 'Meja Makan Ukir Jepara',
-        dims: { w: 200, d: 95, h: 76 },
-        opts: { kaki: 'Ukir Klasik', ukiran: 'Ukiran Jepara', laci: 'Tanpa Laci', rakBawah: false },
-      },
-      {
-        name: 'Meja Kerja / Belajar',
-        dims: { w: 135, d: 65, h: 75 },
-        opts: { kaki: 'Minimalis Kotak', ukiran: 'Polos', laci: '2 Laci', rakBawah: false },
-      },
-    ],
-    opts: [
-      { key: 'kaki', label: 'Model Kaki', kind: 'choice', choices: ['Minimalis Kotak', 'Silang (X)', 'Ukir Klasik'], def: 'Minimalis Kotak' },
-      { key: 'ukiran', label: 'Gaya Ukiran', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Polos' },
-      { key: 'laci', label: 'Laci Meja', kind: 'choice', choices: ['Tanpa Laci', '2 Laci'], def: 'Tanpa Laci' },
-      { key: 'rakBawah', label: 'Tambahkan rak di bagian bawah', kind: 'toggle', def: false },
-    ],
-  },
-
+  /* ===================== SATUAN (1 UNIT) ===================== */
   kursi: {
-    label: 'Kursi & Sofa',
-    name: 'Kursi / Sofa Jati',
-    group: 'Ruang Tamu & Makan',
-    tagline: 'Kursi makan, kursi tamu ukir, sofa sudut L, hingga kursi teras santai.',
+    label: 'Kursi',
+    name: 'Kursi Jati Satuan',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Kursi satuan kayu jati — tanpa jok atau pakai jok busa, polos hingga ukiran Jepara.',
     dims: [
-      ['w', 'Lebar Dudukan', 44, 180, 56],
+      ['w', 'Lebar Dudukan', 44, 80, 54],
       ['h', 'Tinggi Total', 78, 120, 96],
     ],
     presets: [
@@ -117,9 +47,9 @@ export const TYPES = {
         opts: { sandaran: 'Panel Solid', ukiran: 'Ukiran Jepara', bantalan: 'Pakai Jok', warnaKain: 'cokelat', armrest: true },
       },
       {
-        name: 'Sofa Bangku 3 Dudukan',
-        dims: { w: 165, h: 92 },
-        opts: { sandaran: 'Panel Solid', ukiran: 'Polos', bantalan: 'Pakai Jok', warnaKain: 'sage', armrest: true },
+        name: 'Kursi Teras Kayu Polos',
+        dims: { w: 56, h: 94 },
+        opts: { sandaran: 'Anyaman Rotan', ukiran: 'Polos', bantalan: 'Tanpa Jok', warnaKain: 'krem', armrest: true },
       },
     ],
     opts: [
@@ -131,11 +61,121 @@ export const TYPES = {
     ],
   },
 
+  sofa: {
+    label: 'Sofa',
+    name: 'Sofa Jati Satuan',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Sofa bangku panjang rangka jati solid dengan bantalan busa tebal (2–3 dudukan).',
+    dims: [
+      ['w', 'Panjang Sofa', 120, 240, 175],
+      ['d', 'Kedalaman', 65, 95, 78],
+      ['h', 'Tinggi Sandaran', 78, 112, 90],
+    ],
+    presets: [
+      {
+        name: 'Sofa 2 Dudukan Minimalis',
+        dims: { w: 140, d: 76, h: 86 },
+        opts: { dudukan: '2 Dudukan', ukiran: 'Polos', warnaKain: 'sage', armrest: true },
+      },
+      {
+        name: 'Sofa 3 Dudukan Modern',
+        dims: { w: 185, d: 80, h: 90 },
+        opts: { dudukan: '3 Dudukan', ukiran: 'Polos', warnaKain: 'krem', armrest: true },
+      },
+      {
+        name: 'Sofa Ukir Jepara Klasik',
+        dims: { w: 195, d: 82, h: 105 },
+        opts: { dudukan: '3 Dudukan', ukiran: 'Ukiran Jepara', warnaKain: 'cokelat', armrest: true },
+      },
+    ],
+    opts: [
+      { key: 'dudukan', label: 'Kapasitas Dudukan', kind: 'choice', choices: ['2 Dudukan', '3 Dudukan'], def: '3 Dudukan' },
+      { key: 'ukiran', label: 'Gaya Ukiran Rangka', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Polos' },
+      { key: 'warnaKain', label: 'Warna Kain Busa', kind: 'swatch', choices: CUSHION_COLORS, def: 'krem' },
+      { key: 'armrest', label: 'Pakai sandaran tangan (Armrest)', kind: 'toggle', def: true },
+    ],
+  },
+
+  meja: {
+    label: 'Meja',
+    name: 'Meja Jati Satuan',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Meja satuan jati solid — bisa untuk meja makan, meja tamu, meja belajar/kerja, hingga meja rias.',
+    dims: [
+      ['w', 'Panjang', 80, 260, 150],
+      ['d', 'Lebar', 45, 110, 80],
+      ['h', 'Tinggi', 42, 95, 75],
+    ],
+    presets: [
+      {
+        name: 'Meja Tamu Minimalis',
+        dims: { w: 110, d: 60, h: 46 },
+        opts: { versi: 'Meja Tamu', kaki: 'Minimalis Kotak', ukiran: 'Polos', laci: 'Tanpa Laci', rakBawah: true },
+      },
+      {
+        name: 'Meja Belajar / Kerja',
+        dims: { w: 130, d: 65, h: 75 },
+        opts: { versi: 'Meja Belajar / Kerja', kaki: 'Minimalis Kotak', ukiran: 'Polos', laci: '2 Laci', rakBawah: false },
+      },
+      {
+        name: 'Meja Rias + Cermin',
+        dims: { w: 100, d: 48, h: 76 },
+        opts: { versi: 'Meja Rias', kaki: 'Ukir Klasik', ukiran: 'Ukiran Jepara', laci: '2 Laci', rakBawah: false },
+      },
+      {
+        name: 'Meja Makan Satuan',
+        dims: { w: 180, d: 90, h: 76 },
+        opts: { versi: 'Meja Makan', kaki: 'Ukir Klasik', ukiran: 'Ukiran Jepara', laci: 'Tanpa Laci', rakBawah: false },
+      },
+    ],
+    opts: [
+      { key: 'versi', label: 'Jenis / Versi Meja', kind: 'choice', choices: ['Meja Makan', 'Meja Tamu', 'Meja Belajar / Kerja', 'Meja Rias'], def: 'Meja Belajar / Kerja' },
+      { key: 'kaki', label: 'Model Kaki', kind: 'choice', choices: ['Minimalis Kotak', 'Silang (X)', 'Ukir Klasik'], def: 'Minimalis Kotak' },
+      { key: 'ukiran', label: 'Gaya Ukiran', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Polos' },
+      { key: 'laci', label: 'Laci Meja', kind: 'choice', choices: ['Tanpa Laci', '2 Laci'], def: '2 Laci' },
+      { key: 'rakBawah', label: 'Tambahkan rak di bagian bawah', kind: 'toggle', def: false },
+    ],
+  },
+
+  cermin: {
+    label: 'Cermin',
+    name: 'Cermin Jati',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Cermin bingkai jati berbagai motif — bisa digantung dinding atau dipasang berdiri (standing) pakai kaki penyangga.',
+    dims: [
+      ['w', 'Lebar', 45, 140, 72],
+      ['h', 'Tinggi', 60, 200, 165],
+    ],
+    presets: [
+      {
+        name: 'Cermin Berdiri (Standing)',
+        dims: { w: 68, h: 175 },
+        opts: { pemasangan: 'Berdiri (Standing)', bentuk: 'Lengkung (Arch)', ukiran: 'Polos Minimalis', led: true },
+      },
+      {
+        name: 'Cermin Dinding Ukir Jepara',
+        dims: { w: 85, h: 115 },
+        opts: { pemasangan: 'Dinding', bentuk: 'Oval', ukiran: 'Ukiran Jepara', led: false },
+      },
+      {
+        name: 'Cermin + Meja Rias',
+        dims: { w: 90, h: 145 },
+        opts: { pemasangan: 'Meja Rias', bentuk: 'Lengkung (Arch)', ukiran: 'Ukiran Jepara', led: true },
+      },
+    ],
+    opts: [
+      { key: 'pemasangan', label: 'Model Pemasangan', kind: 'choice', choices: ['Dinding', 'Berdiri (Standing)', 'Meja Rias'], def: 'Berdiri (Standing)' },
+      { key: 'bentuk', label: 'Bentuk Bingkai', kind: 'choice', choices: ['Persegi', 'Lengkung (Arch)', 'Oval'], def: 'Lengkung (Arch)' },
+      { key: 'ukiran', label: 'Motif Bingkai', kind: 'choice', choices: ['Polos Minimalis', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
+      { key: 'led', label: 'Lampu LED hangat di belakang cermin', kind: 'toggle', def: false },
+    ],
+  },
+
   lemari: {
     label: 'Lemari',
     name: 'Lemari Jati',
-    group: 'Kamar & Penyimpanan',
-    tagline: 'Lemari pakaian, lemari hias kaca, hingga lemari bawah tangga.',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Lemari pakaian 2–4 pintu, pintu sliding atau buka biasa, dengan opsi cermin & laci.',
     dims: [
       ['w', 'Lebar Total', 90, 260, 155],
       ['h', 'Tinggi Total', 160, 240, 205],
@@ -168,42 +208,170 @@ export const TYPES = {
   },
 
   kamar: {
-    label: 'Kamar Set',
-    name: 'Set Kamar Tidur Jati',
-    group: 'Kamar & Penyimpanan',
-    tagline: 'Pilih ukuran kasur, gaya kepala ranjang, dan kelengkapan kamar.',
+    label: 'Tempat Tidur',
+    name: 'Tempat Tidur / Dipan Jati',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Ranjang / dipan kayu jati solid satuan (opsi tambahan nakas/lemari tetap tersedia jika dibutuhkan).',
     dims: [],
     presets: [
       {
-        name: 'Kamar Minimalis (Queen)',
+        name: 'Dipan Queen Minimalis (160)',
         dims: {},
-        opts: { kasur: '160', headboard: 'Minimalis', nakas: true, lemari: true, rias: false, laciDipan: false },
+        opts: { kasur: '160', headboard: 'Minimalis', nakas: false, lemari: false, rias: false, laciDipan: false },
       },
       {
-        name: 'Kamar Utama Ukir Jepara',
+        name: 'Dipan King Ukir Jepara (180)',
         dims: {},
-        opts: { kasur: '180', headboard: 'Ukiran Jepara', nakas: true, lemari: true, rias: true, laciDipan: true },
+        opts: { kasur: '180', headboard: 'Ukiran Jepara', nakas: false, lemari: false, rias: false, laciDipan: true },
       },
       {
-        name: 'Kamar Anak / Tamu',
+        name: 'Dipan Busa Jok + Laci',
         dims: {},
-        opts: { kasur: '120', headboard: 'Busa Jok', nakas: true, lemari: false, rias: false, laciDipan: true },
+        opts: { kasur: '160', headboard: 'Busa Jok', nakas: false, lemari: false, rias: false, laciDipan: true },
       },
     ],
     opts: [
       { key: 'kasur', label: 'Ukuran Kasur', kind: 'choice', choices: ['120', '160', '180', '200'], def: '160', suffix: ' × 200 cm' },
       { key: 'headboard', label: 'Gaya Kepala Ranjang', kind: 'choice', choices: ['Minimalis', 'Busa Jok', 'Ukiran Jepara'], def: 'Minimalis' },
-      { key: 'nakas', label: 'Nakas kanan & kiri (2 × 45 cm)', kind: 'toggle', def: true },
-      { key: 'lemari', label: 'Sertakan Lemari Pakaian Jati (±120 cm)', kind: 'toggle', def: true },
-      { key: 'rias', label: 'Sertakan Meja Rias + Cermin (±90 cm)', kind: 'toggle', def: false },
       { key: 'laciDipan', label: 'Tambahkan laci penyimpanan di bawah dipan', kind: 'toggle', def: false },
+      { key: 'nakas', label: 'Opsional: Tambah Nakas kanan & kiri', kind: 'toggle', def: false },
+      { key: 'lemari', label: 'Opsional: Tambah Lemari Pakaian (±120 cm)', kind: 'toggle', def: false },
+      { key: 'rias', label: 'Opsional: Tambah Meja Rias (±90 cm)', kind: 'toggle', def: false },
+    ],
+  },
+
+  mimbar: {
+    label: 'Podium / Mimbar',
+    name: 'Podium / Mimbar Jati',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Mimbar masjid & podium pidato kayu jati solid — model minimalis hingga ukiran Jepara kaligrafi.',
+    dims: [
+      ['w', 'Lebar Depan', 65, 160, 110],
+      ['d', 'Kedalaman', 55, 130, 95],
+      ['h', 'Tinggi Total', 110, 175, 140],
+    ],
+    presets: [
+      {
+        name: 'Mimbar Masjid Ukir Jepara',
+        dims: { w: 115, d: 95, h: 145 },
+        opts: { model: 'Mimbar Masjid', gaya: 'Ukiran Jepara', pijakan: true },
+      },
+      {
+        name: 'Podium Pidato Minimalis',
+        dims: { w: 72, d: 60, h: 120 },
+        opts: { model: 'Podium Pidato', gaya: 'Minimalis Modern', pijakan: false },
+      },
+    ],
+    opts: [
+      { key: 'model', label: 'Jenis Unit', kind: 'choice', choices: ['Mimbar Masjid', 'Podium Pidato'], def: 'Mimbar Masjid' },
+      { key: 'gaya', label: 'Gaya Pengerjaan', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
+      { key: 'pijakan', label: 'Tambahkan pijakan/tangga pembicara', kind: 'toggle', def: true },
+    ],
+  },
+
+  /* ===================== SET (MULTI-UNIT) ===================== */
+  set_tamu: {
+    label: 'Ruang Tamu Set',
+    name: 'Set Kursi Ruang Tamu Jati',
+    group: 'Set (Paket Multi-Unit)',
+    tagline: 'Paket lengkap ruang tamu dalam 1 pesanan: sofa panjang + kursi satuan + meja tamu jati.',
+    dims: [],
+    presets: [
+      {
+        name: 'Set Tamu 3-1-1 Minimalis',
+        dims: {},
+        opts: { formasi: '3-1-1 + Meja', ukiran: 'Polos', bantalan: 'Pakai Jok', warnaKain: 'krem' },
+      },
+      {
+        name: 'Set Tamu 3-2-1 Ukir Jepara',
+        dims: {},
+        opts: { formasi: '3-2-1 + Meja', ukiran: 'Ukiran Jepara', bantalan: 'Pakai Jok', warnaKain: 'cokelat' },
+      },
+      {
+        name: 'Set Tamu 2-1-1 Ringkas',
+        dims: {},
+        opts: { formasi: '2-1-1 + Meja', ukiran: 'Polos', bantalan: 'Pakai Jok', warnaKain: 'sage' },
+      },
+    ],
+    opts: [
+      { key: 'formasi', label: 'Formasi Set', kind: 'choice', choices: ['2-1-1 + Meja', '3-1-1 + Meja', '3-2-1 + Meja'], def: '3-1-1 + Meja' },
+      { key: 'ukiran', label: 'Gaya Ukiran', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
+      { key: 'bantalan', label: 'Bantalan / Jok Busa', kind: 'choice', choices: ['Tanpa Jok', 'Pakai Jok'], def: 'Pakai Jok' },
+      { key: 'warnaKain', label: 'Warna Kain Jok', kind: 'swatch', choices: CUSHION_COLORS, def: 'krem', showIf: (o) => o.bantalan === 'Pakai Jok' },
+    ],
+  },
+
+  set_makan: {
+    label: 'Meja Makan Set',
+    name: 'Set Meja Makan Jati',
+    group: 'Set (Paket Multi-Unit)',
+    tagline: 'Paket meja makan + kursi makan senada (pilihan 4, 6, atau 8 kursi) dari kayu jati solid.',
+    dims: [],
+    presets: [
+      {
+        name: 'Set Makan 4 Kursi Minimalis',
+        dims: {},
+        opts: { jumlahKursi: '4', ukiran: 'Polos', bantalan: 'Pakai Jok', warnaKain: 'krem' },
+      },
+      {
+        name: 'Set Makan 6 Kursi Ukir Jepara',
+        dims: {},
+        opts: { jumlahKursi: '6', ukiran: 'Ukiran Jepara', bantalan: 'Pakai Jok', warnaKain: 'cokelat' },
+      },
+      {
+        name: 'Set Makan 8 Kursi Keluarga Besar',
+        dims: {},
+        opts: { jumlahKursi: '8', ukiran: 'Ukiran Jepara', bantalan: 'Pakai Jok', warnaKain: 'abu' },
+      },
+    ],
+    opts: [
+      { key: 'jumlahKursi', label: 'Jumlah Kursi', kind: 'choice', choices: ['4', '6', '8'], def: '6', suffix: ' Kursi' },
+      { key: 'ukiran', label: 'Gaya & Ukiran', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Polos' },
+      { key: 'bantalan', label: 'Bantalan Kursi', kind: 'choice', choices: ['Tanpa Jok', 'Pakai Jok'], def: 'Pakai Jok' },
+      { key: 'warnaKain', label: 'Warna Kain Jok', kind: 'swatch', choices: CUSHION_COLORS, def: 'krem', showIf: (o) => o.bantalan === 'Pakai Jok' },
+    ],
+  },
+
+  /* ===================== INTERIOR & BEBAS REQUEST ===================== */
+  kitchen: {
+    label: 'Kitchen Set',
+    name: 'Kitchen Set Jati',
+    group: 'Interior & Bebas Request',
+    tagline: 'Kitchen set kayu jati solid tahan lembap — model lurus, huruf L, hingga minibar.',
+    dims: [
+      ['w', 'Panjang Total', 150, 450, 260],
+      ['h', 'Tinggi Keseluruhan', 190, 260, 225],
+      ['d', 'Kedalaman Meja', 55, 75, 60],
+    ],
+    presets: [
+      {
+        name: 'Kitchen Set Lurus 2,4 m',
+        dims: { w: 240, h: 220, d: 60 },
+        opts: { bentuk: 'Lurus (I)', kabinetAtas: true, minibar: false, gaya: 'Minimalis Modern' },
+      },
+      {
+        name: 'Kitchen Set L + Minibar',
+        dims: { w: 320, h: 235, d: 62 },
+        opts: { bentuk: 'Sudut (L)', kabinetAtas: true, minibar: true, gaya: 'Klasik Profil' },
+      },
+      {
+        name: 'Kitchen Set Ukir Klasik',
+        dims: { w: 300, h: 240, d: 62 },
+        opts: { bentuk: 'Sudut (L)', kabinetAtas: true, minibar: false, gaya: 'Ukiran Jepara' },
+      },
+    ],
+    opts: [
+      { key: 'bentuk', label: 'Tata Letak Dapur', kind: 'choice', choices: ['Lurus (I)', 'Sudut (L)', 'Huruf U'], def: 'Lurus (I)' },
+      { key: 'gaya', label: 'Gaya Pintu Kabinet', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Minimalis Modern' },
+      { key: 'kabinetAtas', label: 'Sertakan kabinet gantung atas', kind: 'toggle', def: true },
+      { key: 'minibar', label: 'Tambahkan meja island / minibar', kind: 'toggle', def: false },
     ],
   },
 
   buffet: {
     label: 'Buffet & Rak TV',
     name: 'Buffet / Backdrop TV Jati',
-    group: 'Dapur & Ruang Keluarga',
+    group: 'Interior & Bebas Request',
     tagline: 'Meja TV minimalis, backdrop dinding ruang keluarga, hingga buffet pajangan.',
     dims: [
       ['w', 'Panjang Buffet', 120, 300, 180],
@@ -237,7 +405,7 @@ export const TYPES = {
   partisi: {
     label: 'Pintu & Partisi',
     name: 'Pintu / Partisi Jati',
-    group: 'Interior & Bangunan',
+    group: 'Interior & Bebas Request',
     tagline: 'Pintu utama rumah kupu tarung, kusen jati, atau penyekat ruangan kisi-kisi.',
     dims: [
       ['w', 'Lebar Total', 80, 320, 160],
@@ -267,56 +435,17 @@ export const TYPES = {
     ],
   },
 
-  cermin: {
-    label: 'Cermin & Rias',
-    name: 'Cermin / Meja Rias Jati',
-    group: 'Kamar & Penyimpanan',
-    tagline: 'Cermin dinding, cermin berdiri full-body, atau meja rias jati.',
-    dims: [
-      ['w', 'Lebar', 45, 140, 75],
-      ['h', 'Tinggi', 60, 200, 160],
-    ],
-    presets: [
-      {
-        name: 'Standing Full Body',
-        dims: { w: 68, h: 175 },
-        opts: { pemasangan: 'Berdiri (Standing)', bentuk: 'Lengkung (Arch)', ukiran: 'Polos Minimalis', led: true },
-      },
-      {
-        name: 'Cermin Dinding Ukir Jepara',
-        dims: { w: 85, h: 115 },
-        opts: { pemasangan: 'Dinding', bentuk: 'Oval', ukiran: 'Ukiran Jepara', led: false },
-      },
-      {
-        name: 'Meja Rias + Cermin',
-        dims: { w: 90, h: 145 },
-        opts: { pemasangan: 'Meja Rias', bentuk: 'Lengkung (Arch)', ukiran: 'Ukiran Jepara', led: true },
-      },
-    ],
-    opts: [
-      { key: 'pemasangan', label: 'Model Pemasangan', kind: 'choice', choices: ['Dinding', 'Berdiri (Standing)', 'Meja Rias'], def: 'Berdiri (Standing)' },
-      { key: 'bentuk', label: 'Bentuk Bingkai', kind: 'choice', choices: ['Persegi', 'Lengkung (Arch)', 'Oval'], def: 'Lengkung (Arch)' },
-      { key: 'ukiran', label: 'Gaya Bingkai', kind: 'choice', choices: ['Polos Minimalis', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
-      { key: 'led', label: 'Lampu LED hangat di belakang cermin', kind: 'toggle', def: false },
-    ],
-  },
-
   lainnya: {
     label: 'Bebas Request',
     name: 'Custom Khusus (Apa Saja)',
-    group: 'Bebas Request',
-    tagline: 'Mimbar/podium, gazebo, meja kafe/kasir, rak buku, dipan tingkat, tangga jati, atau model apa saja — pratinjau otomatis menyesuaikan replikanya!',
+    group: 'Interior & Bebas Request',
+    tagline: 'Gazebo, meja kafe/kasir, rak buku, dipan tingkat, tangga jati, atau model apa saja — pratinjau otomatis menyesuaikan!',
     dims: [
-      ['w', 'Panjang / Lebar', 45, 450, 110],
-      ['d', 'Kedalaman', 35, 300, 95],
-      ['h', 'Tinggi', 50, 320, 145],
+      ['w', 'Panjang / Lebar', 45, 450, 180],
+      ['d', 'Kedalaman', 35, 300, 68],
+      ['h', 'Tinggi', 50, 320, 110],
     ],
     presets: [
-      {
-        name: 'Mimbar / Podium Jati',
-        dims: { w: 110, d: 95, h: 145 },
-        opts: { jenisBebas: 'Mimbar Masjid / Podium Jati', gaya: 'Ukiran Jepara' },
-      },
       {
         name: 'Meja Kasir / Bar Kafe',
         dims: { w: 200, d: 68, h: 108 },
@@ -348,10 +477,10 @@ export const TYPES = {
         key: 'jenisBebas',
         label: 'Nama furnitur yang ingin dibuat',
         kind: 'text',
-        placeholder: 'Contoh: Mimbar Podium, Gazebo 2x2m, Meja Kasir Kafe, Rak Buku, Dipan Tingkat, Tangga Jati...',
-        def: 'Mimbar Masjid / Podium Jati',
+        placeholder: 'Contoh: Gazebo 2x2m, Meja Kasir Kafe, Rak Buku, Dipan Tingkat, Tangga Jati...',
+        def: 'Meja Kasir / Bar Kafe',
       },
-      { key: 'gaya', label: 'Gaya Pengerjaan', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
+      { key: 'gaya', label: 'Gaya Pengerjaan', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Minimalis Modern' },
     ],
   },
 };
@@ -364,8 +493,8 @@ export const CUSTOM_CATEGORIES = [
 ];
 
 export const defaultsFor = (type) => ({
-  dims: Object.fromEntries(TYPES[type].dims.map(([k, , , , def]) => [k, def])),
-  opts: Object.fromEntries(TYPES[type].opts.map((o) => [o.key, o.def])),
+  dims: Object.fromEntries((TYPES[type]?.dims || []).map(([k, , , , def]) => [k, def])),
+  opts: Object.fromEntries((TYPES[type]?.opts || []).map((o) => [o.key, o.def])),
 });
 
 export function getKamarLayout(opts) {
@@ -386,50 +515,54 @@ export function getKamarLayout(opts) {
 export function getKoyoDesignTip({ type, dims, opts, finish }) {
   const finName = FINISHES.find((f) => f.key === finish)?.label ?? 'Natural Jati';
 
-  if (type === 'kitchen') {
-    return `Kitchen set jati solid sepanjang ${dims.w} cm (${opts.bentuk}) tahan rayap & lembap bertahun-tahun! Jangan lupa siapkan foto/denah dapurmu untuk dikirim ke Pak Nanang ya.`;
-  }
-  if (type === 'meja') {
-    const seats = dims.w >= 210 ? '8 orang' : dims.w >= 170 ? '6 orang' : dims.w >= 120 ? '4 orang' : '2 orang';
-    return opts.ukiran === 'Ukiran Jepara'
-      ? `Meja ${dims.w} cm ini muat sekitar ${seats} — ukiran Jepara dengan warna ${finName} bakal bikin ruang makan terlihat mewah banget!`
-      : `Ukuran ${dims.w} × ${dims.d} cm pas untuk ${seats}. Simpel, rapi, dan awet dipakai bertahun-tahun.`;
-  }
   if (type === 'kursi') {
     return opts.ukiran === 'Ukiran Jepara'
-      ? `Ukiran Jepara di mahkota & sandaran kursi bikin ruang tamu terasa elegan khas kayu jati solid.`
-      : `Model ${opts.sandaran.toLowerCase()}${opts.armrest ? ' dengan sandaran tangan' : ''} nyaman untuk duduk lama.`;
+      ? `Kursi satuan ukiran Jepara warna ${finName} cocok untuk ruang tamu maupun kursi makan berkelas!`
+      : `Kursi satuan model ${String(opts.sandaran || '').toLowerCase()}${opts.bantalan === 'Pakai Jok' ? ' dengan jok busa empuk' : ' tanpa jok (full kayu jati)'} — klik Tampak 3D untuk cek posisi duduk!`;
+  }
+  if (type === 'sofa') {
+    return `Sofa panjang ${dims.w} cm (${opts.dudukan}) dengan rangka jati solid dan busa tebal — pas buat santai keluarga. Coba klik tombol Duduk di Tampak 3D untuk melihat skalanya!`;
+  }
+  if (type === 'meja') {
+    return `${opts.versi || 'Meja Jati'} ukuran ${dims.w} × ${dims.d} cm warna ${finName} siap dibuat sesuai kebutuhan ruangmu.`;
+  }
+  if (type === 'cermin') {
+    return opts.pemasangan === 'Berdiri (Standing)'
+      ? `Cermin berdiri (standing) dengan penyangga belakang praktis dipindah tanpa bor tembok — cocok cek tinggi badan di Tampak 3D!`
+      : `Cermin ${String(opts.bentuk || '').toLowerCase()} warna ${finName}${opts.led ? ' + lampu LED hangat' : ''} bikin ruangan terasa lebih lega dan mewah.`;
   }
   if (type === 'lemari') {
     return opts.mekanisme === 'Geser (Sliding)'
-      ? `Pintu geser (sliding) hemat tempat buat kamar yang tidak terlalu luas! Klik tab "Tata Dalam" untuk cek isi lemarinya.`
-      : `Lemari ${opts.pintu} pintu lebar ${dims.w} cm ini lega buat baju gantung & lipat. Klik tab "Tata Dalam" untuk lihat sekatnya.`;
+      ? `Pintu geser (sliding) hemat tempat buat kamar yang ringkas! Klik tab "Tata Dalam" untuk cek sekatnya.`
+      : `Lemari ${opts.pintu} pintu lebar ${dims.w} cm ini lega buat baju gantung & lipat.`;
+  }
+  if (type === 'mimbar') {
+    return `${opts.model || 'Mimbar'} jati solid tinggi ${dims.h} cm — pas proporsinya untuk pembicara berdiri. Bisa tambah kaligrafi sesuai permintaan!`;
+  }
+  if (type === 'set_tamu') {
+    return `Ruang Tamu Set (${opts.formasi}) sudah termasuk sofa panjang, kursi satuan, dan meja tamu senada warna ${finName} dalam satu pesanan!`;
+  }
+  if (type === 'set_makan') {
+    return `Meja Makan Set ${opts.jumlahKursi} kursi dari jati solid warna ${finName} — kompak satu gaya antara meja dan seluruh kursinya!`;
+  }
+  if (type === 'kitchen') {
+    return `Kitchen set jati solid sepanjang ${dims.w} cm (${opts.bentuk}) tahan rayap & lembap bertahun-tahun!`;
   }
   if (type === 'buffet') {
-    return opts.model === 'Backdrop TV + Rak'
-      ? `Backdrop TV panjang ${dims.w} cm warna ${finName} bikin ruang keluarga langsung rapi dan berkelas — kabel TV juga bisa disembunyikan di belakang panel!`
-      : `Buffet panjang ${dims.w} cm kokoh menopang TV ukuran besar dan punya ruang simpan rapi di bawah.`;
+    return `Buffet panjang ${dims.w} cm warna ${finName} bikin ruang keluarga makin rapi dan berkelas.`;
   }
   if (type === 'partisi') {
-    return opts.model === 'Partisi Penyekat'
-      ? `Partisi kisi-kisi jati lebar ${dims.w} cm memisahkan ruangan tetap terang dan sirkulasi udara lancar!`
-      : `Pintu kayu jati solid warna ${finName} anti muai-susut berlebihan dan memberi kesan megah di fasad rumah.`;
-  }
-  if (type === 'cermin') {
-    return opts.ukiran === 'Ukiran Jepara'
-      ? `Bingkai ukiran Jepara${opts.led ? ' + lampu LED hangat' : ''} langsung bikin dinding kamar jadi pusat perhatian!`
-      : `Model ${opts.bentuk.toLowerCase()} warna ${finName} simpel tapi tetap berkelas.`;
+    return `${opts.model} jati solid warna ${finName} kuat dan memberi kesan megah di rumah.`;
   }
   if (type === 'lainnya') {
     const nama = (opts.jenisBebas || 'furnitur khususmu').trim();
-    return `Apa pun modelnya—termasuk ${nama}—bisa kami kerjakan dari kayu jati solid! Lampirkan foto atau sketsa contoh agar Pak Nanang bisa hitung detailnya ya.`;
+    return `Apa pun modelnya—termasuk ${nama}—bisa kami kerjakan dari kayu jati solid! Lampirkan foto contoh agar Pak Nanang bisa hitung detailnya.`;
   }
   const labelKasur = { '120': 'Single', '160': 'Queen', '180': 'King', '200': 'Super King' }[opts.kasur] || '';
   const { totalWidth, items } = getKamarLayout(opts);
-  const meter = (totalWidth / 100).toFixed(1).replace('.', ',');
   return items.length > 1
-    ? `Set kamar ${labelKasur} warna ${finName} ini total lebar jejerannya ±${totalWidth} cm (${meter} m). Kalau kamarmu lebih ringkas, lemari atau meja rias bisa diletakkan di sisi dinding lain!`
-    : `Dipan ${labelKasur} (kasur ${opts.kasur}×200 cm, rangka ±${totalWidth} cm) warna ${finName} — kokoh dari jati solid, bisa pakai sistem tabung juga!`;
+    ? `Tempat tidur ${labelKasur} + tambahan unit pilihanmu memiliki bentang ±${totalWidth} cm.`
+    : `Tempat tidur / dipan satuan ${labelKasur} (kasur ${opts.kasur}×200 cm) warna ${finName} — kokoh dari jati solid!`;
 }
 
 export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
@@ -439,11 +572,21 @@ export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
   const fin = `${finObj?.label ?? finish} (${sheenObj?.label ?? sheen})`;
 
   let size = '';
-  if (type === 'meja' || type === 'lainnya') size = `P ${dims.w} × L ${dims.d} × T ${dims.h} cm`;
-  else if (type === 'kitchen' || type === 'buffet') size = `P ${dims.w} × T ${dims.h} × D ${dims.d} cm`;
-  else if (type === 'kursi' || type === 'cermin' || type === 'partisi') size = `L ${dims.w} × T ${dims.h} cm`;
-  else if (type === 'lemari') size = `L ${dims.w} × T ${dims.h} × D ${dims.d} cm`;
-  else {
+  if (type === 'meja' || type === 'sofa' || type === 'mimbar' || type === 'lainnya') {
+    size = `P ${dims.w} × L ${dims.d} × T ${dims.h} cm`;
+  } else if (type === 'kitchen' || type === 'buffet') {
+    size = `P ${dims.w} × T ${dims.h} × D ${dims.d} cm`;
+  } else if (type === 'kursi' || type === 'cermin' || type === 'partisi') {
+    size = `L ${dims.w} × T ${dims.h} cm`;
+  } else if (type === 'lemari') {
+    size = `L ${dims.w} × T ${dims.h} × D ${dims.d} cm`;
+  } else if (type === 'set_tamu') {
+    size = `Formasi ${opts.formasi || '3-1-1 + Meja'}`;
+  } else if (type === 'set_makan') {
+    const kursiN = Number(opts.jumlahKursi || 6);
+    const tblW = kursiN >= 8 ? 220 : kursiN >= 6 ? 180 : 135;
+    size = `Meja ${tblW}×90 cm + ${kursiN} Kursi`;
+  } else {
     const { totalWidth, items } = getKamarLayout(opts);
     size =
       items.length > 1
@@ -458,6 +601,7 @@ export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
       if (opts[o.key]) {
         picks.push(
           o.label
+            .replace(/^Opsional:\s*Tambah\s+/i, '')
             .replace(/^Sertakan\s+/i, '')
             .replace(/^Tambahkan\s+/i, '')
             .replace(/^Pakai\s+/i, '')
@@ -474,10 +618,10 @@ export function describeSpec({ type, dims, opts, finish, sheen = 'doff' }) {
     }
   });
 
-  const title =
-    type === 'lainnya' && opts.jenisBebas?.trim()
-      ? opts.jenisBebas.trim()
-      : t.name;
+  let title = t.name;
+  if (type === 'lainnya' && opts.jenisBebas?.trim()) title = opts.jenisBebas.trim();
+  else if (type === 'meja' && opts.versi) title = `${opts.versi} Jati`;
+  else if (type === 'mimbar' && opts.model) title = `${opts.model} Jati`;
 
   return {
     title,
