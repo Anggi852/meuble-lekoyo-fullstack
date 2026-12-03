@@ -978,39 +978,123 @@ export default function Custom() {
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <div className="luxury-panel overflow-hidden border-gold/40 shadow-lift">
             <div className="hidden lg:block">
-           {isSketchOnly ? (
-             <div className="border-b border-line bg-cream/60 p-6 text-center">
-               {photos.length > 0 ? (
-                 <div className="space-y-2.5">
-                   <img
-                     src={photos[0].url}
-                     alt={photos[0].name}
-                     className="mx-auto max-h-[240px] w-full rounded-xl border border-line object-contain bg-white"
-                   />
-                   <p className="text-xs font-semibold text-teak">
-                     {photos.length} foto / sketsa referensi terlampir
-                   </p>
-                 </div>
-               ) : (
-                 <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-white/70 px-5 py-10">
-                   <span className="grid h-12 w-12 place-items-center rounded-full bg-sand text-teak">
-                     <ImagePlus size={22} />
-                   </span>
-                   <p className="mt-3 text-sm font-bold text-espresso">
-                     Mode Bebas Tanpa Pratinjau 2D/3D
-                   </p>
-                   <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                     Cocok untuk desain khusus di luar daftar. Cukup isi perkiraan ukuran dan unggah foto atau sketsa contoh di Langkah 3.
-                   </p>
-                 </div>
-               )}
-             </div>
-           ) : (
-             <>
-               {/* ...biarkan isi tab Tampak Depan / Samping / 3D + Furniture3DPreview / FurniturePreview yang sudah ada di sini... */}
-             </>
-           )}
-         </div>
+              {isSketchOnly ? (
+                <div className="border-b border-line bg-cream/60 p-6 text-center">
+                  {photos.length > 0 ? (
+                    <div className="space-y-2.5">
+                      <img
+                        src={photos[0].url}
+                        alt={photos[0].name}
+                        className="mx-auto max-h-[240px] w-full rounded-xl border border-line bg-white object-contain"
+                      />
+                      <p className="text-xs font-semibold text-teak">
+                        {photos.length} foto / sketsa referensi terlampir
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-white/70 px-5 py-10">
+                      <span className="grid h-12 w-12 place-items-center rounded-full bg-sand text-teak">
+                        <ImagePlus size={22} />
+                      </span>
+                      <p className="mt-3 text-sm font-bold text-espresso">
+                        Mode Bebas Tanpa Pratinjau 2D/3D
+                      </p>
+                      <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+                        Cocok untuk desain khusus di luar daftar. Cukup isi perkiraan ukuran dan unggah foto atau sketsa contoh di Langkah 3.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="luxury-dark flex items-center justify-between gap-2 border-b border-gold/30 px-3.5 py-2.5">
+                    <div className="flex items-center gap-1" role="tablist" aria-label="Sudut pandang pratinjau">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={view === 'front'}
+                        onClick={() => setView('front')}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          view === 'front' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
+                        }`}
+                      >
+                        Tampak Depan
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={view === 'side'}
+                        onClick={() => setView('side')}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          view === 'side' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
+                        }`}
+                      >
+                        Tampak Samping
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={view === '3d'}
+                        onClick={() => setView('3d')}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          view === '3d' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
+                        }`}
+                      >
+                        Tampak 3D
+                      </button>
+                      {type === 'lemari' && (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={view === 'inside'}
+                          onClick={() => setView('inside')}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            view === 'inside' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
+                          }`}
+                        >
+                          Tata Dalam
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowScale((v) => !v)}
+                      aria-pressed={showScale}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        showScale ? 'border-gold/50 bg-gold/20 text-gold-light' : 'border-white/20 bg-white/5 text-cream/70 hover:border-gold/40'
+                      }`}
+                      title="Tampilkan pembanding tinggi manusia 170 cm"
+                    >
+                      <User size={13} /> 170cm
+                    </button>
+                  </div>
+
+                  {view === '3d' ? (
+                    <div className="p-3">
+                      <Furniture3DPreview
+                        type={type}
+                        dims={dims}
+                        opts={opts}
+                        finish={finish}
+                        sheen={sheen}
+                        initialHeight={170}
+                      />
+                    </div>
+                  ) : (
+                    <FurniturePreview
+                      type={type}
+                      dims={dims}
+                      opts={opts}
+                      finish={finish}
+                      sheen={sheen}
+                      view={view}
+                      showScale={showScale}
+                    />
+                  )}
+                </>
+              )}
+            </div>
 
             {/* Saran Singkat dari Koyo */}
             <div className="flex items-start gap-3 border-y border-line bg-gradient-to-r from-cream via-white to-sand/50 px-4 py-3">
