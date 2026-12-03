@@ -119,7 +119,56 @@ function makeDrawerBox({ w, h, d, frontMat, mats }) {
 
   return g;
 }
+function makeHollowCabinet({ w, h, d, wallT = 0.026, shelves = 1, dividers = 0, mats }) {
+  const g = new THREE.Group();
+  const innerW = Math.max(0.08, w - wallT * 2);
+  const innerH = Math.max(0.08, h - wallT * 2);
+  const innerD = Math.max(0.08, d - wallT);
 
+  // Dinding kiri & kanan
+  [-1, 1].forEach((side) => {
+    const sideWall = new THREE.Mesh(rBox(wallT, h, d, 0.008), mats.wood);
+    sideWall.position.set(side * (w / 2 - wallT / 2), 0, 0);
+    sideWall.castShadow = true;
+    sideWall.receiveShadow = true;
+    g.add(sideWall);
+  });
+
+  // Dinding belakang
+  const back = new THREE.Mesh(new THREE.BoxGeometry(innerW, h, wallT), mats.dark);
+  back.position.set(0, 0, -d / 2 + wallT / 2);
+  back.castShadow = true;
+  back.receiveShadow = true;
+  g.add(back);
+
+  // Alas bawah & tutup atas
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(innerW, wallT, innerD), mats.woodLight);
+  bottom.position.set(0, -h / 2 + wallT / 2, wallT / 2);
+  bottom.receiveShadow = true;
+  g.add(bottom);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(innerW, wallT, innerD), mats.woodLight);
+  top.position.set(0, h / 2 - wallT / 2, wallT / 2);
+  g.add(top);
+
+  // Rak ambalan di dalam rongga
+  for (let s = 1; s <= shelves; s += 1) {
+    const sy = -innerH / 2 + (s * innerH) / (shelves + 1);
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.02, innerD - 0.03), mats.woodLight);
+    shelf.position.set(0, sy, wallT / 2 - 0.015);
+    g.add(shelf);
+  }
+
+  // Sekat vertikal antar pintu
+  for (let dv = 1; dv <= dividers; dv += 1) {
+    const sx = -innerW / 2 + (dv * innerW) / (dividers + 1);
+    const sep = new THREE.Mesh(new THREE.BoxGeometry(0.02, innerH, innerD - 0.02), mats.dark);
+    sep.position.set(sx, 0, wallT / 2 - 0.01);
+    g.add(sep);
+  }
+
+  return g;
+}
 /* ================================================================== */
 /* TEKSTUR PROSEDURAL HD (DI-CACHE, HANYA REBUILD SAAT GANTI WARNA)   */
 /* ================================================================== */
@@ -1692,10 +1741,19 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     splash.position.set(0, baseH + splashH / 2, -d / 2 + 0.016);
     group.add(splash);
 
-    const baseCab = new THREE.Mesh(rBox(w, baseH - 0.04, d, 0.012), mats.wood);
+    const doors = Math.max(3, Math.min(7, Math.round(w / 0.52)));
+    const doorW = (w - 0.06) / doors;
+
+    // Bodi kabinet bawah berongga (ada rak ambalan & sekat)
+    const baseCab = makeHollowCabinet({
+      w,
+      h: baseH - 0.04,
+      d,
+      shelves: 1,
+      dividers: Math.max(1, doors - 1),
+      mats,
+    });
     baseCab.position.set(0, (baseH - 0.04) / 2, 0);
-    baseCab.castShadow = true;
-    baseCab.receiveShadow = true;
     group.add(baseCab);
 
     const counter = new THREE.Mesh(rBox(w + 0.04, 0.046, d + 0.04, 0.012), mats.marble);
@@ -1711,34 +1769,88 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     faucet.position.set(-w * 0.25, baseH + 0.11, -d * 0.25);
     group.add(faucet);
 
-    const doors = Math.max(3, Math.min(7, Math.round(w / 0.52)));
-    const doorW = (w - 0.06) / doors;
+    // Pintu kabinet bawah (engsel di sisi depan agar 100% bebas tabrakan)
     for (let i = 0; i < doors; i += 1) {
       const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
+      const leafW = doorW - 0.016;
       const isLeftHinge = i % 2 === 0;
-      const hingeX = isLeftHinge ? dx - doorW / 2 : dx + doorW / 2;
-      const offsetX = isLeftHinge ? doorW / 2 : -doorW / 2;
+      const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
+      const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
 
       const hingeG = new THREE.Group();
-      hingeG.position.set(hingeX, (baseH - 0.05) / 2, d / 2 + 0.011);
+      hingeG.position.set(hingeX, (baseH - 0.05) / 2, d / 2 + 0.022);
 
       const bDoor = new THREE.Mesh(
-        rBox(doorW - 0.018, baseH - 0.12, 0.022, 0.006),
+        rBox(leafW, baseH - 0.12, 0.022, 0.006),
         isCarved ? mats.carvedPanel : isClassic ? mats.dark : mats.wood,
       );
-      bDoor.position.set(offsetX, 0, 0);
+      bDoor.position.set(offsetX, 0, -0.011);
       bDoor.castShadow = true;
       hingeG.add(bDoor);
 
       const hdl = new THREE.Mesh(rBox(0.1, 0.015, 0.02, 0.005), mats.gold);
-      hdl.position.set(offsetX, (baseH - 0.05) / 2 - 0.14, 0.015);
+      hdl.position.set(offsetX, (baseH - 0.05) / 2 - 0.14, 0.01);
       hingeG.add(hdl);
 
       registerInteractive(hingeG, {
         kind: 'hinge',
-        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+        amount: isLeftHinge ? -Math.PI * 0.46 : Math.PI * 0.46,
       });
       group.add(hingeG);
+    }
+
+    if (opts.kabinetAtas) {
+      const uDepth = d * 0.56;
+      // Bodi kabinet atas berongga (ada rak ambalan & sekat)
+      const upper = makeHollowCabinet({
+        w,
+        h: upperH,
+        d: uDepth,
+        shelves: 1,
+        dividers: Math.max(1, doors - 1),
+        mats,
+      });
+      upper.position.set(0, h - upperH / 2, -d / 2 + uDepth / 2);
+      group.add(upper);
+
+      const midDoor = Math.floor(doors / 2);
+      for (let i = 0; i < doors; i += 1) {
+        const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
+        const leafW = doorW - 0.016;
+        const isGlass = i === midDoor;
+        const isLeftHinge = i % 2 === 0;
+        const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
+        const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
+
+        const hingeG = new THREE.Group();
+        hingeG.position.set(hingeX, h - upperH / 2, -d / 2 + uDepth + 0.022);
+
+        const uDoor = new THREE.Mesh(
+          rBox(leafW, upperH - 0.06, 0.022, 0.006),
+          isGlass ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
+        );
+        uDoor.position.set(offsetX, 0, -0.011);
+        uDoor.castShadow = true;
+        hingeG.add(uDoor);
+
+        if (!isGlass && isClassic && !isCarved) {
+          const trim = new THREE.Mesh(rBox(leafW - 0.06, upperH - 0.14, 0.01, 0.004), mats.dark);
+          trim.position.set(offsetX, 0, 0.004);
+          hingeG.add(trim);
+        }
+
+        registerInteractive(hingeG, {
+          kind: 'hinge',
+          amount: isLeftHinge ? -Math.PI * 0.46 : Math.PI * 0.46,
+        });
+        group.add(hingeG);
+      }
+
+      if (isCarved) {
+        const crest = createJeparaCrestMesh(w * 0.58, 0.15, 0.035, mats);
+        crest.position.set(0, h - 0.005, -d / 2 + uDepth);
+        group.add(crest);
+      }
     }
 
     if (opts.kabinetAtas) {
@@ -1836,11 +1948,24 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const credH = isBackdrop ? 0.58 : Math.min(0.85, h);
     const cols = Math.max(3, Math.min(5, Math.round(w / 0.5)));
 
-    const cred = new THREE.Mesh(rBox(w, credH - 0.08, d, 0.014), mats.wood);
+    // Bodi buffet berongga (ada rak ambalan & sekat)
+    const cred = makeHollowCabinet({
+      w,
+      h: credH - 0.08,
+      d,
+      shelves: 1,
+      dividers: Math.max(1, cols - 1),
+      mats,
+    });
     cred.position.set(0, 0.08 + (credH - 0.08) / 2, 0);
-    cred.castShadow = true;
-    cred.receiveShadow = true;
     group.add(cred);
+
+    // Papan atas buffet agar permukaannya mulus
+    const credTop = new THREE.Mesh(rBox(w + 0.01, 0.028, d + 0.01, 0.01), mats.wood);
+    credTop.position.set(0, credH - 0.014, 0);
+    credTop.castShadow = true;
+    credTop.receiveShadow = true;
+    group.add(credTop);
 
     [-w / 2 + 0.06, w / 2 - 0.06].forEach((lx) => {
       const foot = new THREE.Mesh(rBox(0.08, 0.08, d - 0.06, 0.01), mats.dark);
@@ -1851,29 +1976,30 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const cw = (w - 0.08) / cols;
     for (let i = 0; i < cols; i += 1) {
       const dx = -w / 2 + 0.04 + (i + 0.5) * cw;
+      const leafW = cw - 0.018;
       const isLeftHinge = i % 2 === 0;
-      const hingeX = isLeftHinge ? dx - cw / 2 : dx + cw / 2;
-      const offsetX = isLeftHinge ? cw / 2 : -cw / 2;
+      const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
+      const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
       const doorCenterY = 0.08 + (credH - 0.08) / 2;
 
       const hingeG = new THREE.Group();
-      hingeG.position.set(hingeX, doorCenterY, d / 2 + 0.011);
+      hingeG.position.set(hingeX, doorCenterY, d / 2 + 0.022);
 
       const door = new THREE.Mesh(
-        rBox(cw - 0.02, credH - 0.16, 0.022, 0.006),
+        rBox(leafW, credH - 0.16, 0.022, 0.006),
         isCarved ? mats.carvedPanel : mats.dark,
       );
-      door.position.set(offsetX, 0, 0);
+      door.position.set(offsetX, 0, -0.011);
       door.castShadow = true;
       hingeG.add(door);
 
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
-      knob.position.set(offsetX, credH - 0.12 - doorCenterY, 0.019);
+      knob.position.set(offsetX, credH - 0.12 - doorCenterY, 0.012);
       hingeG.add(knob);
 
       registerInteractive(hingeG, {
         kind: 'hinge',
-        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+        amount: isLeftHinge ? -Math.PI * 0.46 : Math.PI * 0.46,
       });
       group.add(hingeG);
     }
