@@ -71,6 +71,55 @@ function clearGroup(group, sharedMatsSet) {
   }
 }
 
+function registerInteractive(obj, { kind, amount }) {
+  obj.userData.interactive = {
+    obj,
+    kind, // 'hinge' | 'slideX' | 'slideZ'
+    amount,
+    open: false,
+    progress: 0,
+    baseRotY: obj.rotation.y,
+    baseX: obj.position.x,
+    baseZ: obj.position.z,
+  };
+  return obj;
+}
+
+function makeDrawerBox({ w, h, d, frontMat, mats }) {
+  const g = new THREE.Group();
+  const wallT = 0.014;
+  const innerW = Math.max(0.08, w - 0.03);
+  const innerH = Math.max(0.05, h - 0.025);
+  const innerD = Math.max(0.12, d);
+
+  // Panel depan laci + gagang kuningan
+  const front = new THREE.Mesh(rBox(w, h, 0.022, 0.006), frontMat);
+  front.position.set(0, 0, 0);
+  front.castShadow = true;
+  g.add(front);
+
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), mats.gold);
+  knob.position.set(0, 0, 0.024);
+  g.add(knob);
+
+  // Rongga kotak laci (alas, dinding kiri-kanan, dinding belakang)
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(innerW, wallT, innerD), mats.woodLight);
+  bottom.position.set(0, -innerH / 2 + wallT / 2, -innerD / 2 - 0.008);
+  g.add(bottom);
+
+  [-1, 1].forEach((side) => {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, innerH, innerD), mats.dark);
+    sideWall.position.set(side * (innerW / 2 - wallT / 2), 0, -innerD / 2 - 0.008);
+    g.add(sideWall);
+  });
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(innerW, innerH, wallT), mats.dark);
+  backWall.position.set(0, 0, -innerD - 0.008 + wallT / 2);
+  g.add(backWall);
+
+  return g;
+}
+
 /* ================================================================== */
 /* TEKSTUR PROSEDURAL HD (DI-CACHE, HANYA REBUILD SAAT GANTI WARNA)   */
 /* ================================================================== */
@@ -885,18 +934,19 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
 
   if (opts.laci === '2 Laci') {
     const dw = Math.max(0.16, (w - 0.24) / 2 - 0.02);
+    const drawerD = Math.max(0.18, d - 0.22);
     [-1, 1].forEach((side) => {
       const dx = side * (dw / 2 + 0.02);
-      const front = new THREE.Mesh(
-        rBox(dw, apronH - 0.024, 0.022, 0.006),
-        isCarved ? mats.carvedBorder : mats.wood,
-      );
-      front.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.011);
-      g.add(front);
-
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), mats.gold);
-      knob.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.032);
-      g.add(knob);
+      const drawer = makeDrawerBox({
+        w: dw,
+        h: apronH - 0.024,
+        d: drawerD,
+        frontMat: isCarved ? mats.carvedBorder : mats.wood,
+        mats,
+      });
+      drawer.position.set(dx, legH - apronH / 2, (d - 0.12) / 2 + 0.011);
+      registerInteractive(drawer, { kind: 'slideZ', amount: Math.min(0.28, drawerD * 0.72) });
+      g.add(drawer);
     });
   }
 
@@ -979,18 +1029,63 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
   const isCarved = opts.ukiran === 'Ukiran Jepara';
   const plinth = 0.08;
   const drawerH = opts.laci ? 0.28 : 0;
+  const wallT = 0.032;
 
   const base = new THREE.Mesh(rBox(w - 0.04, plinth, d - 0.04, 0.01), mats.dark);
   base.position.set(0, plinth / 2, 0);
   g.add(base);
 
+  // Bodi lemari berongga (dinding kiri, kanan, belakang, atas, bawah) agar isi dalam terlihat saat pintu dibuka
   const bodyH = h - plinth - 0.06;
-  const body = new THREE.Mesh(rBox(w, bodyH, d, 0.014), mats.wood);
-  body.position.set(0, plinth + bodyH / 2, 0);
-  body.castShadow = true;
-  body.receiveShadow = true;
-  g.add(body);
+  const innerW = w - wallT * 2;
+  const innerD = d - wallT;
 
+  [-1, 1].forEach((side) => {
+    const sidePanel = new THREE.Mesh(rBox(wallT, bodyH, d, 0.008), mats.wood);
+    sidePanel.position.set(side * (w / 2 - wallT / 2), plinth + bodyH / 2, 0);
+    sidePanel.castShadow = true;
+    sidePanel.receiveShadow = true;
+    g.add(sidePanel);
+  });
+
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(innerW, bodyH, wallT), mats.dark);
+  backPanel.position.set(0, plinth + bodyH / 2, -d / 2 + wallT / 2);
+  backPanel.castShadow = true;
+  g.add(backPanel);
+
+  const bottomFloor = new THREE.Mesh(new THREE.BoxGeometry(innerW, wallT, innerD), mats.woodLight);
+  bottomFloor.position.set(0, plinth + drawerH + wallT / 2, wallT / 2);
+  g.add(bottomFloor);
+
+  const topPanel = new THREE.Mesh(new THREE.BoxGeometry(innerW, wallT, innerD), mats.woodLight);
+  topPanel.position.set(0, plinth + bodyH - wallT / 2, wallT / 2);
+  g.add(topPanel);
+
+  // Sekat & isi interior lemari (gantungan baju di kiri, rak lipat di kanan)
+  const shelfAreaBottom = plinth + drawerH + wallT;
+  const shelfAreaH = bodyH - drawerH - wallT * 2;
+  const dividerX = doors === 3 ? -innerW / 6 : 0;
+
+  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.024, shelfAreaH, innerD - 0.03), mats.woodLight);
+  divider.position.set(dividerX, shelfAreaBottom + shelfAreaH / 2, 0);
+  g.add(divider);
+
+  // Batang gantungan baju di sisi kiri sekat
+  const leftSpan = Math.max(0.2, dividerX + innerW / 2 - 0.02);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, leftSpan, 12), mats.faucet);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(-innerW / 2 + leftSpan / 2 + 0.01, shelfAreaBottom + shelfAreaH - 0.14, 0.02);
+  g.add(rod);
+
+  // Rak ambalan baju lipat di sisi kanan sekat
+  const rightSpan = Math.max(0.2, innerW / 2 - dividerX - 0.02);
+  [0.24, 0.48, 0.72].forEach((ratio) => {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(rightSpan, 0.022, innerD - 0.04), mats.woodLight);
+    shelf.position.set(dividerX + rightSpan / 2 + 0.01, shelfAreaBottom + shelfAreaH * ratio, 0);
+    g.add(shelf);
+  });
+
+  // Mahkota atas
   const crown = new THREE.Mesh(rBox(w + 0.06, 0.06, d + 0.06, 0.014), mats.dark);
   crown.position.set(0, h - 0.03, 0);
   crown.castShadow = true;
@@ -1002,52 +1097,81 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
     g.add(crest);
   }
 
-  const doorH = bodyH - drawerH - 0.06;
+  // Pintu-pintu lemari interaktif (klik untuk buka/tutup)
+  const doorH = bodyH - drawerH - 0.04;
   const doorW = (w - 0.06) / doors;
   const midIdx = Math.floor(doors / 2);
 
   for (let i = 0; i < doors; i += 1) {
     const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
     const isMirror = Boolean(opts.cermin) && i === midIdx;
-    const zOffset = isSliding && i % 2 === 1 ? 0.026 : 0.012;
+    const isLeftHinge = i % 2 === 0;
+    const zOffset = isSliding && i % 2 === 1 ? 0.028 : 0.012;
 
-    const door = new THREE.Mesh(
-      rBox(doorW - 0.016, doorH, 0.024, 0.007),
-      isMirror ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
-    );
-    door.position.set(dx, plinth + drawerH + 0.03 + doorH / 2, d / 2 + zOffset);
-    door.castShadow = true;
-    g.add(door);
+    const buildDoorLeaf = (offsetX) => {
+      const leafG = new THREE.Group();
+      const door = new THREE.Mesh(
+        rBox(doorW - 0.016, doorH, 0.024, 0.007),
+        isMirror ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
+      );
+      door.position.set(offsetX, 0, 0);
+      door.castShadow = true;
+      leafG.add(door);
 
-    if (!isMirror && !isCarved) {
-      const trim = new THREE.Mesh(rBox(doorW - 0.09, doorH - 0.14, 0.01, 0.004), mats.dark);
-      trim.position.set(dx, plinth + drawerH + 0.03 + doorH / 2, d / 2 + zOffset + 0.012);
-      g.add(trim);
+      if (!isMirror && !isCarved) {
+        const trim = new THREE.Mesh(rBox(doorW - 0.09, doorH - 0.14, 0.01, 0.004), mats.dark);
+        trim.position.set(offsetX, 0, 0.012);
+        leafG.add(trim);
+      }
+
+      const handle = new THREE.Mesh(rBox(0.016, 0.16, 0.024, 0.006), mats.gold);
+      handle.position.set(
+        offsetX + (isLeftHinge ? doorW * 0.34 : -doorW * 0.34),
+        0,
+        0.022,
+      );
+      leafG.add(handle);
+      return leafG;
+    };
+
+    const doorCenterY = plinth + drawerH + 0.02 + doorH / 2;
+
+    if (isSliding) {
+      const slideG = buildDoorLeaf(0);
+      slideG.position.set(dx, doorCenterY, d / 2 + zOffset);
+      const slideDir = i < doors - 1 ? 1 : -1;
+      registerInteractive(slideG, { kind: 'slideX', amount: slideDir * doorW * 0.85 });
+      g.add(slideG);
+    } else {
+      // Engsel di sisi kiri/kanan pintu agar berputar natural seperti pintu asli
+      const hingeX = isLeftHinge ? dx - doorW / 2 : dx + doorW / 2;
+      const offsetX = isLeftHinge ? doorW / 2 : -doorW / 2;
+      const hingeG = buildDoorLeaf(offsetX);
+      hingeG.position.set(hingeX, doorCenterY, d / 2 + zOffset);
+      registerInteractive(hingeG, {
+        kind: 'hinge',
+        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+      });
+      g.add(hingeG);
     }
-
-    const handle = new THREE.Mesh(rBox(0.016, 0.16, 0.024, 0.006), mats.gold);
-    handle.position.set(
-      dx + (i % 2 === 0 ? doorW * 0.34 : -doorW * 0.34),
-      plinth + drawerH + doorH * 0.52,
-      d / 2 + zOffset + 0.022,
-    );
-    g.add(handle);
   }
 
+  // Laci bawah lemari interaktif
   if (opts.laci) {
     const dw = (w - 0.08) / 2;
+    const drawerD = Math.max(0.24, d - 0.12);
     [-1, 1].forEach((side) => {
       const dx = side * (dw / 2);
-      const drawer = new THREE.Mesh(
-        rBox(dw - 0.02, drawerH - 0.03, 0.025, 0.007),
-        isCarved ? mats.carvedBorder : mats.dark,
-      );
+      const drawer = makeDrawerBox({
+        w: dw - 0.02,
+        h: drawerH - 0.03,
+        d: drawerD,
+        frontMat: isCarved ? mats.carvedBorder : mats.dark,
+        mats,
+      });
       drawer.position.set(dx, plinth + drawerH / 2, d / 2 + 0.012);
+      registerInteractive(drawer, { kind: 'slideZ', amount: Math.min(0.32, drawerD * 0.72) });
       g.add(drawer);
-
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), mats.gold);
-      knob.position.set(dx, plinth + drawerH / 2, d / 2 + 0.032);
-      g.add(knob);
     });
   }
 
@@ -1305,16 +1429,16 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         body.castShadow = true;
         nk.add(body);
 
-        const drawer = new THREE.Mesh(
-          rBox(unitW - 0.07, 0.16, 0.02, 0.006),
-          isCarved ? mats.carvedBorder : mats.dark,
-        );
+        const drawer = makeDrawerBox({
+          w: unitW - 0.07,
+          h: 0.16,
+          d: 0.32,
+          frontMat: isCarved ? mats.carvedBorder : mats.dark,
+          mats,
+        });
         drawer.position.set(0, 0.34, 0.215);
+        registerInteractive(drawer, { kind: 'slideZ', amount: 0.22 });
         nk.add(drawer);
-
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 10), mats.gold);
-        knob.position.set(0, 0.34, 0.235);
-        nk.add(knob);
 
         nk.position.set(cx, 0, wallZ + 0.21);
         group.add(nk);
@@ -1348,22 +1472,33 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         bedG.add(frame);
 
         if (opts.laciDipan) {
-          const frontDw = (unitW - 0.2) / 2;
-          [-1, 1].forEach((side) => {
-            const dr = new THREE.Mesh(rBox(frontDw - 0.03, 0.18, 0.024, 0.007), mats.dark);
-            dr.position.set(side * (frontDw / 2), 0.17, bedL / 2 + 0.012);
-            bedG.add(dr);
-
-            const kb = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), mats.gold);
-            kb.position.set(side * (frontDw / 2), 0.17, bedL / 2 + 0.034);
-            bedG.add(kb);
+        const frontDw = (unitW - 0.2) / 2;
+        [-1, 1].forEach((side) => {
+          const dr = makeDrawerBox({
+            w: frontDw - 0.03,
+            h: 0.18,
+            d: 0.45,
+            frontMat: mats.dark,
+            mats,
           });
-          [-0.45, 0.45].forEach((sz) => {
-            const sideDr = new THREE.Mesh(rBox(0.024, 0.18, 0.72, 0.007), mats.dark);
-            sideDr.position.set(unitW / 2 + 0.012, 0.17, sz);
-            bedG.add(sideDr);
+          dr.position.set(side * (frontDw / 2), 0.17, bedL / 2 + 0.012);
+          registerInteractive(dr, { kind: 'slideZ', amount: 0.36 });
+          bedG.add(dr);
+        });
+        [-0.45, 0.45].forEach((sz) => {
+          const sideDr = makeDrawerBox({
+            w: 0.72,
+            h: 0.18,
+            d: 0.45,
+            frontMat: mats.dark,
+            mats,
           });
-        }
+          sideDr.rotation.y = Math.PI / 2;
+          sideDr.position.set(unitW / 2 + 0.012, 0.17, sz);
+          registerInteractive(sideDr, { kind: 'slideX', amount: 0.36 });
+          bedG.add(sideDr);
+        });
+      }
 
         const head = new THREE.Mesh(rBox(unitW + 0.04, headHM, 0.09, 0.02), mats.wood);
         head.position.set(0, headHM / 2, -bedL / 2 + 0.045);
@@ -2531,25 +2666,57 @@ export default function Furniture3DPreview({
       sharedMatsSet,
       orbit,
       spots: { sitSpot: null, standSpot: null },
+      interactives: [],
       dynamicTextures: {
         wood: [],
         fabric: [],
       },
     };
-    engineRef.current = engine;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    const findInteractiveAt = (clientX, clientY) => {
+      if (!engine.interactives.length) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(furnitureGroup.children, true);
+      for (let i = 0; i < hits.length; i += 1) {
+        let cur = hits[i].object;
+        while (cur && cur !== furnitureGroup) {
+          if (cur.userData?.interactive) return cur.userData.interactive;
+          cur = cur.parent;
+        }
+      }
+      return null;
+    };
 
     let dragging = false;
+    let moved = false;
+    let downX = 0;
+    let downY = 0;
     let prevX = 0;
     let prevY = 0;
 
     const onPointerDown = (e) => {
       e.preventDefault();
       dragging = true;
+      moved = false;
+      downX = e.clientX;
+      downY = e.clientY;
       prevX = e.clientX;
       prevY = e.clientY;
     };
     const onPointerMove = (e) => {
-      if (!dragging) return;
+      if (!dragging) {
+        const hit = findInteractiveAt(e.clientX, e.clientY);
+        renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+        return;
+      }
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+        moved = true;
+      }
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
       prevX = e.clientX;
@@ -2557,7 +2724,11 @@ export default function Furniture3DPreview({
       orbit.targetTheta -= dx * 0.008;
       orbit.targetPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.05, orbit.targetPhi - dy * 0.008));
     };
-    const onPointerUp = () => {
+    const onPointerUp = (e) => {
+      if (dragging && !moved) {
+        const hit = findInteractiveAt(e.clientX, e.clientY);
+        if (hit) hit.open = !hit.open;
+      }
       dragging = false;
     };
     const onWheel = (e) => {
@@ -2589,6 +2760,21 @@ export default function Furniture3DPreview({
       orbit.curRadius += (orbit.targetRadius - orbit.curRadius) * 0.16;
       orbit.curCenter.lerp(orbit.targetCenter, 0.16);
 
+      for (let i = 0; i < engine.interactives.length; i += 1) {
+        const item = engine.interactives[i];
+        const target = item.open ? 1 : 0;
+        if (Math.abs(target - item.progress) > 0.001) {
+          item.progress += (target - item.progress) * 0.14;
+          if (item.kind === 'hinge') {
+            item.obj.rotation.y = item.baseRotY + item.amount * item.progress;
+          } else if (item.kind === 'slideZ') {
+            item.obj.position.z = item.baseZ + item.amount * item.progress;
+          } else if (item.kind === 'slideX') {
+            item.obj.position.x = item.baseX + item.amount * item.progress;
+          }
+        }
+      }
+
       camera.position.set(
         orbit.curCenter.x + orbit.curRadius * Math.sin(orbit.curPhi) * Math.sin(orbit.curTheta),
         orbit.curCenter.y + orbit.curRadius * Math.cos(orbit.curPhi),
@@ -2598,7 +2784,6 @@ export default function Furniture3DPreview({
       renderer.render(scene, camera);
     };
     animate();
-
     return () => {
       cancelAnimationFrame(rafId);
       dom.removeEventListener('pointerdown', onPointerDown);
@@ -2730,6 +2915,12 @@ export default function Furniture3DPreview({
       mats: engine.mats,
     });
     engine.furnitureGroup.add(group);
+    engine.furnitureGroup.add(group);
+    const list = [];
+    engine.furnitureGroup.traverse((obj) => {
+      if (obj.userData?.interactive) list.push(obj.userData.interactive);
+    });
+    engine.interactives = list;
     engine.spots = { sitSpot, standSpot };
 
     syncPersonAndFraming(engine, personStateRef.current, false);
