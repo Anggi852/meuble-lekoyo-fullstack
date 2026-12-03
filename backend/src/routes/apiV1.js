@@ -459,6 +459,20 @@ router.patch(
     if (!existing) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
 
     const patch = { ...req.body };
+    if (patch.status && patch.status !== existing.status) {
+      if (existing.status === 'Diproses' && patch.status !== 'Selesai') {
+        return res.status(400).json({
+          success: false,
+          message: 'Pesanan yang sedang Diproses tidak dapat dibatalkan atau dikembalikan ke status sebelumnya.',
+        });
+      }
+      if (existing.status === 'Selesai' || existing.status === 'Dibatalkan') {
+        return res.status(400).json({
+          success: false,
+          message: `Pesanan yang sudah ${existing.status} tidak dapat diubah statusnya.`,
+        });
+      }
+    }
     const nextFinalPrice =
       patch.finalPrice !== undefined ? patch.finalPrice : existing.finalPrice;
     const willHaveFinal = nextFinalPrice != null && Number(nextFinalPrice) > 0;
