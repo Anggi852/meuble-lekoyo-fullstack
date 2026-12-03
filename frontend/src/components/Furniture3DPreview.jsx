@@ -1818,7 +1818,8 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
         const leafW = doorW - 0.016;
         const isGlass = i === midDoor;
-        const isLeftHinge = i < Math.ceil(doors / 2);
+        // Pintu kiri membuka ke kiri (-0.42 rad), pintu kanan membuka ke kanan (+0.42 rad) ke arah luar
+        const isLeftHinge = i < midDoor;
         const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
         const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
 
@@ -1839,9 +1840,13 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
           hingeG.add(trim);
         }
 
+        const uHdl = new THREE.Mesh(rBox(0.1, 0.015, 0.02, 0.005), mats.gold);
+        uHdl.position.set(offsetX, -(upperH - 0.06) / 2 + 0.07, 0.01);
+        hingeG.add(uHdl);
+
         registerInteractive(hingeG, {
           kind: 'hinge',
-          amount: isLeftHinge ? -Math.PI * 0.46 : Math.PI * 0.46,
+          amount: isLeftHinge ? -Math.PI * 0.42 : Math.PI * 0.42,
         });
         group.add(hingeG);
       }
