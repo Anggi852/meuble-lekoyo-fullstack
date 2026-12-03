@@ -1855,39 +1855,52 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 
     if (opts.kabinetAtas) {
       const uDepth = d * 0.56;
-      const upper = new THREE.Mesh(rBox(w, upperH, uDepth, 0.012), mats.wood);
+      // Kabinet atas berongga (ada rak ambalan & sekat seperti kabinet bawah)
+      const upper = makeHollowCabinet({
+        w,
+        h: upperH,
+        d: uDepth,
+        shelves: 1,
+        dividers: Math.max(1, doors - 1),
+        mats,
+      });
       upper.position.set(0, h - upperH / 2, -d / 2 + uDepth / 2);
-      upper.castShadow = true;
       group.add(upper);
 
       const midDoor = Math.floor(doors / 2);
       for (let i = 0; i < doors; i += 1) {
         const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
+        const leafW = doorW - 0.016;
         const isGlass = i === midDoor;
         const isLeftHinge = i % 2 === 0;
-        const hingeX = isLeftHinge ? dx - doorW / 2 : dx + doorW / 2;
-        const offsetX = isLeftHinge ? doorW / 2 : -doorW / 2;
+        const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
+        const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
 
         const hingeG = new THREE.Group();
-        hingeG.position.set(hingeX, h - upperH / 2, -d / 2 + uDepth + 0.011);
+        hingeG.position.set(hingeX, h - upperH / 2, -d / 2 + uDepth + 0.022);
 
         const uDoor = new THREE.Mesh(
-          rBox(doorW - 0.018, upperH - 0.06, 0.022, 0.006),
+          rBox(leafW, upperH - 0.06, 0.022, 0.006),
           isGlass ? mats.mirror : isCarved ? mats.carvedPanel : mats.wood,
         );
-        uDoor.position.set(offsetX, 0, 0);
+        uDoor.position.set(offsetX, 0, -0.011);
         uDoor.castShadow = true;
         hingeG.add(uDoor);
 
         if (!isGlass && isClassic && !isCarved) {
-          const trim = new THREE.Mesh(rBox(doorW - 0.08, upperH - 0.14, 0.01, 0.004), mats.dark);
-          trim.position.set(offsetX, 0, 0.011);
+          const trim = new THREE.Mesh(rBox(leafW - 0.06, upperH - 0.14, 0.01, 0.004), mats.dark);
+          trim.position.set(offsetX, 0, 0.004);
           hingeG.add(trim);
         }
 
+        // Gagang kuningan di bagian bawah pintu atas
+        const uHdl = new THREE.Mesh(rBox(0.1, 0.015, 0.02, 0.005), mats.gold);
+        uHdl.position.set(offsetX, -(upperH - 0.06) / 2 + 0.07, 0.01);
+        hingeG.add(uHdl);
+
         registerInteractive(hingeG, {
           kind: 'hinge',
-          amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+          amount: isLeftHinge ? -Math.PI * 0.46 : Math.PI * 0.46,
         });
         group.add(hingeG);
       }
