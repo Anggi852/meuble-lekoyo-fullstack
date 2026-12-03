@@ -1735,15 +1735,16 @@ function OrderCard({
   const isLocked = isOrderPriceLocked(order);
 
   const resolvedStatus = normalizeOrderStatus(order);
-  const isPastPriceStage =
-    resolvedStatus === 'Diproses' ||
-    resolvedStatus === 'Selesai' ||
-    resolvedStatus === 'Dibatalkan';
-  const allowedStatuses = isPastPriceStage
-    ? ['Diproses', 'Selesai', 'Dibatalkan']
-    : hasFinal || isLocked
-      ? FORWARD_STATUSES
-      : ALL_STATUSES;
+  const allowedStatuses =
+    resolvedStatus === 'Diproses'
+      ? ['Diproses', 'Selesai']
+      : resolvedStatus === 'Selesai'
+        ? ['Selesai']
+        : resolvedStatus === 'Dibatalkan'
+          ? ['Dibatalkan']
+          : hasFinal || isLocked
+            ? FORWARD_STATUSES
+            : ALL_STATUSES;
 
   const [activeTab, setActiveTab] = useState(focusedTab || (pendingPayCount > 0 ? 'payment' : null));
 
