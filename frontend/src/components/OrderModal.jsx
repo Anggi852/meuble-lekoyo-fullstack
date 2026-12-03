@@ -317,11 +317,18 @@ export default function OrderModal({ product, customItem, onClose }) {
             </span>
           </div>
           <p className="mt-2 text-sm text-muted">
-            {payment === 'Tabung'
-              ? 'Sistem tabung: setelah harga final ditetapkan Owner, setoran bertahap dapat dilakukan langsung di halaman Pesanan Saya. '
-              : ''}
             Harga akhir dan jadwal pembuatan (±{item.productionTime || '2 bulan'}) akan muncul di halaman Pesanan Saya.
           </p>
+          {payment === 'Tabung' && (
+            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              <p className="font-semibold">Ketentuan Sistem Tabung:</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
+                <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
+                <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
+              </ul>
+            </div>
+          )}
         </div>
 
         <div>
