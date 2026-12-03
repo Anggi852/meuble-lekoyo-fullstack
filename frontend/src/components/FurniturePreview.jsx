@@ -231,8 +231,12 @@ function CarvedCabrioleLeg({ x, y, w, h, flip = false, fill, dark, light }) {
 function Meja({ dims, o, c, sheen, view, showScale, pid }) {
   const { w = 160, d = 85, h = 75 } = dims;
   const isSide = view === 'side';
+  const isRias = o.versi === 'Meja Rias';
+  const mirrorWcm = isRias ? Math.min(Math.max(42, Math.round(w * 0.68)), Math.min(w - 14, 115)) : 0;
+  const mirrorHcm = isRias ? Math.max(46, Math.min(86, Math.round(h * 0.96))) : 0;
+  const totalHcm = h + mirrorHcm;
   const span = isSide ? d : w;
-  const s = Math.min(280 / span, 155 / h, 2.4);
+  const s = Math.min(280 / span, (isRias ? 172 : 155) / totalHcm, 2.4);
   const W = span * s;
   const H = h * s;
   const x0 = CX - W / 2;
@@ -246,10 +250,33 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
   const isCarved = o.ukiran === 'Ukiran Jepara';
   const hasDrawers = !isSide && o.laci === '2 Laci';
 
+  const mW = mirrorWcm * s;
+  const mH = mirrorHcm * s;
+  const mFt = Math.max(4.5, 5.2 * s);
+  const archPath = (x, y, bw, bh) => {
+    const r = Math.min(bw / 2, bh * 0.46);
+    return `M${x} ${y + bh} L${x} ${y + r} A${r} ${r} 0 0 1 ${x + bw} ${y + r} L${x + bw} ${y + bh} Z`;
+  };
+
   return (
     <g>
       {showScale && <HumanScale scale={s} x={Math.max(36, x0 - 38)} />}
       <Shadow w={W} />
+
+      {/* Cermin Rias Menempel di Atas Meja (khusus versi Meja Rias) */}
+      {isRias &&
+        (isSide ? (
+          <R x={x0 + 3} y={top - mH - 3} w={Math.max(5, 4.5 * s)} h={mH + 3} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={1.5} />
+        ) : (
+          <g>
+            {isCarved && (
+              <JeparaCrest cx={CX} y={top - mH + 1} width={mW * 0.78} height={Math.min(16, mH * 0.22)} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
+            )}
+            <R x={CX - mW / 2 - 4} y={top - 4} w={mW + 8} h={4.5} fill={dark} rx={1.5} />
+            <path d={archPath(CX - mW / 2, top - 4 - mH, mW, mH)} fill={`url(#${pid}-wood)`} stroke={dark} strokeWidth="1.3" />
+            <path d={archPath(CX - mW / 2 + mFt, top - 4 - mH + mFt, mW - 2 * mFt, mH - 2 * mFt)} fill={`url(#${pid}-glass)`} stroke={dark} strokeWidth="1" />
+          </g>
+        ))}
 
       {/* Model Kaki */}
       {o.kaki === 'Silang (X)' ? (
@@ -271,7 +298,7 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
         </>
       )}
 
-      {/* Apron (dengan lekuk ukir Jepara asli jika dipilih!) */}
+      {/* Apron */}
       {isCarved ? (
         <path
           d={`M${x0 + 6 + lw} ${top + th} L${x0 + W - 6 - lw} ${top + th} L${x0 + W - 6 - lw} ${top + th + apronH + 3} Q${CX + W * 0.2} ${top + th + apronH - 3} ${CX} ${top + th + apronH + 8} Q${CX - W * 0.2} ${top + th + apronH - 3} ${x0 + 6 + lw} ${top + th + apronH + 3} Z`}
@@ -297,7 +324,6 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
           );
         })}
 
-      {/* Ukiran Sulur Jepara Asli di Apron Meja */}
       {isCarved && !hasDrawers && (
         <JeparaScrollBorder
           cx={CX}
@@ -309,12 +335,10 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
         />
       )}
 
-      {/* Rak Bawah */}
       {o.rakBawah && (
         <R x={x0 + 6 + lw} y={FLOOR - legH * 0.28} w={W - 12 - 2 * lw} h={Math.max(5, 3 * s)} fill={shade(c, -6)} stroke={dark} sw={1} />
       )}
 
-      {/* Daun Meja + Tekstur Serat Jati + Kilau */}
       <R x={x0 - 4} y={top} w={W + 8} h={th} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={3} />
       {sheen === 'glossy' && <R x={x0} y={top + 1.5} w={W} h={Math.max(2, th * 0.3)} fill="#fff" opacity={0.34} rx={3} />}
 
@@ -636,107 +660,128 @@ function Lemari({ dims, o, c, sheen, view, showScale, pid }) {
 /* ================================================================== */
 function Cermin({ dims, o, c, view, showScale, pid }) {
   const { w = 75, h = 160 } = dims;
-  const s = Math.min(230 / w, 175 / h, 2.2);
-  const W = w * s;
-  const H = h * s;
   const isStanding = o.pemasangan === 'Berdiri (Standing)';
   const isVanity = o.pemasangan === 'Meja Rias';
-  const cy = isStanding ? FLOOR - H / 2 - 2 : isVanity ? FLOOR - 64 - H / 2 : 128;
-  const ft = Math.max(7, (o.ukiran === 'Ukiran Jepara' ? 9 : 6) * s * 0.75);
+
+  // Untuk Meja Rias: w = lebar meja total, h = tinggi total lantai sampai puncak cermin (sama persis dengan 3D)
+  const tableHcm = isVanity ? Math.min(75, Math.max(36, Math.round(h * 0.5))) : 0;
+  const mirrorHcm = isVanity ? Math.max(24, h - tableHcm) : h;
+  const mirrorWcm = isVanity ? Math.max(28, Math.min(w - 10, Math.round(w * 0.78))) : w;
+
+  const s = Math.min(230 / w, 175 / h, 2.2);
+  const fullW = w * s;
+  const tableH = tableHcm * s;
+  const tableTop = FLOOR - tableH;
+  const W = mirrorWcm * s;
+  const H = mirrorHcm * s;
+  const cy = isStanding ? FLOOR - H / 2 - 2 : isVanity ? tableTop - H / 2 - 2 : 128;
+  const ft = Math.max(5.5, (o.ukiran === 'Ukiran Jepara' ? 8 : 5.5) * s * 0.72);
   const dark = shade(c, -34);
   const light = shade(c, 32);
   const isCarved = o.ukiran === 'Ukiran Jepara';
 
   if (view === 'side') {
-    const sideW = isStanding ? 46 : isVanity ? 52 : 12;
+    const sideDcm = isStanding ? Math.max(24, Math.round(h * 0.28)) : isVanity ? 46 : 4;
+    const sideW = Math.max(10, sideDcm * s);
     return (
       <g>
-        {showScale && <HumanScale scale={s} x={Math.max(40, CX - 80)} />}
+        {showScale && <HumanScale scale={s} x={Math.max(36, CX - sideW / 2 - 42)} />}
         <Shadow w={sideW + 16} />
         {isStanding ? (
           <g>
-            <line x1={CX - 8} y1={FLOOR - H} x2={CX - 18} y2={FLOOR} stroke={shade(c, -10)} strokeWidth={Math.max(6, ft * 0.75)} strokeLinecap="round" />
-            <line x1={CX - 8} y1={FLOOR - H * 0.85} x2={CX + 22} y2={FLOOR} stroke={dark} strokeWidth="4.5" strokeLinecap="round" />
+            <line x1={CX - sideW * 0.2} y1={FLOOR - H} x2={CX - sideW * 0.4} y2={FLOOR} stroke={shade(c, -10)} strokeWidth={Math.max(6, ft * 0.75)} strokeLinecap="round" />
+            <line x1={CX - sideW * 0.24} y1={FLOOR - H * 0.76} x2={CX + sideW * 0.45} y2={FLOOR} stroke={dark} strokeWidth="4.2" strokeLinecap="round" />
+          </g>
+        ) : isVanity ? (
+          <g>
+            <R x={CX - sideW / 2 + 2} y={tableTop - H} w={Math.max(6, 4.5 * s)} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.5} />
+            <R x={CX - sideW / 2} y={tableTop} w={sideW} h={Math.max(6, 4 * s)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
+            <R x={CX - sideW / 2 + 3} y={tableTop + Math.max(6, 4 * s)} w={5} h={tableH - Math.max(6, 4 * s)} fill={shade(c, -20)} />
+            <R x={CX + sideW / 2 - 8} y={tableTop + Math.max(6, 4 * s)} w={5} h={tableH - Math.max(6, 4 * s)} fill={shade(c, -20)} />
           </g>
         ) : (
-          <R x={CX - 6} y={cy - H / 2} w={12} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
+          <R x={CX - 5} y={cy - H / 2} w={10} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
         )}
-        <HDim x1={CX - sideW / 2} x2={CX + sideW / 2} y={FLOOR + 14} label={isStanding ? 'Penyangga ±45 cm' : 'Tebal ±4 cm'} />
-        <VDim y1={cy - H / 2} y2={cy + H / 2} x={CX + 30} label={`T ${h} cm`} />
+        <HDim x1={CX - sideW / 2} x2={CX + sideW / 2} y={FLOOR + 14} label={isStanding ? `Penyangga ±${sideDcm} cm` : isVanity ? 'Kedalaman 46 cm' : 'Tebal ±4 cm'} />
+        <VDim y1={isVanity ? tableTop - H : cy - H / 2} y2={isVanity || isStanding ? FLOOR : cy + H / 2} x={CX + sideW / 2 + 22} label={`T ${h} cm`} />
       </g>
     );
   }
 
   const archPath = (x, y, bw, bh) => {
-    const r = bw / 2;
+    const r = Math.min(bw / 2, bh * 0.46);
     return `M${x} ${y + bh} L${x} ${y + r} A${r} ${r} 0 0 1 ${x + bw} ${y + r} L${x + bw} ${y + bh} Z`;
   };
 
+  const outerHalfW = isVanity ? fullW / 2 : W / 2;
+
   return (
     <g>
-      {showScale && <HumanScale scale={s} x={Math.max(36, CX - W / 2 - 44)} />}
-      {(isStanding || isVanity) && <Shadow w={W * 0.9} />}
+      {showScale && <HumanScale scale={s} x={Math.max(36, CX - outerHalfW - 40)} />}
+      {(isStanding || isVanity) && <Shadow w={outerHalfW * 1.9} />}
 
       {o.led && (
         <ellipse cx={CX} cy={cy} rx={W / 2 + 12} ry={H / 2 + 12} fill="#FDE68A" opacity=".5" filter={`url(#${pid}-glow)`} />
       )}
 
-      {/* Mahkota Ukiran Jepara di Puncak Cermin */}
       {isCarved && (
-        <JeparaCrest cx={CX} y={cy - H / 2 + 4} width={W * 0.88} height={20} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
+        <JeparaCrest cx={CX} y={cy - H / 2 + 4} width={W * 0.88} height={Math.min(20, H * 0.24)} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
       )}
 
-      {/* Bingkai + Kaca Cermin */}
       {o.bentuk === 'Oval' ? (
         <>
           <E cx={CX} cy={cy} rx={W / 2} ry={H / 2} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.5} />
-          <E cx={CX} cy={cy} rx={W / 2 - ft} ry={H / 2 - ft} fill={`url(#${pid}-glass)`} stroke={dark} sw={1.2} />
-          {/* Ukiran sulur bawah pada cermin oval */}
+          <E cx={CX} cy={cy} rx={Math.max(4, W / 2 - ft)} ry={Math.max(4, H / 2 - ft)} fill={`url(#${pid}-glass)`} stroke={dark} sw={1.2} />
           {isCarved && (
             <g transform={`translate(${CX} ${cy + H / 2 - 2}) scale(1 -0.65)`}>
-              <JeparaCrest cx={0} y={0} width={W * 0.65} height={18} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
+              <JeparaCrest cx={0} y={0} width={W * 0.65} height={Math.min(18, H * 0.2)} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
             </g>
           )}
         </>
       ) : o.bentuk === 'Lengkung (Arch)' ? (
         <>
           <path d={archPath(CX - W / 2, cy - H / 2, W, H)} fill={`url(#${pid}-wood)`} stroke={dark} strokeWidth="1.5" />
-          <path d={archPath(CX - W / 2 + ft, cy - H / 2 + ft, W - 2 * ft, H - 2 * ft)} fill={`url(#${pid}-glass)`} stroke={dark} strokeWidth="1.2" />
+          <path d={archPath(CX - W / 2 + ft, cy - H / 2 + ft, Math.max(8, W - 2 * ft), Math.max(8, H - 2 * ft))} fill={`url(#${pid}-glass)`} stroke={dark} strokeWidth="1.2" />
           {isCarved && (
             <>
-              <JeparaCorner x={CX - W / 2 + 2} y={cy + H / 2 - 2} sy={-1} size={15} dark={dark} light={light} />
-              <JeparaCorner x={CX + W / 2 - 2} y={cy + H / 2 - 2} sx={-1} sy={-1} size={15} dark={dark} light={light} />
+              <JeparaCorner x={CX - W / 2 + 2} y={cy + H / 2 - 2} sy={-1} size={14} dark={dark} light={light} />
+              <JeparaCorner x={CX + W / 2 - 2} y={cy + H / 2 - 2} sx={-1} sy={-1} size={14} dark={dark} light={light} />
             </>
           )}
         </>
       ) : (
         <>
           <R x={CX - W / 2} y={cy - H / 2} w={W} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.5} rx={4} />
-          <R x={CX - W / 2 + ft} y={cy - H / 2 + ft} w={W - 2 * ft} h={H - 2 * ft} fill={`url(#${pid}-glass)`} stroke={dark} sw={1.2} rx={2} />
+          <R x={CX - W / 2 + ft} y={cy - H / 2 + ft} w={Math.max(8, W - 2 * ft)} h={Math.max(8, H - 2 * ft)} fill={`url(#${pid}-glass)`} stroke={dark} sw={1.2} rx={2} />
           {isCarved && (
             <>
-              <JeparaCorner x={CX - W / 2 + 2} y={cy - H / 2 + 2} size={16} dark={dark} light={light} />
-              <JeparaCorner x={CX + W / 2 - 2} y={cy - H / 2 + 2} sx={-1} size={16} dark={dark} light={light} />
-              <JeparaCorner x={CX - W / 2 + 2} y={cy + H / 2 - 2} sy={-1} size={16} dark={dark} light={light} />
-              <JeparaCorner x={CX + W / 2 - 2} y={cy + H / 2 - 2} sx={-1} sy={-1} size={16} dark={dark} light={light} />
+              <JeparaCorner x={CX - W / 2 + 2} y={cy - H / 2 + 2} size={14} dark={dark} light={light} />
+              <JeparaCorner x={CX + W / 2 - 2} y={cy - H / 2 + 2} sx={-1} size={14} dark={dark} light={light} />
+              <JeparaCorner x={CX - W / 2 + 2} y={cy + H / 2 - 2} sy={-1} size={14} dark={dark} light={light} />
+              <JeparaCorner x={CX + W / 2 - 2} y={cy + H / 2 - 2} sx={-1} sy={-1} size={14} dark={dark} light={light} />
             </>
           )}
         </>
       )}
 
-      {/* Meja Rias Bawah */}
+      {/* Meja Rias di Bawah Cermin (menempel rapat tanpa celah) */}
       {isVanity && (
         <g>
-          <R x={CX - W / 2 - 8} y={cy + H / 2 + 4} w={W + 16} h={16} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.3} rx={2} />
-          {isCarved && <JeparaScrollBorder cx={CX} cy={cy + H / 2 + 12} width={W} height={10} dark={dark} light={light} />}
-          <circle cx={CX} cy={cy + H / 2 + 12} r="2.6" fill="#C9A227" />
-          <R x={CX - W / 2 - 4} y={cy + H / 2 + 20} w={6} h={FLOOR - (cy + H / 2 + 20)} fill={shade(c, -20)} />
-          <R x={CX + W / 2 - 2} y={cy + H / 2 + 20} w={6} h={FLOOR - (cy + H / 2 + 20)} fill={shade(c, -20)} />
+          <R x={CX - W / 2 - 4} y={tableTop - 3} w={W + 8} h={3.5} fill={dark} rx={1} />
+          <R x={CX - fullW / 2} y={tableTop} w={fullW} h={Math.max(6, 4.5 * s)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
+          <R x={CX - fullW / 2 + 4} y={tableTop + Math.max(6, 4.5 * s)} w={fullW - 8} h={Math.min(16, tableH * 0.28)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={1.5} />
+          {isCarved && (
+            <JeparaScrollBorder cx={CX} cy={tableTop + Math.max(6, 4.5 * s) + Math.min(8, tableH * 0.14)} width={fullW - 14} height={9} dark={dark} light={light} />
+          )}
+          <circle cx={CX - fullW * 0.22} cy={tableTop + Math.max(6, 4.5 * s) + Math.min(8, tableH * 0.14)} r="2.2" fill="#C9A227" />
+          <circle cx={CX + fullW * 0.22} cy={tableTop + Math.max(6, 4.5 * s) + Math.min(8, tableH * 0.14)} r="2.2" fill="#C9A227" />
+          <R x={CX - fullW / 2 + 3} y={tableTop + Math.max(6, 4.5 * s)} w={6} h={tableH - Math.max(6, 4.5 * s)} fill={shade(c, -20)} />
+          <R x={CX + fullW / 2 - 9} y={tableTop + Math.max(6, 4.5 * s)} w={6} h={tableH - Math.max(6, 4.5 * s)} fill={shade(c, -20)} />
         </g>
       )}
 
-      <HDim x1={CX - W / 2} x2={CX + W / 2} y={Math.min(FLOOR + 14, cy + H / 2 + (isVanity ? 64 : 24))} label={`Lebar ${w} cm`} />
-      <VDim y1={cy - H / 2} y2={cy + H / 2} x={CX + W / 2 + 16} label={`T ${h} cm`} />
+      <HDim x1={CX - outerHalfW} x2={CX + outerHalfW} y={isVanity || isStanding ? FLOOR + 14 : Math.min(FLOOR + 14, cy + H / 2 + 24)} label={`Lebar ${w} cm`} />
+      <VDim y1={cy - H / 2} y2={isVanity || isStanding ? FLOOR : cy + H / 2} x={CX + outerHalfW + 16} label={`T ${h} cm`} />
     </g>
   );
 }

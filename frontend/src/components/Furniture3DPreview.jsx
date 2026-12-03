@@ -882,7 +882,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   g.add(apron);
 
   if (opts.laci === '2 Laci') {
-    const dw = (w - 0.24) / 2 - 0.02;
+    const dw = Math.max(0.16, (w - 0.24) / 2 - 0.02);
     [-1, 1].forEach((side) => {
       const dx = side * (dw / 2 + 0.02);
       const front = new THREE.Mesh(
@@ -899,12 +899,19 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   }
 
   if (opts.kaki === 'Silang (X)') {
+    const beamThick = 0.05;
+    const spanZ = Math.max(0.18, d - 0.2);
+    const angle = Math.atan2(spanZ, legH);
+    // Panjang diagonal dikurangi ketebalan balok agar ujung kaki X tidak menembus meja/lantai
+    const diagLen = Math.max(
+      0.16,
+      (legH - beamThick * Math.sin(angle)) / Math.max(0.25, Math.cos(angle)),
+    );
+
     [-1, 1].forEach((side) => {
       const lx = side * (w / 2 - 0.14);
-      const diagLen = Math.hypot(legH, d - 0.18);
-      const angle = Math.atan2(d - 0.18, legH);
       [-1, 1].forEach((dir) => {
-        const beam = new THREE.Mesh(rBox(0.055, diagLen, 0.055, 0.012), mats.dark);
+        const beam = new THREE.Mesh(rBox(beamThick, diagLen, beamThick, 0.012), mats.dark);
         beam.position.set(lx, legH / 2, 0);
         beam.rotation.x = dir * angle;
         beam.castShadow = true;
@@ -936,9 +943,18 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     g.add(shelf);
   }
 
+  // Versi Meja Rias: cermin duduk rapat di atas meja dengan ukuran proporsional terhadap P & T meja
   if (opts.versi === 'Meja Rias') {
-    const mw = Math.min(w * 0.72, 0.68);
-    const mh = 0.74;
+    const mw = Math.min(Math.max(0.42, w * 0.68), Math.min(w - 0.14, 1.15));
+    const mh = Math.max(0.46, Math.min(0.86, h * 0.96));
+    const baseThick = 0.026;
+    const mirrorZ = -d / 2 + 0.07;
+
+    const mirrorBase = new THREE.Mesh(rBox(mw + 0.06, baseThick, 0.1, 0.008), mats.dark);
+    mirrorBase.position.set(0, h + baseThick / 2, mirrorZ);
+    mirrorBase.castShadow = true;
+    g.add(mirrorBase);
+
     const mirror = makeMirrorUnit({
       w: mw,
       h: mh,
@@ -947,7 +963,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
       led: false,
       mats,
     });
-    mirror.position.set(0, h + mh / 2 + 0.02, -d / 2 + 0.05);
+    mirror.position.set(0, h + baseThick + mh / 2, mirrorZ);
     g.add(mirror);
   }
 
@@ -1158,44 +1174,96 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const isStanding = opts.pemasangan === 'Berdiri (Standing)';
     const isVanity = opts.pemasangan === 'Meja Rias';
 
-    const mirrorUnit = makeMirrorUnit({
-      w,
-      h,
-      bentuk: opts.bentuk || 'Lengkung (Arch)',
-      ukiran: opts.ukiran || 'Ukiran Jepara',
-      led: Boolean(opts.led),
-      mats,
-    });
-
     if (isStanding) {
-      mirrorUnit.position.set(0, h / 2 + 0.01, 0);
-      mirrorUnit.rotation.x = -0.12;
+      const mirrorUnit = makeMirrorUnit({
+        w,
+        h,
+        bentuk: opts.bentuk || 'Lengkung (Arch)',
+        ukiran: opts.ukiran || 'Ukiran Jepara',
+        led: Boolean(opts.led),
+        mats,
+      });
+
+      // Kemiringan konsisten: tepi bawah cermin selalu tepat menapak di lantai y = 0
+      const tilt = 0.12;
+      const cy = (h / 2) * Math.cos(tilt) + 0.032 * Math.sin(tilt);
+      mirrorUnit.position.set(0, cy, 0);
+      mirrorUnit.rotation.x = -tilt;
       group.add(mirrorUnit);
 
-      const standH = h * 0.78;
+      // Hitung titik engsel di punggung cermin agar penyangga selalu menempel pas di semua tinggi (60–200 cm)
+      const hingeLocalY = h * 0.24;
+      const hingeLocalZ = -0.032;
+      const hingeY = cy + hingeLocalY * Math.cos(tilt) + hingeLocalZ * Math.sin(tilt);
+      const hingeZ = -hingeLocalY * Math.sin(tilt) + hingeLocalZ * Math.cos(tilt);
+      const footZ = hingeZ - Math.max(0.22, h * 0.24);
+      const dy = hingeY;
+      const dz = hingeZ - footZ;
+      const legLen = Math.hypot(dy, dz);
+      const legRotX = Math.atan2(dz, dy);
+
       [-1, 1].forEach((side) => {
-        const leg = new THREE.Mesh(rBox(0.036, standH, 0.036, 0.01), mats.dark);
-        leg.position.set(side * (w * 0.34), standH * 0.47, -0.25);
-        leg.rotation.x = 0.28;
+        const leg = new THREE.Mesh(rBox(0.034, legLen, 0.034, 0.008), mats.dark);
+        leg.position.set(side * (w * 0.34), hingeY / 2, (hingeZ + footZ) / 2);
+        leg.rotation.x = legRotX;
         leg.castShadow = true;
         group.add(leg);
       });
-      const tie = new THREE.Mesh(rBox(w * 0.72, 0.032, 0.032, 0.008), mats.dark);
-      tie.position.set(0, 0.25, -0.34);
+
+      const tie = new THREE.Mesh(rBox(w * 0.68, 0.03, 0.03, 0.007), mats.dark);
+      tie.position.set(0, hingeY * 0.28, footZ + dz * 0.28);
       group.add(tie);
     } else if (isVanity) {
-      const tableW = Math.max(w + 0.2, 0.9);
-      group.add(makeTableMesh({ w: tableW, h: 0.74, d: 0.46, opts: { laci: '2 Laci', ukiran: opts.ukiran }, mats }));
-      mirrorUnit.position.set(0, 0.76 + h / 2, -0.18);
-      group.add(mirrorUnit);
+      // w = lebar total meja rias, h = tinggi total lantai sampai puncak cermin
+      const tableH = Math.min(0.75, Math.max(0.36, h * 0.5));
+      const baseThick = 0.024;
+      const mirrorH = Math.max(0.24, h - tableH - baseThick);
+      const mirrorW = Math.max(0.28, Math.min(w - 0.1, w * 0.78));
+      const tableD = 0.46;
+
+      group.add(
+        makeTableMesh({
+          w,
+          h: tableH,
+          d: tableD,
+          opts: { laci: '2 Laci', ukiran: opts.ukiran },
+          mats,
+        }),
+      );
+
+      const mirrorBase = new THREE.Mesh(rBox(mirrorW + 0.06, baseThick, 0.09, 0.007), mats.dark);
+      mirrorBase.position.set(0, tableH + baseThick / 2, -tableD / 2 + 0.065);
+      mirrorBase.castShadow = true;
+      group.add(mirrorBase);
+
+      const vanityMirror = makeMirrorUnit({
+        w: mirrorW,
+        h: mirrorH,
+        bentuk: opts.bentuk || 'Lengkung (Arch)',
+        ukiran: opts.ukiran || 'Ukiran Jepara',
+        led: Boolean(opts.led),
+        mats,
+      });
+      vanityMirror.position.set(0, tableH + baseThick + mirrorH / 2, -tableD / 2 + 0.065);
+      group.add(vanityMirror);
     } else {
-      const wallH = Math.max(h + 0.85, 2.1);
+      const mirrorUnit = makeMirrorUnit({
+        w,
+        h,
+        bentuk: opts.bentuk || 'Lengkung (Arch)',
+        ukiran: opts.ukiran || 'Ukiran Jepara',
+        led: Boolean(opts.led),
+        mats,
+      });
+
+      const mirrorCenterY = Math.max(h / 2 + 0.25, 1.38);
+      const wallH = Math.max(mirrorCenterY + h / 2 + 0.35, 2.15);
       const wall = new THREE.Mesh(rBox(w + 0.9, wallH, 0.035, 0.008), mats.wall);
       wall.position.set(0, wallH / 2, -0.07);
       wall.receiveShadow = true;
       group.add(wall);
 
-      mirrorUnit.position.set(0, Math.max(1.22, h / 2 + 0.4), 0);
+      mirrorUnit.position.set(0, mirrorCenterY, 0);
       group.add(mirrorUnit);
     }
 
