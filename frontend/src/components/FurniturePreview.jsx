@@ -1959,6 +1959,118 @@ function Lainnya(props) {
   return <KabinetCustomReplica {...props} />;
 }
 
+function SetTamu2D({ o, c, sheen, showScale, pid }) {
+  const is211 = String(o.formasi || '').startsWith('2');
+  const is321 = String(o.formasi || '').startsWith('3-2');
+  const dark = shade(c, -34);
+  const light = shade(c, 32);
+  const isCarved = o.ukiran === 'Ukiran Jepara';
+  const hasJok = o.bantalan !== 'Tanpa Jok';
+  const kainHex = CUSHION_COLORS.find((x) => x.key === o.warnaKain)?.hex || '#EBE0CC';
+
+  const sofaW = is211 ? 82 : 106;
+  const sofaH = 54;
+  const sofaY = FLOOR - sofaH;
+  const sideW = is321 ? 56 : 36;
+  const sideH = 50;
+  const sideY = FLOOR - sideH;
+  const tblW = 64;
+  const tblH = 26;
+  const tblY = FLOOR - tblH;
+
+  return (
+    <g>
+      {showScale && <HumanScale scale={0.62} x={24} />}
+      <Shadow w={230} />
+
+      {/* Kursi/Sofa kiri */}
+      <R x={CX - sofaW / 2 - sideW - 10} y={sideY} w={sideW} h={sideH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={3} />
+      {hasJok && <R x={CX - sofaW / 2 - sideW - 8} y={sideY + sideH * 0.42} w={sideW - 4} h={8} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
+
+      {/* Sofa utama tengah */}
+      <R x={CX - sofaW / 2} y={sofaY} w={sofaW} h={sofaH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={4} />
+      {isCarved && <JeparaCrest cx={CX} y={sofaY + 2} width={sofaW * 0.75} height={11} fill={`url(#${pid}-wood)`} dark={dark} light={light} />}
+      {hasJok && <R x={CX - sofaW / 2 + 4} y={sofaY + sofaH * 0.44} w={sofaW - 8} h={9} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
+      {sheen === 'glossy' && <R x={CX - sofaW / 2 + 4} y={sofaY + 3} w={sofaW * 0.25} h={6} fill="#fff" opacity=".28" rx={2} />}
+
+      {/* Kursi kanan */}
+      <R x={CX + sofaW / 2 + 10} y={sideY} w={36} h={sideH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={3} />
+      {hasJok && <R x={CX + sofaW / 2 + 12} y={sideY + sideH * 0.42} w={32} h={8} fill={kainHex} stroke={shade(kainHex, -25)} sw={0.9} rx={3} />}
+
+      {/* Meja tamu di depan tengah */}
+      <R x={CX - tblW / 2} y={tblY} w={tblW} h={6} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={2} />
+      <R x={CX - tblW / 2 + 6} y={tblY + 6} w={5} h={tblH - 6} fill={shade(c, -20)} />
+      <R x={CX + tblW / 2 - 11} y={tblY + 6} w={5} h={tblH - 6} fill={shade(c, -20)} />
+      <R x={CX - tblW / 2 + 8} y={FLOOR - 8} w={tblW - 16} h={4} fill={shade(c, -10)} />
+
+      <HDim x1={CX - sofaW / 2 - sideW - 10} x2={CX + sofaW / 2 + 46} y={FLOOR + 14} label={`Ruang Tamu Set (${o.formasi || '3-1-1 + Meja'})`} />
+    </g>
+  );
+}
+
+function SetMakan2D({ o, c, sheen, showScale, pid }) {
+  const count = Number(o.jumlahKursi || 6);
+  const perSide = count >= 8 ? 3 : 2;
+  const dark = shade(c, -34);
+  const isCarved = o.ukiran === 'Ukiran Jepara';
+  const hasJok = o.bantalan !== 'Tanpa Jok';
+  const kainHex = CUSHION_COLORS.find((x) => x.key === o.warnaKain)?.hex || '#EBE0CC';
+
+  const tblW = count >= 8 ? 148 : count >= 6 ? 124 : 96;
+  const tblH = 44;
+  const tblY = FLOOR - tblH;
+  const x0 = CX - tblW / 2;
+  const chW = 24;
+  const chH = 54;
+  const chY = FLOOR - chH;
+
+  return (
+    <g>
+      {showScale && <HumanScale scale={0.62} x={Math.max(20, x0 - 44)} />}
+      <Shadow w={tblW + 44} />
+
+      {/* Kursi baris belakang */}
+      {Array.from({ length: perSide }).map((_, i) => {
+        const cx = x0 + ((i + 0.5) * tblW) / perSide - chW / 2;
+        return (
+          <g key={`b-${i}`}>
+            <R x={cx} y={chY} w={chW} h={chH} fill={shade(c, -12)} stroke={dark} sw={1} rx={2.5} />
+            {hasJok && <R x={cx + 2} y={chY + chH * 0.48} w={chW - 4} h={5} fill={kainHex} rx={2} />}
+          </g>
+        );
+      })}
+
+      {/* Kursi ujung kiri & kanan jika 6/8 kursi */}
+      {count >= 6 && (
+        <>
+          <R x={x0 - chW - 4} y={chY + 6} w={chW} h={chH - 6} fill={shade(c, -10)} stroke={dark} sw={1} rx={2.5} />
+          <R x={x0 + tblW + 4} y={chY + 6} w={chW} h={chH - 6} fill={shade(c, -10)} stroke={dark} sw={1} rx={2.5} />
+        </>
+      )}
+
+      {/* Meja makan utama di depan */}
+      <R x={x0 - 2} y={tblY} w={tblW + 4} h={7} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+      <R x={x0 + 6} y={tblY + 7} w={7} h={tblH - 7} fill={shade(c, -20)} />
+      <R x={x0 + tblW - 13} y={tblY + 7} w={7} h={tblH - 7} fill={shade(c, -20)} />
+      {isCarved && <JeparaScrollBorder cx={CX} cy={tblY + 13} width={tblW - 24} height={8} dark={dark} light={shade(c, 32)} />}
+      {sheen === 'glossy' && <R x={x0} y={tblY + 1.5} w={tblW} h={2.5} fill="#fff" opacity=".32" rx={2} />}
+
+      {/* Kursi baris depan */}
+      {Array.from({ length: perSide }).map((_, i) => {
+        const cx = x0 + ((i + 0.5) * tblW) / perSide - chW / 2;
+        return (
+          <g key={`f-${i}`}>
+            <R x={cx} y={FLOOR - 24} w={chW} h={24} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={2} />
+            {hasJok && <R x={cx + 2} y={FLOOR - 27} w={chW - 4} h={4.5} fill={kainHex} rx={1.5} />}
+          </g>
+        );
+      })}
+
+      <HDim x1={x0} x2={x0 + tblW} y={FLOOR + 14} label={`Meja Makan Set (${count} Kursi)`} />
+    </g>
+  );
+}
+
 export default function FurniturePreview({
   type,
   dims,
@@ -2017,29 +2129,8 @@ export default function FurniturePreview({
       {type === 'lemari' && <Lemari {...common} />}
       {type === 'kamar' && <Kamar {...common} />}
       {type === 'mimbar' && <MimbarReplica {...common} />}
-      {type === 'set_tamu' && (
-        <Kursi
-          {...common}
-          dims={{ w: 185, h: 94 }}
-          o={{ ...opts, sandaran: 'Panel Solid', armrest: true }}
-        />
-      )}
-      {type === 'set_makan' && (
-        <Meja
-          {...common}
-          dims={{
-            w: Number(opts.jumlahKursi || 6) >= 8 ? 220 : Number(opts.jumlahKursi || 6) >= 6 ? 180 : 135,
-            d: 90,
-            h: 76,
-          }}
-          o={{
-            kaki: opts.ukiran === 'Ukiran Jepara' ? 'Ukir Klasik' : 'Minimalis Kotak',
-            ukiran: opts.ukiran,
-            laci: 'Tanpa Laci',
-            rakBawah: false,
-          }}
-        />
-      )}
+      {type === 'set_tamu' && <SetTamu2D o={opts} c={c} sheen={sheen} showScale={showScale} pid={pid} />}
+      {type === 'set_makan' && <SetMakan2D o={opts} c={c} sheen={sheen} showScale={showScale} pid={pid} />}
       {type === 'buffet' && <Buffet {...common} />}
       {type === 'partisi' && <Partisi {...common} />}
       {type === 'cermin' && <Cermin {...common} />}

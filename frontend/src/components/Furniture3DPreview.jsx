@@ -32,6 +32,7 @@ function detectLainnyaKind(name = '') {
   if (/(rak|buku|display|sepatu|pajang|etalase|perpustakaan)/.test(s)) return 'rak';
   if (/(tingkat|susun|bunk|ranjang\s?anak)/.test(s)) return 'dipan_tingkat';
   if (/(tangga|railing|undak)/.test(s)) return 'tangga';
+  if (/(kursi|bangku|stool|chair)/.test(s)) return 'kursi';
   return 'kabinet';
 }
 
@@ -39,7 +40,7 @@ function isSittableFurniture(type, opts) {
   if (SITTABLE_TYPES.has(type)) return true;
   if (type === 'lainnya') {
     const kind = detectLainnyaKind(opts?.jenisBebas);
-    return kind === 'gazebo' || kind === 'dipan_tingkat';
+    return kind === 'gazebo' || kind === 'dipan_tingkat' || kind === 'kursi';
   }
   return false;
 }
@@ -1824,7 +1825,25 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const h = (Number(dims.h) || 110) / 100;
     const isCarved = opts.gaya === 'Ukiran Jepara';
 
-    if (kind === 'mimbar') {
+    if (kind === 'kursi') {
+   const chW = Math.min(1.6, Math.max(0.44, w));
+   const chH = Math.min(1.3, Math.max(0.75, h));
+   const chD = Math.min(0.9, Math.max(0.45, d));
+   const chOpts = {
+     sandaran: isCarved ? 'Panel Solid' : 'Jeruji',
+     ukiran: isCarved ? 'Ukiran Jepara' : 'Polos',
+     bantalan: 'Pakai Jok',
+     warnaKain: opts.warnaKain || 'krem',
+     armrest: chW >= 0.58,
+   };
+   const { mesh, seatSurfaceY } =
+     chW >= 1.15
+       ? makeSofaMesh({ w: chW, h: chH, d: chD, opts: { ...chOpts, dudukan: '2 Dudukan' }, mats })
+       : makeChairMesh({ w: chW, h: chH, d: chD, opts: chOpts, mats });
+   group.add(mesh);
+   sitSpot = { x: 0, z: -0.05, seatY: seatSurfaceY, rotY: 0 };
+   standSpot = { x: chW / 2 + 0.45, y: 0, z: 0.08, rotY: 0 };
+ } else if (kind === 'mimbar') {
       const { mesh, stepH } = makeMimbarMesh({ w, d, h, opts, mats });
       group.add(mesh);
       standSpot = { x: 0, y: stepH, z: -d * 0.26, rotY: 0 };
