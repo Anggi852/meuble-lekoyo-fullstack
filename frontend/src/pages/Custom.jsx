@@ -24,6 +24,7 @@ import {
   User,
   Wand2,
   X,
+  Calculator
 } from 'lucide-react';
 import FurniturePreview from '../components/FurniturePreview';
 import Koyo from '../components/Koyo';
@@ -1162,7 +1163,7 @@ export default function Custom() {
                       dims={dims}
                       opts={opts}
                       finish={finish}
-                      sheen={sheen}lucide-react
+                      sheen={sheen}
                       view={view}
                       showScale={showScale}
                     />
