@@ -174,8 +174,8 @@ export const api = {
 
   // Gen AI Chat (melalui Backend, tersimpan di DB)
   getChatLogs: () => http.get('/chats').then((r) => r.data.data),
-  sendChat: ({ message, activeProductId = null, sessionId = 'web-guest', logOnly = false, intent }) =>
-    http.post('/chats', { message, activeProductId, sessionId, logOnly, intent }).then((r) => r.data.data),
+  sendChat: ({ message, history = [], activeProductId = null, sessionId = 'web-guest', logOnly = false, intent }) =>
+    http.post('/chats', { message, history, activeProductId, sessionId, logOnly, intent }).then((r) => r.data.data),
   clearChatLogs: () => http.delete('/chats').then((r) => r.data),
 
   // Metrics & Data Science Analytics

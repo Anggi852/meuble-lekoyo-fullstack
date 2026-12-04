@@ -725,8 +725,8 @@ export function AppProvider({ children }) {
   };
 
   /* -------------------- GEN AI CHAT -------------------- */
-  const sendKoyoMessage = async ({ message, activeProductId = null }) => {
-    const res = await api.sendChat({ message, activeProductId });
+  const sendKoyoMessage = async ({ message, history = [], activeProductId = null }) => {
+    const res = await api.sendChat({ message, history, activeProductId });
     if (res?.log) {
       setChatLogs((prev) => [res.log, ...prev].slice(0, 200));
     }

@@ -351,9 +351,19 @@ export default function ChatWidget() {
       }
 
       try {
+        const history = messages
+          .filter((m) => m.sender === 'user' || m.sender === 'bot')
+          .slice(-8)
+          .map((m) => ({
+            role: m.sender === 'user' ? 'user' : 'assistant',
+            content: String(m.text || ''),
+          }))
+          .filter((item) => item.content.trim().length > 0);
+
         // Layanan Gen AI selalu diakses melalui Backend Express (POST /api/v1/chats), bukan langsung dari Frontend
         const reply = await sendKoyoMessage({
           message: text,
+          history,
           activeProductId: productContext?.id ?? null,
         });
 

@@ -1331,7 +1331,7 @@ router.post(
   optionalAuth,
   validate(chatRequestSchema),
   asyncHandler(async (req, res) => {
-    const { message, activeProductId, sessionId, logOnly, intent } = req.body;
+    const { message, history = [], activeProductId, sessionId, logOnly, intent } = req.body;
     const userLabel = req.user?.name || req.user?.email || 'Pengunjung';
 
     if (logOnly) {
@@ -1353,7 +1353,7 @@ router.post(
       return res.status(201).json({ success: true, data: { log: saved } });
     }
 
-    const result = await processKoyoChat({ message, activeProductId, sessionId });
+    const result = await processKoyoChat({ message, history, activeProductId, sessionId });
     await logActivitySafe({
       userEmail: req.user?.email,
       userName: req.user?.name,

@@ -4,12 +4,17 @@ import { db } from '../db/index.js';
 import { generateFallbackKoyoReply } from './koyoFallbackEngine.js';
 
 /**
- * Mengakses layanan Gen AI (FastAPI / Flask tim Gen AI) melalui Backend.
+ * Mengakses layanan Gen AI (FastAPI Railway) melalui Backend Express.
  * - Tidak pernah dipanggil langsung dari Frontend.
- * - Menangani timeout, kuota API (429), atau layanan sedang tidak aktif secara jelas & aman.
- * - Menyimpan setiap riwayat percakapan (pertanyaan, jawaban, intent, sumber) ke database persisten.
+ * - Mengirim header x-internal-key sesuai spesifikasi AI Service.
+ * - Menangani 400, 401, 429, 503, 504 dengan fallback aman.
  */
-export async function processKoyoChat({ message, activeProductId = null, sessionId = 'web-guest' }) {
+export async function processKoyoChat({
+  message,
+  history = [],
+  activeProductId = null,
+  sessionId = 'web-guest',
+}) {
   const [products, faqs] = await Promise.all([db.getProducts(), db.getFaqs()]);
   const activeProduct = activeProductId
     ? products.find((p) => p.id === Number(activeProductId)) || null
@@ -22,21 +27,20 @@ export async function processKoyoChat({ message, activeProductId = null, session
   if (env.genaiApiUrl) {
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (env.genaiApiKey) headers['x-api-key'] = env.genaiApiKey;
+      if (env.genaiApiKey) headers['x-internal-key'] = env.genaiApiKey;
+
+      const payload = {
+        message,
+        history: Array.isArray(history) ? history : [],
+        session_id: sessionId,
+      };
 
       const { data } = await axios.post(
-        `${env.genaiApiUrl}/chat`,
-        {
-          message,
-          session_id: sessionId,
-          active_product: activeProduct
-            ? { id: activeProduct.id, name: activeProduct.name, category: activeProduct.category, price: activeProduct.price }
-            : null,
-        },
+        `${env.genaiApiUrl}/api/v1/chat`,
+        payload,
         { timeout: env.genaiTimeoutMs, headers },
       );
 
-      // Dukungan fleksibel untuk variasi format response FastAPI/Flask tim Gen AI
       const aiText = data?.reply || data?.answer || data?.text || data?.response;
       if (aiText && typeof aiText === 'string') {
         const recommendedIds = Array.isArray(data.product_ids) ? data.product_ids.map(Number) : [];
@@ -47,24 +51,44 @@ export async function processKoyoChat({ message, activeProductId = null, session
         reply = {
           intent: data.intent || 'info_produk',
           text: aiText,
+          reply: aiText,
+          is_out_of_scope: Boolean(data.is_out_of_scope),
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          whatsapp_action: data.whatsapp_action || null,
+          cached: Boolean(data.cached),
+          latency_ms: data.latency_ms ?? null,
           products: matchedProducts?.length ? matchedProducts : data.products,
           actions: data.actions,
-          quickReplies: data.quickReplies || data.quick_replies || ['Lihat produk unggulan', 'Cara sistem tabung', 'Pesan custom'],
-          wa: Boolean(data.wa || data.intent === 'keluhan' || data.intent === 'out_of_scope'),
+          quickReplies: data.quickReplies || data.quick_replies || [
+            'Lihat produk unggulan',
+            'Cara sistem tabung',
+            'Pesan custom',
+          ],
+          wa: Boolean(
+            data.whatsapp_action?.recommended ||
+            data.wa ||
+            data.intent === 'keluhan' ||
+            data.is_out_of_scope,
+          ),
+          waUrl: data.whatsapp_action?.url || null,
           startOrder: Boolean(data.startOrder || data.start_order),
         };
         source = 'genai-api';
       }
     } catch (err) {
       const status = err.response?.status;
-      if (err.code === 'ECONNABORTED') {
-        warning = 'Layanan AI sedang lambat merespons; dialihkan otomatis ke asisten cadangan toko.';
+      if (err.code === 'ECONNABORTED' || status === 504) {
+        warning = 'Layanan AI terlalu lama merespons (timeout); dialihkan ke asisten cadangan toko.';
+      } else if (status === 400) {
+        warning = 'Format pesan tidak valid untuk AI Service; dialihkan ke asisten cadangan toko.';
+      } else if (status === 401) {
+        warning = 'Autentikasi internal AI Service gagal (cek x-internal-key); dialihkan ke asisten cadangan toko.';
       } else if (status === 429) {
-        warning = 'Kuota layanan AI generatif sedang penuh; dialihkan otomatis ke asisten cadangan toko.';
+        warning = 'Kuota layanan AI sedang penuh (rate limit); dialihkan ke asisten cadangan toko.';
       } else {
-        warning = 'Layanan AI eksternal sedang tidak aktif; menggunakan asisten cadangan toko.';
+        warning = 'Layanan AI eksternal sedang tidak tersedia (503); menggunakan asisten cadangan toko.';
       }
-      console.warn(`[GenAI Proxy Fallback] ${err.message}`);
+      console.warn(`[GenAI Proxy Fallback] status=${status || err.code} msg=${err.message}`);
     }
   }
 

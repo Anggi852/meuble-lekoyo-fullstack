@@ -180,6 +180,16 @@ export const chatRequestSchema = Joi.object({
     'string.empty': 'Pesan tidak boleh kosong.',
     'any.required': 'Pesan wajib diisi.',
   }),
+  history: Joi.array()
+    .items(
+      Joi.object({
+        role: Joi.string().valid('user', 'assistant').required(),
+        content: Joi.string().trim().min(1).max(2000).required(),
+      }),
+    )
+    .max(20)
+    .optional()
+    .default([]),
   activeProductId: Joi.number().integer().allow(null).optional(),
   sessionId: Joi.string().trim().max(120).optional(),
   logOnly: Joi.boolean().default(false),
