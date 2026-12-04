@@ -29,6 +29,8 @@ import FurniturePreview from '../components/FurniturePreview';
 import Koyo from '../components/Koyo';
 import { useApp } from '../context/AppContext';
 import { buildCustomWhatsAppLink } from '../services/whatsapp';
+import { api, extractApiError } from '../services/api';
+import { formatRupiah } from '../utils/format';
 import { ID_PHONE_REGEX, normalizePhone } from '../utils/phone';
 import {
   CUSTOM_TYPE_KEYS,
@@ -171,6 +173,43 @@ function resolveInitialState(navState) {
   };
 }
 
+const CATEGORY_MAP = {
+  kursi: 'Kursi Tamu',
+  sofa: 'Kursi Tamu',
+  set_tamu: 'Kursi Tamu',
+  meja: 'Meja Makan',
+  set_makan: 'Meja Makan',
+  lemari: 'Lemari Pakaian',
+  kamar: 'Tempat Tidur',
+  buffet: 'Bufet TV',
+  kitchen: 'Kitchen Set',
+  cermin: 'Cermin / Hiasan',
+  mimbar: 'Mimbar',
+  partisi: 'Partisi / Pintu',
+};
+
+function formatEstimateRange(val, isMoney = false) {
+  if (val == null) return '-';
+  if (typeof val === 'string' || typeof val === 'number') {
+    return isMoney && typeof val === 'number' ? formatRupiah(val) : String(val);
+  }
+  if (Array.isArray(val) && val.length >= 2) {
+    return isMoney
+      ? `${formatRupiah(val[0])} – ${formatRupiah(val[1])}`
+      : `${val[0]} – ${val[1]} hari`;
+  }
+  if (typeof val === 'object') {
+    const low = val.min ?? val.min_idr ?? val.min_hari ?? val.lower;
+    const high = val.max ?? val.max_idr ?? val.max_hari ?? val.upper;
+    if (low != null && high != null) {
+      return isMoney
+        ? `${formatRupiah(low)} – ${formatRupiah(high)}`
+        : `${low} – ${high} hari`;
+    }
+  }
+  return '-';
+}
+
 export default function Custom() {
   const { addOrder, openKoyoWith, user, isOwner } = useApp();
   const location = useLocation();
@@ -189,6 +228,16 @@ export default function Custom() {
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
   const [coords, setCoords] = useState(null);
+  const [estInput, setEstInput] = useState({
+    jenis_pesanan: 'Custom / Nempa',
+    bahan_kayu: 'Kayu Jati Jepara',
+    sistem_konstruksi: 'Paten (Lem & Baut)',
+    penempatan_ruangan: 'Lantai 1',
+    lokasi_pengiriman: 'Dalam Kota Jambi',
+  });
+  const [estimating, setEstimating] = useState(false);
+  const [estimateResult, setEstimateResult] = useState(null);
+  const [estimateError, setEstimateError] = useState('');
 
   const t = TYPES[type] || TYPES.meja;
   const isSketchOnly = isBlankSketchMode(type, opts);
@@ -306,6 +355,32 @@ export default function Custom() {
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
+  };
+  const handleEstimate = async () => {
+    setEstimating(true);
+    setEstimateError('');
+    try {
+      const payload = {
+        kategori_produk: CATEGORY_MAP[type] || spec.categoryLabel || 'Kursi Tamu',
+        nama_produk: spec.title || t.name,
+        jenis_pesanan: estInput.jenis_pesanan,
+        bahan_kayu: estInput.bahan_kayu,
+        dimensi: spec.size || '200 x 100 cm',
+        sistem_konstruksi: estInput.sistem_konstruksi,
+        penempatan_ruangan: estInput.penempatan_ruangan,
+        lokasi_pengiriman: estInput.lokasi_pengiriman,
+        jumlah_unit: Math.max(1, Number(watch('quantity')) || 1),
+      };
+      const res = await api.estimatePrice(payload);
+      setEstimateResult(res);
+      toast.success('Estimasi harga & lama produksi berhasil dihitung.');
+    } catch (err) {
+      const msg = extractApiError(err, 'Gagal menghitung estimasi harga.');
+      setEstimateError(msg);
+      toast.error(msg);
+    } finally {
+      setEstimating(false);
+    }
   };
 
   const onSubmit = async (data) => {
@@ -1087,7 +1162,7 @@ export default function Custom() {
                       dims={dims}
                       opts={opts}
                       finish={finish}
-                      sheen={sheen}
+                      sheen={sheen}lucide-react
                       view={view}
                       showScale={showScale}
                     />
@@ -1140,7 +1215,147 @@ export default function Custom() {
                   <span className="font-semibold text-bark">Detail:</span> {spec.options}
                 </p>
               </div>
+              <div className="space-y-2.5 rounded-xl border border-gold/35 bg-cream/75 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teak">
+                  <Calculator size={13} className="text-gold-dark" /> Simulasi Estimasi Harga &amp; Produksi (AI/DS)
+                </p>
 
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-bark">Bahan Kayu</span>
+                    <select
+                      className="field !py-1.5 text-xs"
+                      value={estInput.bahan_kayu}
+                      onChange={(e) => setEstInput((p) => ({ ...p, bahan_kayu: e.target.value }))}
+                    >
+                      <option value="Kayu Jati Jepara">Kayu Jati Jepara</option>
+                      <option value="Kayu Jati Lokal">Kayu Jati Lokal</option>
+                      <option value="Kayu Mahoni">Kayu Mahoni</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-semibold text-bark">Lokasi Kirim</span>
+                    <select
+                      className="field !py-1.5 text-xs"
+                      value={estInput.lokasi_pengiriman}
+                      onChange={(e) => setEstInput((p) => ({ ...p, lokasi_pengiriman: e.target.value }))}
+                    >
+                      <option value="Dalam Kota Jambi">Dalam Kota Jambi</option>
+                      <option value="Luar Kota Jambi">Luar Kota Jambi</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-semibold text-bark">Konstruksi</span>
+                    <select
+                      className="field !py-1.5 text-xs"
+                      value={estInput.sistem_konstruksi}
+                      onChange={(e) => setEstInput((p) => ({ ...p, sistem_konstruksi: e.target.value }))}
+                    >
+                      <option value="Paten (Lem & Baut)">Paten (Lem &amp; Baut)</option>
+                      <option value="Knock-Down (Bongkar Pasang)">Knock-Down (Bongkar Pasang)</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-semibold text-bark">Penempatan</span>
+                    <select
+                      className="field !py-1.5 text-xs"
+                      value={estInput.penempatan_ruangan}
+                      onChange={(e) => setEstInput((p) => ({ ...p, penempatan_ruangan: e.target.value }))}
+                    >
+                      <option value="Lantai 1">Lantai 1</option>
+                      <option value="Lantai 2">Lantai 2</option>
+                    </select>
+                  </label>
+                </div>
+
+                {estInput.lokasi_pengiriman === 'Luar Kota Jambi' && (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                    Saran pengiriman <strong>Luar Kota Jambi</strong>: pertimbangkan opsi konstruksi <strong>Knock-Down</strong> agar lebih aman dan hemat ongkir.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleEstimate}
+                  disabled={estimating}
+                  className="btn-gold !min-h-[38px] w-full text-xs disabled:opacity-60"
+                >
+                  {estimating ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" /> Menghitung estimasi...
+                    </>
+                  ) : (
+                    <>
+                      <Calculator size={14} /> Hitung Estimasi Harga &amp; Waktu
+                    </>
+                  )}
+                </button>
+
+                {estimateError && (
+                  <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">
+                    {estimateError}
+                  </p>
+                )}
+
+                {estimateResult && (() => {
+                  const pred = estimateResult.prediction || estimateResult;
+                  const disclaimer =
+                    estimateResult.disclaimer ||
+                    pred.disclaimer ||
+                    'Angka di atas merupakan estimasi awal model Data Science. Harga final tetap mengikuti kesepakatan dengan pemilik toko.';
+                  return (
+                    <div className="space-y-1.5 rounded-xl border border-gold/40 bg-white p-3 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">Harga Satuan:</span>
+                        <strong className="text-espresso">
+                          {formatRupiah(pred.estimasi_harga_satuan_idr || 0)}
+                        </strong>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">Total Estimasi:</span>
+                        <strong className="text-teak">
+                          {formatRupiah(pred.estimasi_total_harga_idr || 0)}
+                        </strong>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">Rentang Total:</span>
+                        <span className="font-semibold text-bark">
+                          {formatEstimateRange(pred.rentang_total_harga_idr, true)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">Lama Produksi:</span>
+                        <strong className="text-espresso">
+                          {pred.estimasi_lama_produksi_hari ?? '-'} hari
+                        </strong>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">Rentang Produksi:</span>
+                        <span className="font-semibold text-bark">
+                          {formatEstimateRange(pred.rentang_lama_produksi_hari, false)}
+                        </span>
+                      </div>
+                      {pred.customer_tier && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-muted">Customer Tier:</span>
+                          <span className="font-semibold text-teak">{pred.customer_tier}</span>
+                        </div>
+                      )}
+                      {pred.rekomendasi_konstruksi && (
+                        <p className="rounded-lg bg-sand/70 px-2 py-1 text-[11px] text-bark">
+                          <strong>Rekomendasi Konstruksi:</strong> {pred.rekomendasi_konstruksi}
+                        </p>
+                      )}
+                      <p className="border-t border-line pt-1.5 text-[11px] leading-relaxed text-muted">
+                        {disclaimer}
+                      </p>
+                    </div>
+                  );
+                })()}
+              </div>
               <p className="rounded-xl bg-cream px-3 py-2 text-xs leading-relaxed text-muted">
                 Gambar adalah ilustrasi pratinjau replika. Harga akhir, DP/sistem tabung, &amp; jadwal (±2 bulan) disepakati bersama Pak Nanang lewat WhatsApp.
               </p>

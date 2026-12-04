@@ -32,7 +32,16 @@ export default function Analytics() {
     setRefreshing(false);
   };
 
-  const streamlitUrl = STREAMLIT_ENV_URL || analyticsSummary?.dsStatus?.streamlitUrl || '';
+  const streamlitUrl = (
+    STREAMLIT_ENV_URL ||
+    analyticsSummary?.dsStatus?.streamlitUrl ||
+    'https://meuble-lekoyo-analytics.streamlit.app'
+  ).replace(/\/$/, '');
+  const streamlitEmbedUrl = streamlitUrl.includes('embed=true')
+    ? streamlitUrl
+    : streamlitUrl.includes('?')
+      ? `${streamlitUrl}&embed=true`
+      : `${streamlitUrl}/?embed=true`;
   const kpi = analyticsSummary?.kpi;
   const intents = analyticsSummary?.topIntents || [];
   const categories = analyticsSummary?.categoryBreakdown || [];
@@ -140,9 +149,10 @@ export default function Analytics() {
               {analyticsSummary?.dsStatus?.message || 'Menampilkan analitik lanjutan dari tim Data Science.'}
             </p>
           </div>
+          {/* === GANTI JADI INI === */}
           {streamlitUrl && (
             <a href={streamlitUrl} target="_blank" rel="noreferrer" className="btn-gold !min-h-[42px] text-sm">
-              Buka Layar Penuh <ExternalLink size={15} />
+              Buka Dashboard di Tab Baru <ExternalLink size={15} />
             </a>
           )}
         </div>
@@ -151,7 +161,7 @@ export default function Analytics() {
           <div className="mt-5 overflow-hidden rounded-2xl border border-gold/35 bg-sand">
             <iframe
               title="Dasbor Analitik Streamlit Meuble Le'Koyo"
-              src={streamlitUrl.includes('?') ? `${streamlitUrl}&embed=true` : `${streamlitUrl}?embed=true`}
+              src={streamlitEmbedUrl}
               className="h-[580px] w-full border-0"
               onError={() => setIframeFailed(true)}
             />

@@ -1445,4 +1445,42 @@ router.post(
   }),
 );
 
+/* -------------------- DATA SCIENCE ESTIMATION PROXY -------------------- */
+router.post(
+  '/estimate',
+  asyncHandler(async (req, res) => {
+    const dsApiUrl = (
+      env.dsApiUrl ||
+      process.env.DS_API_URL ||
+      'https://meuble-lekoyo-prediction-api.vercel.app'
+    ).replace(/\/$/, '');
+
+    try {
+      const response = await fetch(`${dsApiUrl}/api/v1/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(req.body),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return res.status(response.status).json({
+          success: false,
+          message: 'Input estimasi tidak valid atau layanan prediksi gagal memproses.',
+          detail: data,
+        });
+      }
+
+      return res.json(data);
+    } catch (err) {
+      return res.status(503).json({
+        success: false,
+        message: 'Layanan estimasi harga sedang tidak dapat dihubungi. Silakan coba lagi.',
+      });
+    }
+  }),
+);
+
 export default router;
+

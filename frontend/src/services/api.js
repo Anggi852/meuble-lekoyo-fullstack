@@ -183,6 +183,16 @@ export const api = {
   recordView: (productId) => http.post('/metrics/view', { productId }).then((r) => r.data.data),
   getAnalyticsSummary: () => http.get('/analytics/summary').then((r) => r.data.data),
 
+  // Metrics & Data Science Analytics
+  recordVisit: () => http.post('/metrics/visit').then((r) => r.data.data),
+  recordView: (productId) => http.post('/metrics/view', { productId }).then((r) => r.data.data),
+  getAnalyticsSummary: () => http.get('/analytics/summary').then((r) => r.data.data),
+
+  // === TAMBAHKAN DI SINI ===
+  estimatePrice: (payload) =>
+    http.post('/estimate', payload, { timeout: 20000 }).then((r) => r.data),
+  // === SAMPAI SINI ===
+
   // Admin Reset
   resetAll: () => http.post('/admin/reset').then((r) => r.data.data),
 };
