@@ -1074,7 +1074,9 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
 function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
   const g = new THREE.Group();
   const doors = Number(opts.pintu || 3);
-  const isSliding = opts.mekanisme === 'Geser (Sliding)';
+  const isSliding =
+  opts.mekanisme === 'Geser (Sliding)' ||
+  Object.values(opts).some((v) => String(v).toLowerCase().includes('sliding'));
   const isCarved = opts.ukiran === 'Ukiran Jepara';
   const plinth = 0.08;
   const drawerH = opts.laci ? 0.28 : 0;
@@ -2627,6 +2629,7 @@ export default function Furniture3DPreview({
 }) {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
+  const tooltipRef = useRef(null);
 
   const lainnyaKind = type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '';
   const sceneKey = `${type}:${lainnyaKind}`;
@@ -2855,6 +2858,10 @@ export default function Furniture3DPreview({
     let prevX = 0;
     let prevY = 0;
 
+    const hideTooltip = () => {
+      if (tooltipRef.current) tooltipRef.current.style.opacity = '0';
+    };
+
     const onPointerDown = (e) => {
       e.preventDefault();
       dragging = true;
@@ -2863,11 +2870,26 @@ export default function Furniture3DPreview({
       downY = e.clientY;
       prevX = e.clientX;
       prevY = e.clientY;
+      hideTooltip();
     };
+
     const onPointerMove = (e) => {
       if (!dragging) {
         const hit = findInteractiveAt(e.clientX, e.clientY);
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+        const tip = tooltipRef.current;
+        if (tip) {
+          if (hit) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            tip.textContent = hit.open ? 'Klik untuk menutup' : 'Klik untuk membuka';
+            tip.style.transform = `translate(${x + 12}px, ${y - 32}px)`;
+            tip.style.opacity = '1';
+          } else {
+            tip.style.opacity = '0';
+          }
+        }
         return;
       }
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
@@ -2880,10 +2902,16 @@ export default function Furniture3DPreview({
       orbit.targetTheta -= dx * 0.008;
       orbit.targetPhi = Math.max(0.24, Math.min(Math.PI / 2 - 0.05, orbit.targetPhi - dy * 0.008));
     };
+
     const onPointerUp = (e) => {
       if (dragging && !moved) {
         const hit = findInteractiveAt(e.clientX, e.clientY);
-        if (hit) hit.open = !hit.open;
+        if (hit) {
+          hit.open = !hit.open;
+          if (tooltipRef.current) {
+            tooltipRef.current.textContent = hit.open ? 'Klik untuk menutup' : 'Klik untuk membuka';
+          }
+        }
       }
       dragging = false;
     };
@@ -2894,6 +2922,7 @@ export default function Furniture3DPreview({
 
     const dom = renderer.domElement;
     dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointerleave', hideTooltip);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
@@ -2943,6 +2972,7 @@ export default function Furniture3DPreview({
     return () => {
       cancelAnimationFrame(rafId);
       dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointerleave', hideTooltip);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
@@ -3091,10 +3121,18 @@ export default function Furniture3DPreview({
 
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-3">
-      <div
-        ref={containerRef}
-        className="h-[290px] w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border border-line/80 active:cursor-grabbing sm:h-[330px]"
-      />
+      <div className="relative overflow-hidden rounded-xl border border-line/80">
+        <div
+          ref={containerRef}
+          className="h-[290px] w-full cursor-grab touch-none select-none active:cursor-grabbing sm:h-[330px]"
+        />
+        <div
+          ref={tooltipRef}
+          className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 rounded-full bg-cream/85 px-2.5 py-0.5 text-[11px] font-medium text-espresso opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-150"
+          >
+          Klik untuk membuka
+          </div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-muted">Geser putar 360° · Scroll zoom</span>
