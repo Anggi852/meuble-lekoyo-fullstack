@@ -104,7 +104,10 @@ export const api = {
   login: (password) => http.post('/auth/login', { password }).then((r) => r.data.data),
   loginGoogle: (credential) => http.post('/auth/google', { credential }).then((r) => r.data.data),
   me: () => http.get('/auth/me').then((r) => r.data.data),
-
+  // Profil Pelanggan
+  getMyProfile: () => http.get('/profile/me').then((r) => r.data.data),
+  updateMyProfile: (payload) => http.put('/profile/me', payload).then((r) => r.data.data),
+  
   // Wishlist per Akun (Sinkron Database)
   getMyWishlist: () => http.get('/wishlist/me').then((r) => r.data.data),
   toggleWishlist: (productId) =>

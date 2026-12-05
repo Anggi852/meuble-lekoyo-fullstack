@@ -44,6 +44,7 @@ import {
   getKoyoDesignTip,
   minDate,
 } from '../data/custom';
+import { useEffect } from 'react';
 
 // Kompres gambar referensi di browser agar ringan disimpan ke database Neon
 function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
@@ -212,7 +213,7 @@ function formatEstimateRange(val, isMoney = false) {
 }
 
 export default function Custom() {
-  const { addOrder, openKoyoWith, user, isOwner } = useApp();
+  const { addOrder, openKoyoWith, user, isOwner,profile } = useApp();
   const location = useLocation();
   const init = useMemo(() => resolveInitialState(location.state), [location.state]);
 
@@ -245,6 +246,7 @@ export default function Custom() {
   const {
     register,
     handleSubmit,
+    setValue,
     watch,
     formState: { errors },
   } = useForm({
@@ -259,6 +261,19 @@ export default function Custom() {
       agreedToTerms: false,
     },
   });
+
+  useEffect(() => {
+    if (!profile) return;
+    if (profile.fullName) setValue('name', profile.fullName);
+    if (profile.phone) setValue('phone', profile.phone);
+    if (profile.address) setValue('address', profile.address);
+    if (profile.cityScope) {
+      setEstInput((prev) => ({ ...prev, lokasi_pengiriman: profile.cityScope }));
+    }
+    if (profile.latitude != null && profile.longitude != null) {
+      setCoords({ latitude: profile.latitude, longitude: profile.longitude });
+    }
+  }, [profile, setValue]);
 
   const spec = useMemo(
     () => describeSpec({ type, dims, opts, finish, sheen }),
@@ -386,6 +401,10 @@ export default function Custom() {
 
   const onSubmit = async (data) => {
     if (isOwner || submitting) return;
+    if (!user?.email) {
+      toast.info('Silakan masuk dengan akun Google terlebih dahulu sebelum mengajukan pesanan.');
+      return;
+    }
     setSubmitting(true);
     const cleanPhone = normalizePhone(data.phone);
     try {
@@ -428,8 +447,7 @@ export default function Custom() {
       setSubmitting(false);
     }
   };
-
-
+  
   return (
     <div className="section">
       {/* Header Studio Custom — Bersih, fokus merancang */}

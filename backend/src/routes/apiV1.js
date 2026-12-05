@@ -175,7 +175,87 @@ router.post(
 router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ success: true, data: req.user });
 });
+const VALID_ID_PREFIXES = new Set([
+  '0811', '0812', '0813', '0821', '0822', '0823', '0851', '0852', '0853', // Telkomsel / by.U
+  '0814', '0815', '0816', '0855', '0856', '0857', '0858', // Indosat
+  '0817', '0818', '0819', '0859', '0877', '0878', // XL
+  '0831', '0832', '0833', '0838', // Axis
+  '0895', '0896', '0897', '0898', '0899', // Tri
+  '0881', '0882', '0883', '0884', '0885', '0886', '0887', '0888', '0889', // Smartfren
+]);
 
+function validateRealPhone(raw) {
+  let num = String(raw || '').replace(/[\s-]+/g, '');
+  if (num.startsWith('+62')) num = `0${num.slice(3)}`;
+  else if (num.startsWith('62')) num = `0${num.slice(2)}`;
+  if (!/^08\d{8,11}$/.test(num)) return { ok: false, message: 'Format nomor HP Indonesia tidak valid.' };
+  if (!VALID_ID_PREFIXES.has(num.slice(0, 4))) {
+    return { ok: false, message: 'Kode operator nomor HP Indonesia tidak dikenali.' };
+  }
+  const body = num.slice(2);
+  if (/^(\d)\1{6,}$/.test(body) || '123456789012'.includes(body.slice(0, 8))) {
+    return { ok: false, message: 'Nomor HP terlihat tidak valid. Gunakan nomor aktif Anda.' };
+  }
+  return { ok: true, phone: num };
+}
+
+function validateRealName(raw) {
+  const name = String(raw || '').trim();
+  if (name.length < 3 || !/^[a-zA-Z\s.'-]+$/.test(name)) {
+    return { ok: false, message: 'Nama lengkap minimal 3 huruf dan tidak boleh berisi angka/simbol.' };
+  }
+  if (/^(test|testing|asdf|qwer|admin|user|guest|anonim|coba)$/i.test(name) || /(.)\1{4,}/.test(name)) {
+    return { ok: false, message: 'Gunakan nama asli pemesan.' };
+  }
+  return { ok: true, name };
+}
+
+/* -------------------- PROFIL PELANGGAN -------------------- */
+router.get(
+  '/profile/me',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const profile = await db.getProfileByEmail(req.user.email, {
+      name: req.user.name,
+      picture: req.user.picture,
+    });
+    const isComplete = Boolean(profile?.fullName?.trim() && profile?.phone?.trim() && profile?.address?.trim());
+    return res.json({ success: true, data: { ...profile, isComplete } });
+  }),
+);
+
+router.put(
+  '/profile/me',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const nameCheck = validateRealName(req.body?.fullName);
+    if (!nameCheck.ok) return res.status(400).json({ success: false, message: nameCheck.message });
+
+    const phoneCheck = validateRealPhone(req.body?.phone);
+    if (!phoneCheck.ok) return res.status(400).json({ success: false, message: phoneCheck.message });
+
+    const address = String(req.body?.address || '').trim();
+    if (address.length < 6) {
+      return res.status(400).json({ success: false, message: 'Alamat pengiriman minimal 6 karakter.' });
+    }
+
+    const updated = await db.upsertProfile(req.user.email, {
+      fullName: nameCheck.name,
+      avatarUrl: req.user.picture || '',
+      phone: phoneCheck.phone,
+      address,
+      cityScope: req.body?.cityScope === 'Luar Kota Jambi' ? 'Luar Kota Jambi' : 'Dalam Kota Jambi',
+      latitude: req.body?.latitude != null ? Number(req.body.latitude) : null,
+      longitude: req.body?.longitude != null ? Number(req.body.longitude) : null,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Profil berhasil disimpan.',
+      data: { ...updated, isComplete: true },
+    });
+  }),
+);
 /* -------------------- WISHLIST PER AKUN -------------------- */
 router.get(
   '/wishlist/me',
@@ -465,19 +545,52 @@ router.get(
 
 router.post(
   '/orders',
-  optionalAuth,
+  requireAuth,
   orderRateLimiter,
   validate(orderCreateSchema),
   asyncHandler(async (req, res) => {
-    const cleanPhone = String(req.body.phone || '').replace(/[\s-]+/g, '');
+    const nameCheck = validateRealName(req.body.name);
+    if (!nameCheck.ok) return res.status(400).json({ success: false, message: nameCheck.message });
+
+    const phoneCheck = validateRealPhone(req.body.phone);
+    if (!phoneCheck.ok) return res.status(400).json({ success: false, message: phoneCheck.message });
+
+    const customerEmail = req.user.email;
+
+    // Rem anti-spam: maksimal 3 pesanan aktif yang belum ditetapkan/disepakati harganya
+    const existingMine = await db.getOrdersByEmail(customerEmail);
+    const pendingCount = existingMine.filter((o) =>
+      ['Menunggu Harga Owner', 'Baru', 'Menunggu Konfirmasi WA', 'Harga Ditetapkan'].includes(o.status),
+    ).length;
+    if (pendingCount >= 3) {
+      return res.status(429).json({
+        success: false,
+        message: 'Anda masih memiliki 3 pesanan yang menunggu konfirmasi/kesepakatan harga. Selesaikan atau batalkan salah satu di Pesanan Saya.',
+      });
+    }
+
     const estimatedPrice = Number(req.body.estimatedPrice ?? req.body.total) || 0;
-    const customerEmail = req.user?.email || req.body.customerEmail || '';
     const created = await db.createOrder({
       ...req.body,
-      phone: cleanPhone,
+      name: nameCheck.name,
+      phone: phoneCheck.phone,
       estimatedPrice,
       customerEmail,
     });
+
+    // Otomatis simpan kontak terbaru ke profil pengguna agar pesanan berikutnya auto-fill
+    if (typeof db.upsertProfile === 'function') {
+      await db
+        .upsertProfile(customerEmail, {
+          fullName: nameCheck.name,
+          avatarUrl: req.user.picture || '',
+          phone: phoneCheck.phone,
+          address: String(req.body.address || '').trim(),
+          latitude: req.body.latitude ?? null,
+          longitude: req.body.longitude ?? null,
+        })
+        .catch(() => {});
+    }
 
     await logActivitySafe({
       userEmail: customerEmail,

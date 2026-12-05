@@ -20,6 +20,7 @@ import ScrollToTop from './components/ScrollToTop';
 import { AppProvider, useApp } from './context/AppContext';
 import MyOrders from './pages/MyOrders';
 import Activities from './pages/admin/Activities';
+import Profile from './pages/Profile';
 // Pelindung ketat: pelanggan yang sudah login tidak akan pernah masuk ke area /admin
 function RequireOwner({ children }) {
   const { user, isOwner } = useApp();
@@ -58,6 +59,7 @@ function App() {
         >
           <Route index element={<Overview />} />
           <Route path="orders" element={<Orders />} />
+          <Route path="/profile" element={<Profile/>} />
           <Route path="products" element={<Products />} />
           <Route path="custom-gallery" element={<Navigate to="/admin/products?tab=custom" replace />} />
           <Route path="faqs" element={<Faqs />} />

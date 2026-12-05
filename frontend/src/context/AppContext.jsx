@@ -59,6 +59,7 @@ export function AppProvider({ children }) {
   const [chatLogs, setChatLogs] = useState([]);
   const [orders, setOrders] = useState([]);
   const [myOrders, setMyOrders] = useState([]);
+  const [profile, setProfile] = useState(null);
   const [myActivities, setMyActivities] = useState([]);
   const [sales, setSales] = useState([]);
   const [views, setViews] = useState({});
@@ -114,7 +115,6 @@ export function AppProvider({ children }) {
       ]);
       const nextOrders = ord || [];
 
-      // Deteksi bukti pembayaran / setoran cicilan baru secara otomatis
       const currentPendingKeys = new Set();
       const newlyArrived = [];
       nextOrders.forEach((o) => {
@@ -150,6 +150,7 @@ export function AppProvider({ children }) {
         setStoredUser(null);
         setUserState(null);
         setLoggedInState(false);
+        setProfile(null);
       }
     }
   }, []);
@@ -168,9 +169,30 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  // [1] Muat & simpan profil pelanggan dari backend
+  const loadMyProfile = useCallback(async () => {
+    if (!getStoredToken()) {
+      setProfile(null);
+      return null;
+    }
+    try {
+      const p = await api.getMyProfile();
+      setProfile(p || null);
+      return p || null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const saveMyProfile = async (payload) => {
+    const saved = await api.updateMyProfile(payload);
+    setProfile(saved);
+    return saved;
+  };
+
   const loadMyWishlist = useCallback(async () => {
     if (!getStoredToken()) {
-      setSavedWishlist(readWishlistStorage());
+      setSavedWishlist([]);
       return [];
     }
     try {
@@ -229,6 +251,7 @@ export function AppProvider({ children }) {
     loadPublicData();
   }, [loadPublicData]);
 
+  // [2a] Muat profil saat aplikasi mendeteksi token login
   useEffect(() => {
     const token = getStoredToken();
     if (!token) return;
@@ -240,6 +263,7 @@ export function AppProvider({ children }) {
         setLoggedInState(me?.role === 'owner');
         if (me?.email) {
           loadMyOrders();
+          loadMyProfile();
           loadMyWishlist();
           loadMyActivities();
         }
@@ -249,9 +273,10 @@ export function AppProvider({ children }) {
         setStoredUser(null);
         setUserState(null);
         setLoggedInState(false);
-        setSavedWishlist(readWishlistStorage());
+        setProfile(null);
+        setSavedWishlist([]);
       });
-  }, [loadMyOrders, loadMyWishlist, loadMyActivities]);
+  }, [loadMyOrders, loadMyProfile, loadMyWishlist, loadMyActivities]);
 
   useEffect(() => {
     const syncOnFocus = () => {
@@ -260,6 +285,7 @@ export function AppProvider({ children }) {
         loadAdminData();
       } else if (user?.email) {
         loadMyOrders();
+        loadMyProfile();
         loadMyWishlist();
         loadMyActivities();
       }
@@ -270,9 +296,8 @@ export function AppProvider({ children }) {
       window.removeEventListener('focus', syncOnFocus);
       document.removeEventListener('visibilitychange', syncOnFocus);
     };
-  }, [isLoggedIn, user?.email, loadAdminData, loadMyOrders, loadMyWishlist, loadMyActivities]);
+  }, [isLoggedIn, user?.email, loadAdminData, loadMyOrders, loadMyProfile, loadMyWishlist, loadMyActivities]);
 
-  // Polling ringan tiap 20 detik saat Owner login agar notifikasi cicilan / pembayaran langsung masuk
   useEffect(() => {
     if (!isLoggedIn) return undefined;
     loadAdminData();
@@ -296,6 +321,7 @@ export function AppProvider({ children }) {
     return res;
   };
 
+  // [2b] Muat profil tepat setelah login Google berhasil
   const loginWithGoogle = async (credential) => {
     const res = await api.loginGoogle(credential);
     setStoredToken(res.token);
@@ -303,15 +329,17 @@ export function AppProvider({ children }) {
     setUserState(res.user);
     setLoggedInState(res.user?.role === 'owner');
     setBackendOnline(true);
-    await Promise.all([loadMyOrders(), loadMyWishlist(), loadMyActivities()]);
+    await Promise.all([loadMyOrders(), loadMyProfile(), loadMyWishlist(), loadMyActivities()]);
     return res;
   };
 
+  // [2c] Bersihkan state profil saat logout
   const logoutUser = () => {
     setStoredToken('');
     setStoredUser(null);
     setUserState(null);
     setLoggedInState(false);
+    setProfile(null);
     setMyOrders([]);
     setMyActivities([]);
     setSavedWishlist([]);
@@ -360,45 +388,35 @@ export function AppProvider({ children }) {
     [savedWishlist, products],
   );
 
+  // [3] Wajib login Google untuk menyimpan / menghapus Favorit
   const toggleWishlist = async (product) => {
     const productId = Number(product?.id ?? product);
     if (!Number.isFinite(productId) || productId <= 0) return;
 
-    if (user?.email && getStoredToken()) {
-      const previous = savedWishlist;
-      const exists = previous.some((i) => i.id === productId);
-      const optimistic = exists
-        ? previous.filter((i) => i.id !== productId)
-        : [{ id: productId }, ...previous];
-      setSavedWishlist(optimistic);
-
-      try {
-        const res = await api.toggleWishlist(productId);
-        if (Array.isArray(res?.wishlist)) {
-          setSavedWishlist(toWishlistObjects(res.wishlist));
-        }
-        loadMyActivities();
-      } catch (err) {
-        setSavedWishlist(previous);
-        toast.error(extractApiError(err, 'Gagal menyinkronkan Favorit ke akun.'));
-      }
+    if (!user?.email || !getStoredToken()) {
+      toast.info('Silakan masuk dengan akun Google terlebih dahulu untuk menyimpan Favorit.');
       return;
     }
 
-    setSavedWishlist((prev) => {
-      const next = prev.some((i) => i.id === productId)
-        ? prev.filter((i) => i.id !== productId)
-        : [{ id: productId }, ...prev];
-      try {
-        localStorage.setItem('lekoyo_wishlist', JSON.stringify(next));
-      } catch {
-        /* abaikan */
+    const previous = savedWishlist;
+    const exists = previous.some((i) => i.id === productId);
+    const optimistic = exists
+      ? previous.filter((i) => i.id !== productId)
+      : [{ id: productId }, ...previous];
+    setSavedWishlist(optimistic);
+
+    try {
+      const res = await api.toggleWishlist(productId);
+      if (Array.isArray(res?.wishlist)) {
+        setSavedWishlist(toWishlistObjects(res.wishlist));
       }
-      return next;
-    });
+      loadMyActivities();
+    } catch (err) {
+      setSavedWishlist(previous);
+      toast.error(extractApiError(err, 'Gagal menyinkronkan Favorit ke akun.'));
+    }
   };
 
-  /* -------------------- PENGATURAN PEMBAYARAN (REKENING & QRIS) -------------------- */
   const savePaymentSettings = async (payload) => {
     try {
       const saved = await api.updatePaymentSettings(payload);
@@ -410,7 +428,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  /* -------------------- CRUD PRODUK -------------------- */
   const saveProduct = async (p) => {
     const imgs = getProductImages(p);
     const payload = { ...p, images: imgs, image: imgs[0]?.url || p.image || '' };
@@ -443,7 +460,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  /* -------------------- CRUD KARYA PERNAH DICUSTOM -------------------- */
   const saveCustomPortfolio = async (c) => {
     const imgs = getProductImages(c);
     const payload = { ...c, images: imgs, image: imgs[0]?.url || c.image || '' };
@@ -501,7 +517,6 @@ export function AppProvider({ children }) {
     });
   };
 
-  /* -------------------- CRUD FAQ & TESTIMONI -------------------- */
   const saveFaq = async (f) => {
     try {
       const saved = f.id ? await api.updateFaq(f.id, f) : await api.createFaq(f);
@@ -554,7 +569,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  /* -------------------- PESANAN, KESEPAKATAN HARGA & PEMBAYARAN -------------------- */
   const syncUpdatedOrder = (orderId, updated) => {
     const idNum = Number(orderId);
     setOrders((prev) => prev.map((o) => (Number(o.id) === idNum ? updated : o)));
@@ -568,11 +582,12 @@ export function AppProvider({ children }) {
       if (user?.email) {
         setMyOrders((prev) => [created, ...prev]);
         loadMyActivities();
+        loadMyProfile();
       }
       return created;
     } catch (err) {
       const status = err?.response?.status;
-      if (status === 400 || status === 429) {
+      if (status === 400 || status === 401 || status === 429) {
         toast.error(extractApiError(err, 'Pengajuan pesanan ditolak.'));
         throw err;
       }
@@ -724,7 +739,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  /* -------------------- GEN AI CHAT -------------------- */
   const sendKoyoMessage = async ({ message, history = [], activeProductId = null }) => {
     const res = await api.sendChat({ message, history, activeProductId });
     if (res?.log) {
@@ -754,7 +768,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  /* -------------------- METRIK & RESET -------------------- */
   const trackView = async (id) => {
     try {
       const m = await api.recordView(id);
@@ -783,6 +796,7 @@ export function AppProvider({ children }) {
     }
   };
 
+  // [4] Ekspor profile, loadMyProfile, dan saveMyProfile
   const value = {
     user,
     isOwner: isLoggedIn,
@@ -818,6 +832,9 @@ export function AppProvider({ children }) {
     orders,
     myOrders,
     loadMyOrders,
+    profile,
+    loadMyProfile,
+    saveMyProfile,
     myActivities,
     loadMyActivities,
     recordActivity,

@@ -52,7 +52,17 @@ CREATE TABLE IF NOT EXISTS store_settings (
   key TEXT PRIMARY KEY,
   value JSONB NOT NULL
 );
-
+CREATE TABLE IF NOT EXISTS user_profiles (
+  user_email TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  city_scope TEXT NOT NULL DEFAULT 'Dalam Kota Jambi',
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 ALTER TABLE testimonials ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 5;
 ALTER TABLE testimonials ADD COLUMN IF NOT EXISTS product_id BIGINT;
 ALTER TABLE testimonials ADD COLUMN IF NOT EXISTS product_name TEXT NOT NULL DEFAULT '';
@@ -220,6 +230,7 @@ function createJsonDriver() {
         testimonials: Array.isArray(parsed.testimonials) ? parsed.testimonials : base.testimonials,
         chatLogs: Array.isArray(parsed.chatLogs) ? parsed.chatLogs : [],
         wishlists: parsed.wishlists && typeof parsed.wishlists === 'object' ? parsed.wishlists : {},
+        profiles: parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
         activities: Array.isArray(parsed.activities) ? parsed.activities : [],
         paymentSettings: normalizePaymentSettings(parsed.paymentSettings),
         metrics: {
@@ -527,6 +538,59 @@ function createJsonDriver() {
       const list = state.wishlists[key];
       return Array.isArray(list) ? list.map(Number) : [];
     },
+
+    async getProfileByEmail(email, fallback = {}) {
+      const key = String(email || '').trim().toLowerCase();
+      if (!key) return null;
+      const existing = state.profiles[key];
+      if (existing) {
+        return {
+          ...existing,
+          avatarUrl: existing.avatarUrl || fallback.picture || '',
+          fullName: existing.fullName || fallback.name || '',
+        };
+      }
+      return {
+        email: key,
+        fullName: fallback.name || '',
+        avatarUrl: fallback.picture || '',
+        phone: '',
+        address: '',
+        cityScope: 'Dalam Kota Jambi',
+        latitude: null,
+        longitude: null,
+        updatedAt: null,
+      };
+    },
+    async upsertProfile(email, data = {}) {
+      const key = String(email || '').trim().toLowerCase();
+      const prev = state.profiles[key] || {
+        email: key,
+        fullName: '',
+        avatarUrl: '',
+        phone: '',
+        address: '',
+        cityScope: 'Dalam Kota Jambi',
+        latitude: null,
+        longitude: null,
+      };
+      const next = {
+        ...prev,
+        email: key,
+        fullName: data.fullName !== undefined ? String(data.fullName).trim() : prev.fullName,
+        avatarUrl: data.avatarUrl ? String(data.avatarUrl).trim() : prev.avatarUrl,
+        phone: data.phone !== undefined ? String(data.phone).trim() : prev.phone,
+        address: data.address !== undefined ? String(data.address).trim() : prev.address,
+        cityScope: data.cityScope || prev.cityScope || 'Dalam Kota Jambi',
+        latitude: data.latitude !== undefined ? data.latitude : prev.latitude,
+        longitude: data.longitude !== undefined ? data.longitude : prev.longitude,
+        updatedAt: new Date().toISOString(),
+      };
+      state.profiles[key] = next;
+      persist();
+      return next;
+    },
+
     async toggleWishlist(email, productId) {
       const key = String(email || '').trim().toLowerCase();
       const numId = Number(productId);
@@ -1224,7 +1288,86 @@ function createPostgresDriver(connectionString) {
       const wishlist = await this.getWishlistByEmail(cleanEmail);
       return { active, productId: numId, wishlist };
     },
+    async getProfileByEmail(email, fallback = {}) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail) return null;
+      const { rows } = await pool.query(
+        'SELECT * FROM user_profiles WHERE LOWER(user_email) = $1 LIMIT 1',
+        [cleanEmail],
+      );
+      const r = rows[0];
+      if (!r) {
+        return {
+          email: cleanEmail,
+          fullName: fallback.name || '',
+          avatarUrl: fallback.picture || '',
+          phone: '',
+          address: '',
+          cityScope: 'Dalam Kota Jambi',
+          latitude: null,
+          longitude: null,
+          updatedAt: null,
+        };
+      }
+      return {
+        email: r.user_email,
+        fullName: r.full_name || fallback.name || '',
+        avatarUrl: r.avatar_url || fallback.picture || '',
+        phone: r.phone || '',
+        address: r.address || '',
+        cityScope: r.city_scope || 'Dalam Kota Jambi',
+        latitude: r.latitude === null || r.latitude === undefined ? null : Number(r.latitude),
+        longitude: r.longitude === null || r.longitude === undefined ? null : Number(r.longitude),
+        updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at,
+      };
+    },
+    async upsertProfile(email, data = {}) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const existing = await this.getProfileByEmail(cleanEmail);
+      const fullName =
+        data.fullName !== undefined ? String(data.fullName).trim() : existing?.fullName || '';
+      const avatarUrl = data.avatarUrl ? String(data.avatarUrl).trim() : existing?.avatarUrl || '';
+      const phone = data.phone !== undefined ? String(data.phone).trim() : existing?.phone || '';
+      const address =
+        data.address !== undefined ? String(data.address).trim() : existing?.address || '';
+      const cityScope =
+        data.cityScope === 'Luar Kota Jambi'
+          ? 'Luar Kota Jambi'
+          : data.cityScope || existing?.cityScope || 'Dalam Kota Jambi';
+      const latitude = data.latitude !== undefined ? data.latitude : existing?.latitude ?? null;
+      const longitude =
+        data.longitude !== undefined ? data.longitude : existing?.longitude ?? null;
 
+      const { rows } = await pool.query(
+        `INSERT INTO user_profiles (
+           user_email, full_name, avatar_url, phone, address, city_scope, latitude, longitude, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+         ON CONFLICT (user_email) DO UPDATE SET
+           full_name = EXCLUDED.full_name,
+           avatar_url = COALESCE(NULLIF(EXCLUDED.avatar_url, ''), user_profiles.avatar_url),
+           phone = EXCLUDED.phone,
+           address = EXCLUDED.address,
+           city_scope = EXCLUDED.city_scope,
+           latitude = EXCLUDED.latitude,
+           longitude = EXCLUDED.longitude,
+           updated_at = NOW()
+         RETURNING *`,
+        [cleanEmail, fullName, avatarUrl, phone, address, cityScope, latitude, longitude],
+      );
+      const r = rows[0];
+      return {
+        email: r.user_email,
+        fullName: r.full_name || '',
+        avatarUrl: r.avatar_url || '',
+        phone: r.phone || '',
+        address: r.address || '',
+        cityScope: r.city_scope || 'Dalam Kota Jambi',
+        latitude: r.latitude === null || r.latitude === undefined ? null : Number(r.latitude),
+        longitude: r.longitude === null || r.longitude === undefined ? null : Number(r.longitude),
+        updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at,
+      };
+    },
     async createActivity(entry) {
       const cleanEmail = String(entry.userEmail || '').trim().toLowerCase();
       if (!cleanEmail) return null;
