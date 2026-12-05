@@ -6,7 +6,6 @@ import {
   ExternalLink,
   MessageSquare,
   RefreshCw,
-  RotateCcw,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -17,7 +16,7 @@ import { INTENT_LABELS } from '../../services/koyoEngine';
 import { formatRupiah } from '../../utils/format';
 
 export default function Analytics() {
-  const { analyticsSummary, refreshAnalytics, resetData } = useApp();
+  const { analyticsSummary, refreshAnalytics } = useApp();
   const [refreshing, setRefreshing] = useState(false);
   const [iframeFailed, setIframeFailed] = useState(false);
 
@@ -187,19 +186,6 @@ export default function Analytics() {
           </div>
         )}
       </section>
-
-      <div className="border-t border-line pt-6">
-        <button
-          onClick={() => {
-            if (window.confirm('Kembalikan semua data di database (produk, FAQ, testimoni, pesanan, log) ke contoh awal? Perubahan Anda akan hilang.')) {
-              resetData();
-            }
-          }}
-          className="inline-flex items-center gap-2 text-sm text-muted hover:text-teak"
-        >
-          <RotateCcw size={15} /> Kembalikan semua data database ke contoh awal
-        </button>
-      </div>
     </div>
   );
 }

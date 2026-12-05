@@ -1548,15 +1548,6 @@ router.get(
   }),
 );
 
-/* -------------------- ADMIN RESET -------------------- */
-router.post(
-  '/admin/reset',
-  requireAdmin,
-  asyncHandler(async (_req, res) => {
-    const data = await db.resetAll();
-    res.json({ success: true, message: 'Semua data dikembalikan ke contoh awal.', data });
-  }),
-);
 
 /* -------------------- DATA SCIENCE ESTIMATION PROXY -------------------- */
 router.post(

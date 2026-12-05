@@ -196,6 +196,4 @@ export const api = {
     http.post('/estimate', payload, { timeout: 20000 }).then((r) => r.data),
   // === SAMPAI SINI ===
 
-  // Admin Reset
-  resetAll: () => http.post('/admin/reset').then((r) => r.data.data),
 };

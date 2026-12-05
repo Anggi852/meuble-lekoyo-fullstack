@@ -786,15 +786,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  const resetData = async () => {
-    try {
-      await api.resetAll();
-      await Promise.all([loadPublicData(), loadAdminData(), loadMyWishlist(), loadMyActivities()]);
-      toast.success('Semua data di database berhasil dikembalikan ke contoh awal.');
-    } catch (err) {
-      toast.error(extractApiError(err, 'Gagal mereset data.'));
-    }
-  };
 
   // [4] Ekspor profile, loadMyProfile, dan saveMyProfile
   const value = {
@@ -864,7 +855,6 @@ export function AppProvider({ children }) {
     wishlist,
     loadMyWishlist,
     toggleWishlist,
-    resetData,
     koyoOpen,
     setKoyoOpen,
     koyoPrompt,

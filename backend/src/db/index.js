@@ -651,14 +651,6 @@ function createJsonDriver() {
       persist();
       return state.metrics;
     },
-
-    async resetAll() {
-      const keptPaymentSettings = state.paymentSettings;
-      state = initialSnapshot();
-      state.paymentSettings = normalizePaymentSettings(keptPaymentSettings);
-      persist();
-      return state;
-    },
   };
 }
 
@@ -1446,14 +1438,6 @@ function createPostgresDriver(connectionString) {
         [JSON.stringify(next)],
       );
       return next;
-    },
-
-    async resetAll() {
-      await pool.query(
-        'TRUNCATE products, custom_portfolio, orders, sales, faqs, testimonials, chat_logs, metrics, user_wishlists, user_activities RESTART IDENTITY',
-      );
-      await seedIfEmpty();
-      return initialSnapshot();
     },
   };
 }
