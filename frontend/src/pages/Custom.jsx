@@ -778,7 +778,28 @@ export default function Custom() {
                             aria-pressed={active}
                             onClick={() => {
                               setActivePreset('');
-                              setOpts((prev) => ({ ...prev, [o.key]: c }));
+                              setOpts((prev) => {
+                                const next = { ...prev, [o.key]: c };
+                                if (type === 'meja' && o.key === 'versi') {
+                                  if (c === 'Meja Tamu') {
+                                    setDims({ w: 110, d: 60, h: 46 });
+                                    next.rakBawah = true;
+                                  } else if (c === 'Meja Belajar / Kerja') {
+                                    setDims({ w: 130, d: 65, h: 75 });
+                                    next.laci = '2 Laci';
+                                    next.rakBawah = false;
+                                  } else if (c === 'Meja Rias') {
+                                    setDims({ w: 100, d: 48, h: 76 });
+                                    next.laci = '2 Laci';
+                                    next.rakBawah = false;
+                                  } else if (c === 'Meja Makan') {
+                                    setDims({ w: 180, d: 90, h: 76 });
+                                    next.laci = 'Tanpa Laci';
+                                    next.rakBawah = false;
+                                  }
+                                }
+                                return next;
+                              });
                             }}
                             className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
                               active

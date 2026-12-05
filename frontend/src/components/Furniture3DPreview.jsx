@@ -962,17 +962,28 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
 
 function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   const g = new THREE.Group();
-  const topThick = 0.05;
+  const versi = opts.versi || 'Meja Belajar / Kerja';
+  const isMakan = versi === 'Meja Makan';
+  const isTamu = versi === 'Meja Tamu';
+  const isBelajar = versi === 'Meja Belajar / Kerja';
+  const isRias = versi === 'Meja Rias';
+
+  const topThick = isMakan ? 0.058 : isTamu ? 0.046 : 0.048;
   const legH = Math.max(0.2, h - topThick);
-  const apronH = Math.min(0.14, legH * 0.28);
+  const apronH = Math.min(0.14, legH * (isTamu ? 0.24 : 0.28));
   const isCarved = opts.ukiran === 'Ukiran Jepara';
 
-  const top = new THREE.Mesh(rBox(w, topThick, d, 0.016), mats.wood);
+  // Daun meja
+  const top = new THREE.Mesh(
+    rBox(w, topThick, d, isTamu ? 0.022 : 0.014),
+    mats.wood,
+  );
   top.position.set(0, legH + topThick / 2, 0);
   top.castShadow = true;
   top.receiveShadow = true;
   g.add(top);
 
+  // Apron rangka bawah daun meja
   const apron = new THREE.Mesh(
     rBox(w - 0.12, apronH, d - 0.12, 0.01),
     isCarved && opts.laci !== '2 Laci' ? mats.carvedBorder : mats.dark,
@@ -981,6 +992,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   apron.castShadow = true;
   g.add(apron);
 
+  // Laci interaktif
   if (opts.laci === '2 Laci') {
     const dw = Math.max(0.16, (w - 0.24) / 2 - 0.02);
     const drawerD = Math.max(0.18, d - 0.22);
@@ -999,11 +1011,11 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     });
   }
 
+  // Kaki meja
   if (opts.kaki === 'Silang (X)') {
     const beamThick = 0.05;
     const spanZ = Math.max(0.18, d - 0.2);
     const angle = Math.atan2(spanZ, legH);
-    // Panjang diagonal dikurangi ketebalan balok agar ujung kaki X tidak menembus meja/lantai
     const diagLen = Math.max(
       0.16,
       (legH - beamThick * Math.sin(angle)) / Math.max(0.25, Math.cos(angle)),
@@ -1020,38 +1032,96 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
       });
     });
   } else {
-    const legGeo =
-      opts.kaki === 'Ukir Klasik'
-        ? new THREE.CylinderGeometry(0.044, 0.026, legH, 14)
-        : rBox(0.06, legH, 0.06, 0.012);
+    const isClassicLeg = opts.kaki === 'Ukir Klasik';
+    const legGeo = isClassicLeg
+      ? new THREE.CylinderGeometry(0.044, 0.024, legH, 16)
+      : rBox(isMakan ? 0.072 : 0.058, legH, isMakan ? 0.072 : 0.058, 0.012);
+    const inset = isMakan ? 0.085 : 0.07;
+
     [
-      [-w / 2 + 0.07, -d / 2 + 0.07],
-      [w / 2 - 0.07, -d / 2 + 0.07],
-      [-w / 2 + 0.07, d / 2 - 0.07],
-      [w / 2 - 0.07, d / 2 - 0.07],
+      [-w / 2 + inset, -d / 2 + inset],
+      [w / 2 - inset, -d / 2 + inset],
+      [-w / 2 + inset, d / 2 - inset],
+      [w / 2 - inset, d / 2 - inset],
     ].forEach(([lx, lz]) => {
       const leg = new THREE.Mesh(legGeo, mats.wood);
       leg.position.set(lx, legH / 2, lz);
       leg.castShadow = true;
       g.add(leg);
+
+      // Aksen cincin bubut untuk kaki Ukir Klasik agar terlihat jelas bedanya
+      if (isClassicLeg) {
+        [0.24, 0.76].forEach((ratio) => {
+          const ring = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.052, 0.052, 0.036, 16),
+            mats.dark,
+          );
+          ring.position.set(lx, legH * ratio, lz);
+          ring.castShadow = true;
+          g.add(ring);
+        });
+      }
     });
   }
 
-  if (opts.rakBawah) {
-    const shelf = new THREE.Mesh(rBox(w - 0.16, 0.034, d - 0.16, 0.01), mats.wood);
+  // Ciri khas 1: Meja Makan -> palang penguat H di bagian bawah
+  if (isMakan && opts.kaki !== 'Silang (X)') {
+    const braceY = legH * 0.24;
+    const centerBar = new THREE.Mesh(rBox(w - 0.18, 0.04, 0.055, 0.01), mats.dark);
+    centerBar.position.set(0, braceY, 0);
+    centerBar.castShadow = true;
+    g.add(centerBar);
+
+    [-1, 1].forEach((side) => {
+      const sideBar = new THREE.Mesh(rBox(0.045, 0.04, d - 0.18, 0.01), mats.dark);
+      sideBar.position.set(side * (w / 2 - 0.085), braceY, 0);
+      sideBar.castShadow = true;
+      g.add(sideBar);
+    });
+  }
+
+  // Ciri khas 2: Meja Belajar / Kerja -> papan penutup belakang (modesty panel) + rak kecil atas
+  if (isBelajar) {
+    const panelH = Math.max(0.22, legH * 0.44);
+    const modesty = new THREE.Mesh(rBox(w - 0.16, panelH, 0.024, 0.006), mats.woodLight);
+    modesty.position.set(0, legH - apronH - panelH / 2 + 0.02, -d / 2 + 0.08);
+    modesty.castShadow = true;
+    g.add(modesty);
+
+    const riserW = Math.min(w - 0.16, w * 0.72);
+    const riserH = 0.12;
+    const riserD = Math.min(0.22, d * 0.34);
+    const riserTop = new THREE.Mesh(rBox(riserW, 0.024, riserD, 0.006), mats.wood);
+    riserTop.position.set(0, h + riserH, -d / 2 + riserD / 2 + 0.02);
+    riserTop.castShadow = true;
+    g.add(riserTop);
+
+    [-1, 1].forEach((side) => {
+      const sideLeg = new THREE.Mesh(rBox(0.024, riserH, riserD - 0.01, 0.005), mats.dark);
+      sideLeg.position.set(side * (riserW / 2 - 0.014), h + riserH / 2, -d / 2 + riserD / 2 + 0.02);
+      g.add(sideLeg);
+    });
+  }
+
+  // Ciri khas 3: Rak bawah (otomatis tampil di Meja Tamu atau jika toggle rakBawah aktif)
+  if (opts.rakBawah || isTamu) {
+    const shelf = new THREE.Mesh(
+      rBox(w - 0.16, 0.032, d - 0.16, 0.01),
+      isTamu ? mats.woodLight : mats.wood,
+    );
     shelf.position.set(0, legH * 0.28, 0);
     shelf.castShadow = true;
     g.add(shelf);
   }
 
-  // Versi Meja Rias: cermin duduk rapat di atas meja dengan ukuran proporsional terhadap P & T meja
-  if (opts.versi === 'Meja Rias') {
+  // Ciri khas 4: Meja Rias -> cermin lengkung + dudukan kosmetik
+  if (isRias) {
     const mw = Math.min(Math.max(0.42, w * 0.68), Math.min(w - 0.14, 1.15));
     const mh = Math.max(0.46, Math.min(0.86, h * 0.96));
     const baseThick = 0.026;
     const mirrorZ = -d / 2 + 0.07;
 
-    const mirrorBase = new THREE.Mesh(rBox(mw + 0.06, baseThick, 0.1, 0.008), mats.dark);
+    const mirrorBase = new THREE.Mesh(rBox(mw + 0.06, baseThick, 0.12, 0.008), mats.dark);
     mirrorBase.position.set(0, h + baseThick / 2, mirrorZ);
     mirrorBase.castShadow = true;
     g.add(mirrorBase);

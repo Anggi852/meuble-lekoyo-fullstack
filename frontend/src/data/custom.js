@@ -545,7 +545,16 @@ export function getKoyoDesignTip({ type, dims, opts, finish }) {
     return `Sofa panjang ${dims.w} cm (${opts.dudukan}) dengan rangka jati solid dan busa tebal — pas buat santai keluarga. Coba klik tombol Duduk di Tampak 3D untuk melihat skalanya!`;
   }
   if (type === 'meja') {
-    return `${opts.versi || 'Meja Jati'} ukuran ${dims.w} × ${dims.d} cm warna ${finName} siap dibuat sesuai kebutuhan ruangmu.`;
+    if (opts.versi === 'Meja Tamu') {
+      return `Meja Tamu (${dims.w} × ${dims.d} cm, tinggi ${dims.h} cm) dilengkapi rak bawah untuk majalah/remote — pas dipadukan dengan sofa jati warna ${finName}!`;
+    }
+    if (opts.versi === 'Meja Belajar / Kerja') {
+      return `Meja Kerja / Belajar (${dims.w} × ${dims.d} cm) sudah lengkap dengan papan belakang & rak monitor agar meja tetap rapi saat bekerja.`;
+    }
+    if (opts.versi === 'Meja Rias') {
+      return `Meja Rias + cermin lengkung warna ${finName} ini cocok buat sudut kamar — bisa pilih ukiran Jepara atau minimalis.`;
+    }
+    return `Meja Makan solid (${dims.w} × ${dims.d} cm) dengan palang penguat bawah — kokoh untuk kumpul keluarga besar!`;
   }
   if (type === 'cermin') {
     return opts.pemasangan === 'Berdiri (Standing)'
