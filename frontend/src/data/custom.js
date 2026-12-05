@@ -134,6 +134,76 @@ export const TYPES = {
       },
     ],
     opts: [
+      { key: 'versi', label: 'Jenis / Versi Meja', kind: 'choice', choices: ['Meja Makan', 'Meja Tamu', 'Meja Belajar / Kerja', 'Meja Rias'], def: 'Meja Belajar / Kerja' },
+      { key: 'kaki', label: 'Model Kaki', kind: 'choice', choices: ['Minimalis Kotak', 'Silang (X)', 'Ukir Klasik'], def: 'Minimalis Kotak' },
+      { key: 'ukiran', label: 'Gaya Ukiran', kind: 'choice', choices: ['Polos', 'Ukiran Jepara'], def: 'Polos' },
+      { key: 'laci', label: 'Laci Meja', kind: 'choice', choices: ['Tanpa Laci', '2 Laci'], def: '2 Laci' },
+      { key: 'rakBawah', label: 'Tambahkan rak di bagian bawah', kind: 'toggle', def: false },
+    ],
+  },
+
+  cermin: {
+    label: 'Cermin',
+    name: 'Cermin Jati',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Cermin bingkai jati berbagai motif — bisa digantung dinding atau dipasang berdiri (standing) pakai kaki penyangga.',
+    dims: [
+      ['w', 'Lebar', 45, 140, 72],
+      ['h', 'Tinggi', 60, 200, 165],
+    ],
+    presets: [
+      {
+        name: 'Cermin Berdiri (Standing)',
+        dims: { w: 68, h: 175 },
+        opts: { pemasangan: 'Berdiri (Standing)', bentuk: 'Lengkung (Arch)', ukiran: 'Polos Minimalis', led: true },
+      },
+      {
+        name: 'Cermin Dinding Ukir Jepara',
+        dims: { w: 85, h: 115 },
+        opts: { pemasangan: 'Dinding', bentuk: 'Oval', ukiran: 'Ukiran Jepara', led: false },
+      },
+      {
+        name: 'Cermin + Meja Rias',
+        dims: { w: 90, h: 145 },
+        opts: { pemasangan: 'Meja Rias', bentuk: 'Lengkung (Arch)', ukiran: 'Ukiran Jepara', led: true },
+      },
+    ],
+    opts: [
+      { key: 'pemasangan', label: 'Model Pemasangan', kind: 'choice', choices: ['Dinding', 'Berdiri (Standing)', 'Meja Rias'], def: 'Berdiri (Standing)' },
+      { key: 'bentuk', label: 'Bentuk Bingkai', kind: 'choice', choices: ['Persegi', 'Lengkung (Arch)', 'Oval'], def: 'Lengkung (Arch)' },
+      { key: 'ukiran', label: 'Motif Bingkai', kind: 'choice', choices: ['Polos Minimalis', 'Ukiran Jepara'], def: 'Ukiran Jepara' },
+      { key: 'led', label: 'Lampu LED hangat di belakang cermin', kind: 'toggle', def: false },
+    ],
+  },
+
+  lemari: {
+    label: 'Lemari',
+    name: 'Lemari Jati',
+    group: 'Satuan (1 Unit)',
+    tagline: 'Lemari pakaian 2–4 pintu, pintu sliding atau buka biasa, dengan opsi cermin & laci.',
+    dims: [
+      ['w', 'Lebar Total', 90, 260, 155],
+      ['h', 'Tinggi Total', 160, 240, 205],
+      ['d', 'Kedalaman', 45, 70, 58],
+    ],
+    presets: [
+      {
+        name: 'Lemari 2 Pintu Minimalis',
+        dims: { w: 110, h: 200, d: 55 },
+        opts: { pintu: '2', mekanisme: 'Buka Biasa', ukiran: 'Minimalis', cermin: false, laci: true },
+      },
+      {
+        name: 'Lemari 3 Pintu Sliding',
+        dims: { w: 180, h: 215, d: 60 },
+        opts: { pintu: '3', mekanisme: 'Geser (Sliding)', ukiran: 'Minimalis', cermin: true, laci: false },
+      },
+      {
+        name: 'Lemari 3 Pintu Ukir Jepara',
+        dims: { w: 175, h: 220, d: 60 },
+        opts: { pintu: '3', mekanisme: 'Buka Biasa', ukiran: 'Ukiran Jepara', cermin: true, laci: true },
+      },
+    ],
+    opts: [
       { key: 'pintu', label: 'Jumlah Pintu', kind: 'choice', choices: ['2', '3', '4'], def: '3', suffix: ' Pintu' },
       { key: 'mekanisme', label: 'Tipe Pintu', kind: 'choice', choices: ['Buka Biasa', 'Geser (Sliding)'], def: 'Buka Biasa' },
       { key: 'ukiran', label: 'Gaya & Ukiran', kind: 'choice', choices: ['Minimalis', 'Ukiran Jepara'], def: 'Minimalis' },
@@ -481,13 +551,13 @@ export function getKoyoDesignTip({ type, dims, opts, finish }) {
   }
   if (type === 'meja') {
     if (opts.versi === 'Meja Tamu') {
-      return `Meja Tamu (${dims.w} × ${dims.d} cm, tinggi ${dims.h} cm) dilengkapi rak bawah untuk majalah/remote — pas dipadukan dengan sofa jati warna ${finName}!`;
+      return `Meja Tamu rendah (${dims.w} × ${dims.d} cm, tinggi ${dims.h} cm di bawah paha) dengan top bingkai kaca${opts.ukiran === 'Ukiran Jepara' ? ' + panel ukiran Jepara' : ''} & laci tarik — klik lacinya di Tampak 3D!`;
+    }
+    if (opts.versi === 'Meja Rias') {
+      return `Meja Rias jati lengkap dengan cermin persegi, rak kosmetik samping, bangku kolong, dan ${opts.ukiran === 'Ukiran Jepara' ? 'kabinet ukir Jepara' : 'laci susun minimalis'} warna ${finName} — klik laci & pintunya di Tampak 3D!`;
     }
     if (opts.versi === 'Meja Belajar / Kerja') {
       return `Meja Kerja / Belajar (${dims.w} × ${dims.d} cm) sudah lengkap dengan papan belakang & rak monitor agar meja tetap rapi saat bekerja.`;
-    }
-    if (opts.versi === 'Meja Rias') {
-      return `Meja Rias + cermin lengkung warna ${finName} ini cocok buat sudut kamar — bisa pilih ukiran Jepara atau minimalis.`;
     }
     return `Meja Makan solid (${dims.w} × ${dims.d} cm) dengan palang penguat bawah — kokoh untuk kumpul keluarga besar!`;
   }

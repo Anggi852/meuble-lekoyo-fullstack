@@ -581,6 +581,7 @@ export default function Custom() {
                   <div className="flex flex-wrap gap-2">
                     {grp.keys.map((k) => {
                       const v = TYPES[k];
+                      if (!v) return null;
                       const active = type === k;
                       return (
                         <button
