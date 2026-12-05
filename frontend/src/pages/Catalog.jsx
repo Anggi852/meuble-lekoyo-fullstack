@@ -41,7 +41,7 @@ function matchesCustomItem(customCategory, selectedCategory) {
 }
 
 export default function Catalog() {
-  const { products, customPortfolio, openKoyoWith, isOwner } = useApp();
+  const { products, customPortfolio, openKoyoWith, isOwner, apiLoading } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -396,7 +396,18 @@ export default function Catalog() {
         )}
       </div>
 
-      {totalShown === 0 ? (
+      {apiLoading && totalShown === 0 ? (
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="card animate-pulse overflow-hidden p-4">
+              <div className="aspect-[4/3] w-full rounded-xl bg-sand" />
+              <div className="mt-4 h-5 w-2/3 rounded bg-sand" />
+              <div className="mt-2 h-4 w-1/2 rounded bg-sand" />
+              <div className="mt-4 h-8 w-full rounded-xl bg-sand" />
+            </div>
+          ))}
+        </div>
+      ) : totalShown === 0 ? (
         <div className="card mt-4 px-6 py-16 text-center">
           <SearchX className="mx-auto text-gold-dark" size={42} />
           <p className="font-heading mt-4 text-2xl font-bold text-espresso">
