@@ -782,14 +782,15 @@ export default function Custom() {
                                 const next = { ...prev, [o.key]: c };
                                 if (type === 'meja' && o.key === 'versi') {
                                   if (c === 'Meja Tamu') {
-                                    setDims({ w: 110, d: 60, h: 46 });
-                                    next.rakBawah = true;
+                                    setDims({ w: 120, d: 62, h: 44 });
+                                    next.laci = '2 Laci';
+                                    next.rakBawah = false;
                                   } else if (c === 'Meja Belajar / Kerja') {
                                     setDims({ w: 130, d: 65, h: 75 });
                                     next.laci = '2 Laci';
                                     next.rakBawah = false;
                                   } else if (c === 'Meja Rias') {
-                                    setDims({ w: 100, d: 48, h: 76 });
+                                    setDims({ w: 110, d: 48, h: 75 });
                                     next.laci = '2 Laci';
                                     next.rakBawah = false;
                                   } else if (c === 'Meja Makan') {

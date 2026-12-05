@@ -962,28 +962,456 @@ function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
 
 function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   const g = new THREE.Group();
-  const versi = opts.versi || 'Meja Belajar / Kerja';
+  const versi = opts.versi || 'Standar';
   const isMakan = versi === 'Meja Makan';
   const isTamu = versi === 'Meja Tamu';
   const isBelajar = versi === 'Meja Belajar / Kerja';
   const isRias = versi === 'Meja Rias';
-
-  const topThick = isMakan ? 0.058 : isTamu ? 0.046 : 0.048;
-  const legH = Math.max(0.2, h - topThick);
-  const apronH = Math.min(0.14, legH * (isTamu ? 0.24 : 0.28));
   const isCarved = opts.ukiran === 'Ukiran Jepara';
 
-  // Daun meja
-  const top = new THREE.Mesh(
-    rBox(w, topThick, d, isTamu ? 0.022 : 0.014),
-    mats.wood,
-  );
+  /* ================================================================ */
+  /* 1. MEJA RIAS (SESUAI FOTO SHOWROOM: MEJA RIAS POLOS & UKIRAN 2)  */
+  /* ================================================================ */
+  if (isRias) {
+    const deskW = w * 0.64;
+    const towerW = Math.max(0.28, w - deskW);
+    const deskX = -w / 2 + deskW / 2;
+    const towerX = w / 2 - towerW / 2;
+    const topT = 0.036;
+    const apronH = 0.13;
+    const pedH = isCarved ? h + 0.03 : Math.max(0.46, h - 0.07);
+    const upperH = Math.max(0.84, Math.min(1.08, h * 1.32));
+    const topY = h + upperH;
+
+    // -- A. Meja Kiri (daun meja, kaki/panel samping, 1 laci lebar interaktif)
+    const deskTop = new THREE.Mesh(rBox(deskW + 0.01, topT, d, 0.01), mats.wood);
+    deskTop.position.set(deskX, h - topT / 2, 0);
+    deskTop.castShadow = true;
+    deskTop.receiveShadow = true;
+    g.add(deskTop);
+
+    const deskApronBack = new THREE.Mesh(rBox(deskW - 0.06, apronH, 0.024, 0.005), mats.dark);
+    deskApronBack.position.set(deskX, h - topT - apronH / 2, -d / 2 + 0.04);
+    g.add(deskApronBack);
+
+    if (isCarved) {
+      // Kaki ramping di sisi kiri + sisi kanan kolong (seperti foto meja rias 2)
+      [
+        [-w / 2 + 0.032, -d / 2 + 0.036],
+        [-w / 2 + 0.032, d / 2 - 0.036],
+        [-w / 2 + deskW - 0.028, -d / 2 + 0.036],
+        [-w / 2 + deskW - 0.028, d / 2 - 0.036],
+      ].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(rBox(0.044, h - topT, 0.044, 0.008), mats.wood);
+        leg.position.set(lx, (h - topT) / 2, lz);
+        leg.castShadow = true;
+        g.add(leg);
+      });
+      const leftSideApron = new THREE.Mesh(rBox(0.024, apronH, d - 0.09, 0.005), mats.carvedBorder);
+      leftSideApron.position.set(-w / 2 + 0.032, h - topT - apronH / 2, 0);
+      g.add(leftSideApron);
+    } else {
+      // Panel kaki slab polos kiri & kanan kolong (seperti foto meja rias polos)
+      [-w / 2 + 0.018, -w / 2 + deskW - 0.018].forEach((px) => {
+        const slab = new THREE.Mesh(rBox(0.032, h - topT, d - 0.04, 0.007), mats.wood);
+        slab.position.set(px, (h - topT) / 2, 0);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        g.add(slab);
+      });
+    }
+
+    // 1 Laci lebar kolong meja rias (interaktif tarik keluar)
+    const deskDrawer = makeDrawerBox({
+      w: deskW - 0.09,
+      h: apronH - 0.02,
+      d: Math.max(0.2, d - 0.12),
+      frontMat: isCarved ? mats.carvedBorder : mats.wood,
+      mats,
+    });
+    deskDrawer.position.set(deskX, h - topT - apronH / 2, d / 2 - 0.014);
+    registerInteractive(deskDrawer, { kind: 'slideZ', amount: Math.min(0.24, (d - 0.12) * 0.65) });
+    g.add(deskDrawer);
+
+    // Bangku / stool kayu kotak di kolong meja (seperti foto meja rias 2)
+    const stoolW = Math.min(0.38, Math.max(0.26, deskW - 0.18));
+    const stoolH = Math.min(0.44, Math.max(0.32, h - apronH - 0.14));
+    const stoolD = Math.min(0.3, Math.max(0.22, d - 0.14));
+    const stoolG = new THREE.Group();
+    stoolG.position.set(deskX, 0, 0.04);
+
+    const stoolSeat = new THREE.Mesh(rBox(stoolW, 0.032, stoolD, 0.008), mats.wood);
+    stoolSeat.position.set(0, stoolH - 0.016, 0);
+    stoolSeat.castShadow = true;
+    stoolG.add(stoolSeat);
+
+    const sApron = new THREE.Mesh(rBox(stoolW - 0.04, 0.055, stoolD - 0.04, 0.006), mats.dark);
+    sApron.position.set(0, stoolH - 0.055, 0);
+    stoolG.add(sApron);
+
+    [
+      [-stoolW / 2 + 0.024, -stoolD / 2 + 0.024],
+      [stoolW / 2 - 0.024, -stoolD / 2 + 0.024],
+      [-stoolW / 2 + 0.024, stoolD / 2 - 0.024],
+      [stoolW / 2 - 0.024, stoolD / 2 - 0.024],
+    ].forEach(([sx, sz]) => {
+      const sLeg = new THREE.Mesh(rBox(0.034, stoolH - 0.03, 0.034, 0.006), mats.wood);
+      sLeg.position.set(sx, (stoolH - 0.03) / 2, sz);
+      sLeg.castShadow = true;
+      stoolG.add(sLeg);
+    });
+    g.add(stoolG);
+
+    // -- B. Kabinet Pedestal Kanan
+    const plinthH = 0.05;
+    const pedPlinth = new THREE.Mesh(rBox(towerW + 0.01, plinthH, d - 0.02, 0.008), mats.dark);
+    pedPlinth.position.set(towerX, plinthH / 2, 0);
+    g.add(pedPlinth);
+
+    const pedTop = new THREE.Mesh(rBox(towerW + 0.02, 0.032, d + 0.02, 0.009), mats.wood);
+    pedTop.position.set(towerX, pedH - 0.016, 0);
+    pedTop.castShadow = true;
+    pedTop.receiveShadow = true;
+    g.add(pedTop);
+
+    const pedBodyH = Math.max(0.28, pedH - plinthH - 0.032);
+    if (isCarved) {
+      // Versi Ukiran (meja rias 2): 1 laci atas + 1 pintu kabinet ukir bawah (berongga & bisa dibuka)
+      const pedCab = makeHollowCabinet({
+        w: towerW,
+        h: pedBodyH,
+        d: d - 0.02,
+        wallT: 0.022,
+        shelves: 1,
+        dividers: 0,
+        mats,
+      });
+      pedCab.position.set(towerX, plinthH + pedBodyH / 2, 0);
+      g.add(pedCab);
+
+      const topDrH = Math.min(0.14, pedBodyH * 0.24);
+      const pedDrawer = makeDrawerBox({
+        w: towerW - 0.044,
+        h: topDrH - 0.016,
+        d: Math.max(0.2, d - 0.12),
+        frontMat: mats.carvedBorder,
+        mats,
+      });
+      pedDrawer.position.set(towerX, pedH - 0.032 - topDrH / 2, d / 2 - 0.004);
+      registerInteractive(pedDrawer, { kind: 'slideZ', amount: Math.min(0.24, (d - 0.12) * 0.65) });
+      g.add(pedDrawer);
+
+      const doorH = Math.max(0.18, pedBodyH - topDrH - 0.03);
+      const leafW = towerW - 0.044;
+      const hingeG = new THREE.Group();
+      hingeG.position.set(towerX + leafW / 2, plinthH + doorH / 2 + 0.012, d / 2 + 0.006);
+
+      const doorMesh = new THREE.Mesh(rBox(leafW, doorH, 0.022, 0.006), mats.carvedPanel);
+      doorMesh.position.set(-leafW / 2, 0, -0.011);
+      doorMesh.castShadow = true;
+      hingeG.add(doorMesh);
+
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), mats.gold);
+      knob.position.set(-leafW + 0.045, 0.02, 0.012);
+      hingeG.add(knob);
+
+      registerInteractive(hingeG, { kind: 'hinge', amount: Math.PI * 0.48 });
+      g.add(hingeG);
+    } else {
+      // Versi Polos (meja rias): bodi kotak + 2 laci susun interaktif
+      const pedBox = new THREE.Mesh(rBox(towerW, pedBodyH, d - 0.02, 0.008), mats.wood);
+      pedBox.position.set(towerX, plinthH + pedBodyH / 2, 0);
+      pedBox.castShadow = true;
+      pedBox.receiveShadow = true;
+      g.add(pedBox);
+
+      const drH = (pedBodyH - 0.04) / 2;
+      for (let i = 0; i < 2; i += 1) {
+        const dy = plinthH + 0.018 + (i + 0.5) * drH;
+        const dr = makeDrawerBox({
+          w: towerW - 0.044,
+          h: drH - 0.016,
+          d: Math.max(0.2, d - 0.12),
+          frontMat: mats.wood,
+          mats,
+        });
+        dr.position.set(towerX, dy, d / 2 - 0.004);
+        registerInteractive(dr, { kind: 'slideZ', amount: Math.min(0.24, (d - 0.12) * 0.65) });
+        g.add(dr);
+      }
+    }
+
+    // -- C. Cermin Persegi Panjang di Kiri (duduk di atas meja, sejajar menara rak)
+    const mirrorW = deskW - 0.01;
+    const frameT = isCarved ? 0.068 : 0.045;
+    const mirrorD = 0.045;
+    const mirrorZ = -d / 2 + 0.055;
+    const mirrorCenterY = h + upperH / 2;
+    const frameMat = isCarved ? mats.carvedBorder : mats.wood;
+
+    const mBack = new THREE.Mesh(new THREE.BoxGeometry(mirrorW, upperH, 0.014), mats.dark);
+    mBack.position.set(deskX, mirrorCenterY, mirrorZ - mirrorD / 2);
+    g.add(mBack);
+
+    const innerMW = Math.max(0.18, mirrorW - frameT * 2);
+    const innerMH = Math.max(0.24, upperH - frameT * 2);
+    const mGlass = new THREE.Mesh(new THREE.BoxGeometry(innerMW, innerMH, 0.01), mats.mirror);
+    mGlass.position.set(deskX, mirrorCenterY, mirrorZ);
+    g.add(mGlass);
+
+    // 4 sisi bingkai cermin persegi
+    [-1, 1].forEach((side) => {
+      const vBar = new THREE.Mesh(rBox(frameT, upperH, mirrorD, 0.006), frameMat);
+      vBar.position.set(deskX + side * (mirrorW / 2 - frameT / 2), mirrorCenterY, mirrorZ);
+      vBar.castShadow = true;
+      g.add(vBar);
+    });
+    [-1, 1].forEach((side) => {
+      const hBar = new THREE.Mesh(rBox(innerMW, frameT, mirrorD, 0.006), frameMat);
+      hBar.position.set(deskX, mirrorCenterY + side * (upperH / 2 - frameT / 2), mirrorZ);
+      hBar.castShadow = true;
+      g.add(hBar);
+    });
+
+    // Aksen ukiran sudut atas dalam cermin (seperti meja rias 2)
+    if (isCarved) {
+      [-1, 1].forEach((sx) => {
+        const corner = new THREE.Mesh(rBox(0.08, 0.08, 0.022, 0.005), mats.carvedPanel);
+        corner.position.set(
+          deskX + sx * (innerMW / 2 - 0.04),
+          mirrorCenterY + innerMH / 2 - 0.04,
+          mirrorZ + 0.012,
+        );
+        g.add(corner);
+      });
+    }
+
+    // -- D. Menara Rak Kosmetik Terbuka di Kanan (di atas pedestal kanan)
+    const towerH = Math.max(0.6, topY - pedH);
+    const towerD = Math.min(0.24, d * 0.48);
+    const towerZ = -d / 2 + towerD / 2 + 0.012;
+    const towerWallT = 0.024;
+
+    [-1, 1].forEach((side) => {
+      const wall = new THREE.Mesh(rBox(towerWallT, towerH, towerD, 0.005), mats.wood);
+      wall.position.set(towerX + side * (towerW / 2 - towerWallT / 2), pedH + towerH / 2, towerZ);
+      wall.castShadow = true;
+      g.add(wall);
+    });
+    const tBack = new THREE.Mesh(new THREE.BoxGeometry(towerW - towerWallT * 2, towerH, 0.016), mats.dark);
+    tBack.position.set(towerX, pedH + towerH / 2, towerZ - towerD / 2 + 0.008);
+    g.add(tBack);
+
+    const tTop = new THREE.Mesh(rBox(towerW, towerWallT, towerD, 0.005), mats.wood);
+    tTop.position.set(towerX, topY - towerWallT / 2, towerZ);
+    g.add(tTop);
+
+    let shelfStartY = pedH + 0.01;
+    if (!isCarved) {
+      // Versi Polos: 1 laci mini di dasar menara rak + 3 ruang rak di atasnya (seperti foto meja rias)
+      const miniH = 0.12;
+      const miniShelf = new THREE.Mesh(rBox(towerW - towerWallT * 2, 0.02, towerD - 0.02, 0.004), mats.woodLight);
+      miniShelf.position.set(towerX, pedH + miniH + 0.01, towerZ);
+      g.add(miniShelf);
+
+      const miniDr = makeDrawerBox({
+        w: towerW - towerWallT * 2 - 0.012,
+        h: miniH - 0.014,
+        d: Math.max(0.12, towerD - 0.05),
+        frontMat: mats.wood,
+        mats,
+      });
+      miniDr.position.set(towerX, pedH + miniH / 2 + 0.005, towerZ + towerD / 2 - 0.006);
+      registerInteractive(miniDr, { kind: 'slideZ', amount: Math.min(0.14, towerD * 0.55) });
+      g.add(miniDr);
+      shelfStartY = pedH + miniH + 0.02;
+    }
+
+    const shelfCount = isCarved ? 3 : 2;
+    const openH = Math.max(0.3, topY - towerWallT - shelfStartY);
+    for (let s = 1; s <= shelfCount; s += 1) {
+      const sy = shelfStartY + (s * openH) / (shelfCount + 1);
+      const shelf = new THREE.Mesh(rBox(towerW - towerWallT * 2, 0.022, towerD - 0.025, 0.004), mats.woodLight);
+      shelf.position.set(towerX, sy, towerZ);
+      shelf.castShadow = true;
+      g.add(shelf);
+    }
+
+    // -- E. Mahkota / Lis Atas Menyatu (Cornice) untuk Meja Rias
+    const corniceH = isCarved ? 0.068 : 0.036;
+    const cornice = new THREE.Mesh(
+      rBox(w + 0.05, corniceH, towerD + 0.05, 0.008),
+      isCarved ? mats.carvedBorder : mats.dark,
+    );
+    cornice.position.set(0, topY + corniceH / 2 - 0.004, towerZ + 0.015);
+    cornice.castShadow = true;
+    g.add(cornice);
+
+    return g;
+  }
+
+  /* ================================================================ */
+  /* 2. MEJA TAMU / MEJA UKIRAN RENDAH + KACA + 2 LACI (FOTO MEJA C)  */
+  /* ================================================================ */
+  if (isTamu) {
+    const topThick = 0.044;
+    const legH = Math.max(0.18, h - topThick);
+    const apronH = Math.min(0.145, legH * 0.44);
+    const borderW = Math.min(0.095, w * 0.095, d * 0.16);
+    const innerW = Math.max(0.16, w - borderW * 2);
+    const innerD = Math.max(0.14, d - borderW * 2);
+
+    // Bingkai kayu keliling daun meja
+    [-1, 1].forEach((side) => {
+      const fbRail = new THREE.Mesh(rBox(w, topThick, borderW, 0.008), mats.wood);
+      fbRail.position.set(0, legH + topThick / 2, side * (d / 2 - borderW / 2));
+      fbRail.castShadow = true;
+      fbRail.receiveShadow = true;
+      g.add(fbRail);
+    });
+    [-1, 1].forEach((side) => {
+      const lrRail = new THREE.Mesh(rBox(borderW, topThick, innerD, 0.008), mats.wood);
+      lrRail.position.set(side * (w / 2 - borderW / 2), legH + topThick / 2, 0);
+      lrRail.castShadow = true;
+      lrRail.receiveShadow = true;
+      g.add(lrRail);
+    });
+
+    // Panel tengah menjorok (ukiran Jepara saat Ukiran dipilih, kayu halus saat Polos)
+    const centerPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(innerW, 0.018, innerD),
+      isCarved ? mats.carvedPanel : mats.woodLight,
+    );
+    centerPanel.position.set(0, legH + 0.012, 0);
+    centerPanel.receiveShadow = true;
+    g.add(centerPanel);
+
+    // Lembaran kaca bening penutup panel ukiran di tengah daun meja
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xeaf7fb,
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.05,
+      metalness: 0.18,
+      envMapIntensity: 1.5,
+    });
+    const glassTop = new THREE.Mesh(new THREE.BoxGeometry(innerW + 0.004, 0.007, innerD + 0.004), glassMat);
+    glassTop.position.set(0, legH + topThick - 0.004, 0);
+    g.add(glassTop);
+
+    // Rangka apron bawah daun meja
+    const apron = new THREE.Mesh(
+      rBox(w - 0.1, apronH, d - 0.1, 0.008),
+      isCarved && opts.laci !== '2 Laci' ? mats.carvedBorder : mats.dark,
+    );
+    apron.position.set(0, legH - apronH / 2, 0);
+    apron.castShadow = true;
+    g.add(apron);
+
+    // Lis ukiran hias di bagian bawah apron (seperti detail ukiran di antara 2 laci foto meja c)
+    if (isCarved) {
+      [-1, 1].forEach((side) => {
+        const skirt = new THREE.Mesh(rBox(w - 0.14, 0.042, 0.022, 0.005), mats.carvedBorder);
+        skirt.position.set(0, legH - apronH - 0.016, side * (d / 2 - 0.062));
+        skirt.castShadow = true;
+        g.add(skirt);
+      });
+    }
+
+    // 2 Laci tarik lebar di sisi depan (klik untuk buka/tutup)
+    if (opts.laci === '2 Laci') {
+      const dw = Math.max(0.18, (w - 0.24) / 2 - 0.03);
+      const drawerD = Math.max(0.18, d - 0.2);
+      [-1, 1].forEach((side) => {
+        const dx = side * (dw / 2 + 0.035);
+        const drawer = makeDrawerBox({
+          w: dw,
+          h: apronH - 0.026,
+          d: drawerD,
+          frontMat: isCarved ? mats.carvedBorder : mats.wood,
+          mats,
+        });
+        drawer.position.set(dx, legH - apronH / 2, (d - 0.1) / 2 + 0.01);
+        registerInteractive(drawer, { kind: 'slideZ', amount: Math.min(0.26, drawerD * 0.7) });
+        g.add(drawer);
+      });
+    }
+
+    // Kaki meja tamu rendah & kokoh
+    if (opts.kaki === 'Silang (X)') {
+      const beamThick = 0.048;
+      const spanZ = Math.max(0.18, d - 0.2);
+      const angle = Math.atan2(spanZ, legH);
+      const diagLen = Math.max(0.16, (legH - beamThick * Math.sin(angle)) / Math.max(0.25, Math.cos(angle)));
+      [-1, 1].forEach((side) => {
+        const lx = side * (w / 2 - 0.13);
+        [-1, 1].forEach((dir) => {
+          const beam = new THREE.Mesh(rBox(beamThick, diagLen, beamThick, 0.01), mats.dark);
+          beam.position.set(lx, legH / 2, 0);
+          beam.rotation.x = dir * angle;
+          beam.castShadow = true;
+          g.add(beam);
+        });
+      });
+    } else {
+      const isClassicLeg = opts.kaki === 'Ukir Klasik' || isCarved;
+      const inset = 0.075;
+      [
+        [-w / 2 + inset, -d / 2 + inset],
+        [w / 2 - inset, -d / 2 + inset],
+        [-w / 2 + inset, d / 2 - inset],
+        [w / 2 - inset, d / 2 - inset],
+      ].forEach(([lx, lz]) => {
+        if (isClassicLeg) {
+          // Kaki ukir klasik pendek kekar ala meja tamu jati Jepara
+          const shaft = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.048, 0.03, legH, 14),
+            mats.wood,
+          );
+          shaft.position.set(lx, legH / 2, lz);
+          shaft.castShadow = true;
+          g.add(shaft);
+
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.05, 14), mats.dark);
+          collar.position.set(lx, legH * 0.72, lz);
+          g.add(collar);
+
+          const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, 0.04, 14), mats.dark);
+          footPad.position.set(lx, 0.02, lz);
+          g.add(footPad);
+        } else {
+          const leg = new THREE.Mesh(rBox(0.068, legH, 0.068, 0.012), mats.wood);
+          leg.position.set(lx, legH / 2, lz);
+          leg.castShadow = true;
+          g.add(leg);
+        }
+      });
+    }
+
+    // Rak bawah opsional jika pengguna mengaktifkan toggle rakBawah
+    if (opts.rakBawah) {
+      const shelf = new THREE.Mesh(rBox(w - 0.18, 0.03, d - 0.18, 0.008), mats.woodLight);
+      shelf.position.set(0, legH * 0.24, 0);
+      shelf.castShadow = true;
+      g.add(shelf);
+    }
+
+    return g;
+  }
+
+  /* ================================================================ */
+  /* 3. MEJA MAKAN, MEJA BELAJAR / KERJA, DAN MEJA STANDAR            */
+  /* ================================================================ */
+  const topThick = isMakan ? 0.058 : 0.048;
+  const legH = Math.max(0.2, h - topThick);
+  const apronH = Math.min(0.14, legH * 0.28);
+
+  const top = new THREE.Mesh(rBox(w, topThick, d, 0.014), mats.wood);
   top.position.set(0, legH + topThick / 2, 0);
   top.castShadow = true;
   top.receiveShadow = true;
   g.add(top);
 
-  // Apron rangka bawah daun meja
   const apron = new THREE.Mesh(
     rBox(w - 0.12, apronH, d - 0.12, 0.01),
     isCarved && opts.laci !== '2 Laci' ? mats.carvedBorder : mats.dark,
@@ -992,7 +1420,6 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
   apron.castShadow = true;
   g.add(apron);
 
-  // Laci interaktif
   if (opts.laci === '2 Laci') {
     const dw = Math.max(0.16, (w - 0.24) / 2 - 0.02);
     const drawerD = Math.max(0.18, d - 0.22);
@@ -1011,7 +1438,6 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     });
   }
 
-  // Kaki meja
   if (opts.kaki === 'Silang (X)') {
     const beamThick = 0.05;
     const spanZ = Math.max(0.18, d - 0.2);
@@ -1049,7 +1475,6 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
       leg.castShadow = true;
       g.add(leg);
 
-      // Aksen cincin bubut untuk kaki Ukir Klasik agar terlihat jelas bedanya
       if (isClassicLeg) {
         [0.24, 0.76].forEach((ratio) => {
           const ring = new THREE.Mesh(
@@ -1064,7 +1489,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     });
   }
 
-  // Ciri khas 1: Meja Makan -> palang penguat H di bagian bawah
+  // Palang penguat H untuk Meja Makan
   if (isMakan && opts.kaki !== 'Silang (X)') {
     const braceY = legH * 0.24;
     const centerBar = new THREE.Mesh(rBox(w - 0.18, 0.04, 0.055, 0.01), mats.dark);
@@ -1080,7 +1505,7 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     });
   }
 
-  // Ciri khas 2: Meja Belajar / Kerja -> papan penutup belakang (modesty panel) + rak kecil atas
+  // Papan penutup belakang & rak monitor untuk Meja Belajar / Kerja
   if (isBelajar) {
     const panelH = Math.max(0.22, legH * 0.44);
     const modesty = new THREE.Mesh(rBox(w - 0.16, panelH, 0.024, 0.006), mats.woodLight);
@@ -1103,39 +1528,11 @@ function makeTableMesh({ w = 1.5, h = 0.75, d = 0.8, opts = {}, mats }) {
     });
   }
 
-  // Ciri khas 3: Rak bawah (otomatis tampil di Meja Tamu atau jika toggle rakBawah aktif)
-  if (opts.rakBawah || isTamu) {
-    const shelf = new THREE.Mesh(
-      rBox(w - 0.16, 0.032, d - 0.16, 0.01),
-      isTamu ? mats.woodLight : mats.wood,
-    );
+  if (opts.rakBawah) {
+    const shelf = new THREE.Mesh(rBox(w - 0.16, 0.032, d - 0.16, 0.01), mats.wood);
     shelf.position.set(0, legH * 0.28, 0);
     shelf.castShadow = true;
     g.add(shelf);
-  }
-
-  // Ciri khas 4: Meja Rias -> cermin lengkung + dudukan kosmetik
-  if (isRias) {
-    const mw = Math.min(Math.max(0.42, w * 0.68), Math.min(w - 0.14, 1.15));
-    const mh = Math.max(0.46, Math.min(0.86, h * 0.96));
-    const baseThick = 0.026;
-    const mirrorZ = -d / 2 + 0.07;
-
-    const mirrorBase = new THREE.Mesh(rBox(mw + 0.06, baseThick, 0.12, 0.008), mats.dark);
-    mirrorBase.position.set(0, h + baseThick / 2, mirrorZ);
-    mirrorBase.castShadow = true;
-    g.add(mirrorBase);
-
-    const mirror = makeMirrorUnit({
-      w: mw,
-      h: mh,
-      bentuk: 'Lengkung (Arch)',
-      ukiran: isCarved ? 'Ukiran Jepara' : 'Polos Minimalis',
-      led: false,
-      mats,
-    });
-    mirror.position.set(0, h + baseThick + mh / 2, mirrorZ);
-    g.add(mirror);
   }
 
   return g;
