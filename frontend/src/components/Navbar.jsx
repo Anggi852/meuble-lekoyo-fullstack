@@ -6,6 +6,7 @@ import {
   Heart,
   Sparkles,
   User,
+  UserCheck,
   LogOut,
   ClipboardList,
   Crown,
@@ -323,7 +324,13 @@ export default function Navbar() {
                           >
                             <ClipboardList size={16} className="text-teak" /> Pesanan &amp; Aktivitas Saya
                           </Link>
-
+                          <Link
+                            to="/profile"
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-espresso transition hover:bg-sand"
+                          >
+                            <UserCheck size={16} className="text-teak" /> Profil Saya
+                          </Link>
                           <Link
                             to="/wishlist"
                             onClick={() => setAccountOpen(false)}
