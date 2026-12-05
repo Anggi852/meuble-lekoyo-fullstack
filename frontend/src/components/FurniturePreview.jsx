@@ -225,69 +225,310 @@ function CarvedCabrioleLeg({ x, y, w, h, flip = false, fill, dark, light }) {
   );
 }
 
-/* ================================================================== */
-/* 1. MEJA (Tampak Depan & Tampak Samping)                             */
-/* ================================================================== */
 function Meja({ dims, o, c, sheen, view, showScale, pid }) {
-  const { w = 160, d = 85, h = 75 } = dims;
+  const { w = 150, d = 80, h = 75 } = dims;
   const isSide = view === 'side';
-  const isRias = o.versi === 'Meja Rias';
-  const mirrorWcm = isRias ? Math.min(Math.max(42, Math.round(w * 0.68)), Math.min(w - 14, 115)) : 0;
-  const mirrorHcm = isRias ? Math.max(46, Math.min(86, Math.round(h * 0.96))) : 0;
-  const totalHcm = h + mirrorHcm;
+  const versi = o.versi || 'Meja Belajar / Kerja';
+  const isRias = versi === 'Meja Rias';
+  const isTamu = versi === 'Meja Tamu';
+  const isBelajar = versi === 'Meja Belajar / Kerja';
+  const isMakan = versi === 'Meja Makan';
+  const isCarved = o.ukiran === 'Ukiran Jepara';
+  const dark = shade(c, -34);
+  const light = shade(c, 32);
+
+  /* ================================================================ */
+  /* 1. MEJA RIAS 2D (SESUAI FOTO SHOWROOM POLOS & UKIRAN JEPARA)     */
+  /* ================================================================ */
+  if (isRias) {
+    const upperHcm = Math.round(Math.max(84, Math.min(108, h * 1.32)));
+    const totalHcm = h + upperHcm;
+    const span = isSide ? d : w;
+    const s = Math.min(265 / span, 204 / Math.max(totalHcm, 170), 1.32);
+    const W = span * s;
+    const H = h * s;
+    const upperH = upperHcm * s;
+    const x0 = CX - W / 2;
+    const deskTop = FLOOR - H;
+    const totalTop = deskTop - upperH;
+    const topT = Math.max(4, 3.6 * s);
+    const apronH = Math.max(10, 13 * s);
+    const pedHcm = isCarved ? h + 3 : Math.max(46, h - 7);
+    const pedH = pedHcm * s;
+    const pedTop = FLOOR - pedH;
+    const plinthH = Math.max(4, 5 * s);
+    const corniceH = Math.max(4, (isCarved ? 6.8 : 3.8) * s);
+
+    if (isSide) {
+      const towerD = Math.min(24, d * 0.48) * s;
+      const shelfCount = isCarved ? 3 : 2;
+      const miniH = isCarved ? 0 : Math.max(9, 12 * s);
+      const shelfStartY = pedTop - miniH;
+      const openH = Math.max(24, shelfStartY - totalTop - 4);
+
+      return (
+        <g>
+          {showScale && <HumanScale scale={s} x={Math.max(32, x0 - 38)} />}
+          <Shadow w={W + 10} />
+
+          {/* Menara rak kosmetik & cermin tampak samping (sisi belakang) */}
+          <R x={x0} y={totalTop} w={towerD} h={Math.max(24, pedTop - totalTop)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.5} />
+          <R x={x0 + 3} y={totalTop + 3} w={Math.max(4, towerD - 6)} h={Math.max(18, pedTop - totalTop - 6)} fill="#EFE3CE" stroke={dark} sw={0.8} opacity=".85" />
+          {Array.from({ length: shelfCount }).map((_, idx) => {
+            const sy = shelfStartY - ((idx + 1) * openH) / (shelfCount + 1);
+            return <R key={idx} x={x0 + 2} y={sy} w={Math.max(4, towerD - 4)} h={2.6} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.6} />;
+          })}
+          {!isCarved && (
+            <R x={x0 + 2} y={pedTop - miniH} w={Math.max(4, towerD - 4)} h={miniH} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} />
+          )}
+
+          {/* Lis mahkota atas */}
+          <R x={x0 - 2} y={totalTop - corniceH} w={towerD + 6} h={corniceH} fill={isCarved ? shade(c, -8) : dark} stroke={dark} sw={1} rx={1.5} />
+
+          {/* Bodi meja & kabinet samping */}
+          <R x={x0 + 2} y={FLOOR - plinthH} w={W - 4} h={plinthH} fill={dark} />
+          <R x={x0} y={pedTop + topT} w={W} h={Math.max(16, pedH - topT - plinthH)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.5} />
+          <R x={x0 - 1.5} y={pedTop} w={W + 3} h={topT} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+          {!isCarved && (
+            <line x1={x0} x2={x0 + W} y1={deskTop} y2={deskTop} stroke={dark} strokeWidth="1.2" strokeDasharray="3 2" opacity=".7" />
+          )}
+          {sheen === 'glossy' && <R x={x0 + 1} y={pedTop + 1} w={W - 2} h={2} fill="#fff" opacity=".35" />}
+
+          <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={`Lebar ${d} cm`} />
+          <VDim y1={totalTop - corniceH} y2={FLOOR} x={x0 + W + 16} label={`T ±${totalHcm} cm`} />
+        </g>
+      );
+    }
+
+    // TAMPAK DEPAN MEJA RIAS ASIMETRIS
+    const towerW = Math.max(26 * s, W * 0.36);
+    const deskW = Math.max(40, W - towerW);
+    const deskX = x0;
+    const towerX = x0 + deskW;
+    const legW = Math.max(4.5, (isCarved ? 4.4 : 3.6) * s);
+    const frameT = Math.max(4.5, (isCarved ? 6.4 : 4.2) * s);
+
+    // Bangku kolong meja
+    const stoolW = Math.min(38 * s, Math.max(20, deskW - legW * 2 - 12));
+    const stoolH = Math.min(44 * s, Math.max(20, H - apronH - topT - 10));
+    const stoolX = deskX + (deskW - stoolW) / 2;
+    const stoolTop = FLOOR - stoolH;
+
+    // Menara rak kanan
+    const rackH = Math.max(30, pedTop - totalTop);
+    const miniH = isCarved ? 0 : Math.max(9, 12 * s);
+    const shelfCount = isCarved ? 3 : 2;
+    const shelfStartY = pedTop - miniH;
+    const openH = Math.max(24, shelfStartY - totalTop - 4);
+    const pedBodyH = Math.max(16, pedH - topT - plinthH);
+
+    return (
+      <g>
+        {showScale && <HumanScale scale={s} x={Math.max(24, x0 - 34)} />}
+        <Shadow w={W + 10} />
+
+        {/* Bangku kolong meja rias */}
+        <g>
+          <R x={stoolX + 2} y={stoolTop + 4} w={3.8} h={stoolH - 4} fill={shade(c, -22)} rx={1} />
+          <R x={stoolX + stoolW - 5.8} y={stoolTop + 4} w={3.8} h={stoolH - 4} fill={shade(c, -22)} rx={1} />
+          <R x={stoolX + 5} y={stoolTop + 4} w={stoolW - 10} h={6} fill={shade(c, -14)} />
+          <R x={stoolX} y={stoolTop} w={stoolW} h={4.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1.5} />
+        </g>
+
+        {/* Kaki / Panel Meja Kiri */}
+        <R x={deskX + 1} y={deskTop + topT} w={legW} h={H - topT} fill={shade(c, -18)} stroke={dark} sw={0.9} rx={1} />
+        <R x={deskX + deskW - legW - 1} y={deskTop + topT} w={legW} h={H - topT} fill={shade(c, -18)} stroke={dark} sw={0.9} rx={1} />
+
+        {/* 1 Laci Lebar Meja Kiri */}
+        <R
+          x={deskX + legW + 1.5}
+          y={deskTop + topT + 1}
+          w={Math.max(10, deskW - legW * 2 - 3)}
+          h={apronH - 2}
+          fill={`url(#${pid}-wood)`}
+          stroke={dark}
+          sw={1.1}
+          rx={1.5}
+        />
+        {isCarved ? (
+          <JeparaScrollBorder
+            cx={deskX + deskW / 2}
+            cy={deskTop + topT + apronH / 2}
+            width={Math.max(28, deskW - legW * 2 - 12)}
+            height={Math.max(7, apronH * 0.6)}
+            dark={dark}
+            light={light}
+          />
+        ) : (
+          <R x={deskX + deskW / 2 - 5} y={deskTop + topT + apronH / 2 - 1.5} w={10} h={3} fill={dark} rx={1} />
+        )}
+
+        {/* Daun Meja Kiri */}
+        <R x={deskX - 1.5} y={deskTop} w={deskW + 2} h={topT} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+
+        {/* Kabinet Pedestal Kanan */}
+        <R x={towerX + 1} y={FLOOR - plinthH} w={towerW - 2} h={plinthH} fill={dark} />
+        <R x={towerX} y={pedTop + topT} w={towerW} h={pedBodyH} fill={shade(c, -8)} stroke={dark} sw={1.2} rx={1.5} />
+        {isCarved ? (
+          (() => {
+            const topDrH = Math.min(14 * s, pedBodyH * 0.25);
+            const doorY = pedTop + topT + topDrH + 2;
+            const doorH = Math.max(14, pedBodyH - topDrH - 5);
+            return (
+              <g>
+                <R x={towerX + 2.5} y={pedTop + topT + 1.5} w={towerW - 5} h={topDrH - 1.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1.2} />
+                <JeparaScrollBorder cx={towerX + towerW / 2} cy={pedTop + topT + topDrH / 2 + 0.5} width={towerW - 10} height={6} dark={dark} light={light} />
+                <R x={towerX + 2.5} y={doorY} w={towerW - 5} h={doorH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={1.5} />
+                <JeparaPanelMedallion cx={towerX + towerW / 2} cy={doorY + doorH / 2} w={towerW - 10} h={doorH - 10} dark={dark} light={light} />
+                <circle cx={towerX + 7} cy={doorY + doorH * 0.45} r="2.2" fill="#C9A227" />
+              </g>
+            );
+          })()
+        ) : (
+          [0, 1].map((idx) => {
+            const drH = (pedBodyH - 4) / 2;
+            const dy = pedTop + topT + 2 + idx * drH;
+            return (
+              <g key={idx}>
+                <R x={towerX + 2.5} y={dy} w={towerW - 5} h={drH - 2} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1.2} />
+                <R x={towerX + towerW / 2 - 4.5} y={dy + drH / 2 - 2} w={9} h={3} fill={dark} rx={1} />
+              </g>
+            );
+          })
+        )}
+        <R x={towerX - 1} y={pedTop} w={towerW + 3} h={topT} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2} />
+
+        {/* Cermin Persegi Panjang di Kiri */}
+        <R x={deskX} y={totalTop} w={deskW} h={upperH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.5} />
+        <R
+          x={deskX + frameT}
+          y={totalTop + frameT}
+          w={Math.max(12, deskW - frameT * 2)}
+          h={Math.max(16, upperH - frameT * 2)}
+          fill={`url(#${pid}-glass)`}
+          stroke={dark}
+          sw={1}
+        />
+        <g stroke="#fff" strokeWidth="2.2" opacity=".62" strokeLinecap="round">
+          <line x1={deskX + frameT + 6} x2={deskX + frameT + 20} y1={totalTop + frameT + 22} y2={totalTop + frameT + 8} />
+          <line x1={deskX + frameT + 6} x2={deskX + frameT + 28} y1={totalTop + frameT + 38} y2={totalTop + frameT + 16} />
+        </g>
+        {isCarved && (
+          <>
+            <JeparaScrollBorder cx={deskX + deskW / 2} cy={totalTop + frameT / 2} width={deskW - 8} height={Math.max(6, frameT * 0.85)} dark={dark} light={light} />
+            <JeparaScrollBorder cx={deskX + deskW / 2} cy={deskTop - frameT / 2} width={deskW - 8} height={Math.max(6, frameT * 0.85)} dark={dark} light={light} />
+            <JeparaCorner x={deskX + frameT} y={totalTop + frameT} size={11} dark={dark} light={light} />
+            <JeparaCorner x={deskX + deskW - frameT} y={totalTop + frameT} sx={-1} size={11} dark={dark} light={light} />
+          </>
+        )}
+
+        {/* Menara Rak Kosmetik Terbuka di Kanan */}
+        <R x={towerX} y={totalTop} w={towerW} h={rackH} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1} />
+        <R x={towerX + 3.5} y={totalTop + 3.5} w={Math.max(8, towerW - 7)} h={Math.max(16, rackH - 6)} fill="#EFE3CE" stroke={dark} sw={0.8} />
+        {Array.from({ length: shelfCount }).map((_, idx) => {
+          const sy = shelfStartY - ((idx + 1) * openH) / (shelfCount + 1);
+          return <R key={idx} x={towerX + 3.5} y={sy} w={Math.max(8, towerW - 7)} h={3} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.7} />;
+        })}
+        {!isCarved && (
+          <g>
+            <R x={towerX + 3.5} y={pedTop - miniH} w={Math.max(8, towerW - 7)} h={miniH - 1} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1} />
+            <circle cx={towerX + towerW / 2} cy={pedTop - miniH / 2} r="1.8" fill={dark} />
+          </g>
+        )}
+
+        {/* Mahkota / Lis Cornice Menyatu di Puncak */}
+        <R x={x0 - 3} y={totalTop - corniceH} w={W + 6} h={corniceH} fill={isCarved ? `url(#${pid}-wood)` : dark} stroke={dark} sw={1.1} rx={1.5} />
+        {isCarved && (
+          <JeparaScrollBorder cx={CX} cy={totalTop - corniceH / 2} width={W - 8} height={Math.max(6, corniceH * 0.85)} dark={dark} light={light} />
+        )}
+        {sheen === 'glossy' && <R x={deskX + 2} y={deskTop + 1} w={deskW - 4} h={1.8} fill="#fff" opacity=".36" />}
+
+        <HDim x1={x0 - 2} x2={x0 + W + 2} y={FLOOR + 14} label={`Panjang ${w} cm (Meja T ${h} cm)`} />
+        <VDim y1={totalTop - corniceH} y2={FLOOR} x={x0 + W + 14} label={`T ±${totalHcm} cm`} />
+      </g>
+    );
+  }
+
+  /* ================================================================ */
+  /* 2. MEJA TAMU (RENDAH + KACA UKIR), MEJA BELAJAR, & MEJA MAKAN 2D */
+  /* ================================================================ */
   const span = isSide ? d : w;
-  const s = Math.min(280 / span, (isRias ? 172 : 155) / totalHcm, 2.4);
+  const maxScaleForHuman = showScale ? 204 / 170 : 2.1;
+  const s = Math.min(275 / span, 155 / Math.max(h, 35), maxScaleForHuman);
   const W = span * s;
   const H = h * s;
   const x0 = CX - W / 2;
   const top = FLOOR - H;
-  const th = Math.max(8, 4.2 * s);
-  const lw = Math.max(8, (o.kaki === 'Ukir Klasik' ? 9 : 6) * s);
-  const legH = H - th;
-  const apronH = Math.min(16 * s, legH * 0.36);
-  const dark = shade(c, -34);
-  const light = shade(c, 32);
-  const isCarved = o.ukiran === 'Ukiran Jepara';
+  const th = Math.max(6, (isMakan ? 5.8 : isTamu ? 4.4 : 4.8) * s);
+  const legH = Math.max(12, H - th);
+  const apronH = Math.min((isTamu ? 14.5 : 15) * s, legH * (isTamu ? 0.44 : 0.36));
+  const lw = Math.max(6.5, (o.kaki === 'Ukir Klasik' ? 8.5 : isMakan ? 7.2 : isTamu ? 6.8 : 5.8) * s);
   const hasDrawers = !isSide && o.laci === '2 Laci';
-
-  const mW = mirrorWcm * s;
-  const mH = mirrorHcm * s;
-  const mFt = Math.max(4.5, 5.2 * s);
-  const archPath = (x, y, bw, bh) => {
-    const rx = bw / 2;
-    const ry = Math.min(bw / 2, bh * 0.46);
-    return `M${x} ${y + bh} L${x} ${y + ry} A${rx} ${ry} 0 0 1 ${x + bw} ${y + ry} L${x + bw} ${y + bh} Z`;
-  };
+  const riserH = isBelajar ? Math.max(8, 12 * s) : 0;
 
   return (
     <g>
-      {showScale && <HumanScale scale={s} x={Math.max(36, x0 - 38)} />}
+      {showScale && <HumanScale scale={s} x={Math.max(28, x0 - 36)} />}
       <Shadow w={W} />
 
-      {/* Cermin Rias Menempel di Atas Meja (khusus versi Meja Rias) */}
-      {isRias &&
+      {/* Mini Pratinjau Tampak Atas Khusus Meja Tamu (Bingkai Kaca + Ukiran Jepara) */}
+      {isTamu && !isSide && (
+        <g transform="translate(322 12)">
+          <rect width="92" height="54" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
+          <text x="46" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="6.8" fontWeight="700">
+            {isCarved ? 'TOP KACA UKIR' : 'TOP BINGKAI KACA'}
+          </text>
+          <rect x="11" y="17" width="70" height="30" rx="2.5" fill={`url(#${pid}-wood)`} stroke={dark} strokeWidth="1" />
+          <rect x="17" y="22" width="58" height="20" rx="1.5" fill={shade(c, 12)} stroke={dark} strokeWidth="0.7" />
+          {isCarved && <JeparaScrollBorder cx={46} cy={32} width={50} height={14} dark={dark} light={light} />}
+          <rect x="17" y="22" width="58" height="20" rx="1.5" fill={`url(#${pid}-glass)`} opacity=".48" />
+          <line x1="21" x2="31" y1="39" y2="25" stroke="#fff" strokeWidth="1.6" opacity=".7" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Ciri khas Meja Belajar / Kerja: Rak monitor atas + papan belakang */}
+      {isBelajar &&
         (isSide ? (
-          <R x={x0 + 3} y={top - mH - 3} w={Math.max(5, 4.5 * s)} h={mH + 3} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={1.5} />
+          <>
+            <R x={x0 + 3} y={top - riserH} w={Math.min(22 * s, W * 0.34)} h={3.2} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1} />
+            <R x={x0 + 4} y={top - riserH + 3} w={3.2} h={riserH - 3} fill={dark} />
+            <R x={x0 + 8 + lw} y={top + th + apronH - 2} w={3.5} h={Math.max(10, legH * 0.44)} fill={shade(c, -16)} stroke={dark} sw={0.8} />
+          </>
         ) : (
-          <g>
-            {isCarved && (
-              <JeparaCrest cx={CX} y={top - mH + 1} width={mW * 0.78} height={Math.min(16, mH * 0.22)} fill={`url(#${pid}-wood)`} dark={dark} light={light} />
-            )}
-            <R x={CX - mW / 2 - 4} y={top - 4} w={mW + 8} h={4.5} fill={dark} rx={1.5} />
-            <path d={archPath(CX - mW / 2, top - 4 - mH, mW, mH)} fill={`url(#${pid}-wood)`} stroke={dark} strokeWidth="1.3" />
-            <path d={archPath(CX - mW / 2 + mFt, top - 4 - mH + mFt, mW - 2 * mFt, mH - 2 * mFt)} fill={`url(#${pid}-glass)`} stroke={dark} strokeWidth="1" />
-          </g>
+          <>
+            {(() => {
+              const rW = Math.min(W - 14, W * 0.72);
+              const rX = CX - rW / 2;
+              return (
+                <g>
+                  <R x={rX + 2} y={top - riserH + 3} w={3.5} h={riserH - 3} fill={dark} />
+                  <R x={rX + rW - 5.5} y={top - riserH + 3} w={3.5} h={riserH - 3} fill={dark} />
+                  <R x={rX} y={top - riserH} w={rW} h={3.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={0.9} rx={1} />
+                </g>
+              );
+            })()}
+            <R
+              x={x0 + 6 + lw}
+              y={top + th + apronH - 2}
+              w={Math.max(10, W - 12 - 2 * lw)}
+              h={Math.max(12, legH * 0.44)}
+              fill={shade(c, -16)}
+              stroke={dark}
+              sw={0.9}
+              opacity=".88"
+            />
+          </>
         ))}
 
       {/* Model Kaki */}
       {o.kaki === 'Silang (X)' ? (
-        <g stroke={shade(c, -22)} strokeWidth={Math.max(7, lw * 1.1)} strokeLinecap="round">
-          <line x1={x0 + 14} y1={top + th + 2} x2={x0 + W * 0.32} y2={FLOOR - 2} />
-          <line x1={x0 + W * 0.32} y1={top + th + 2} x2={x0 + 14} y2={FLOOR - 2} />
-          <line x1={x0 + W - 14} y1={top + th + 2} x2={x0 + W * 0.68} y2={FLOOR - 2} />
-          <line x1={x0 + W * 0.68} y1={top + th + 2} x2={x0 + W - 14} y2={FLOOR - 2} />
+        <g stroke={shade(c, -22)} strokeWidth={Math.max(6, lw * 1.05)} strokeLinecap="round">
+          <line x1={x0 + 12} y1={top + th + 2} x2={x0 + W * 0.34} y2={FLOOR - 2} />
+          <line x1={x0 + W * 0.34} y1={top + th + 2} x2={x0 + 12} y2={FLOOR - 2} />
+          <line x1={x0 + W - 12} y1={top + th + 2} x2={x0 + W * 0.66} y2={FLOOR - 2} />
+          <line x1={x0 + W * 0.66} y1={top + th + 2} x2={x0 + W - 12} y2={FLOOR - 2} />
         </g>
-      ) : o.kaki === 'Ukir Klasik' ? (
+      ) : o.kaki === 'Ukir Klasik' || (isTamu && isCarved) ? (
         <>
           <CarvedCabrioleLeg x={x0 + 6} y={top + th} w={lw} h={legH} fill={shade(c, -16)} dark={dark} light={light} />
           <CarvedCabrioleLeg x={x0 + W - 6 - lw} y={top + th} w={lw} h={legH} flip fill={shade(c, -16)} dark={dark} light={light} />
@@ -299,28 +540,52 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
         </>
       )}
 
+      {/* Ciri khas Meja Makan: palang penguat H di bagian bawah */}
+      {isMakan && o.kaki !== 'Silang (X)' && (
+        <R
+          x={x0 + 6 + lw}
+          y={FLOOR - legH * 0.24}
+          w={Math.max(8, W - 12 - 2 * lw)}
+          h={Math.max(4.5, 4 * s)}
+          fill={dark}
+          rx={1}
+        />
+      )}
+
       {/* Apron */}
       {isCarved ? (
         <path
-          d={`M${x0 + 6 + lw} ${top + th} L${x0 + W - 6 - lw} ${top + th} L${x0 + W - 6 - lw} ${top + th + apronH + 3} Q${CX + W * 0.2} ${top + th + apronH - 3} ${CX} ${top + th + apronH + 8} Q${CX - W * 0.2} ${top + th + apronH - 3} ${x0 + 6 + lw} ${top + th + apronH + 3} Z`}
+          d={`M${x0 + 6 + lw} ${top + th} L${x0 + W - 6 - lw} ${top + th} L${x0 + W - 6 - lw} ${top + th + apronH + 3} Q${CX + W * 0.2} ${top + th + apronH - 2} ${CX} ${top + th + apronH + 7} Q${CX - W * 0.2} ${top + th + apronH - 2} ${x0 + 6 + lw} ${top + th + apronH + 3} Z`}
           fill={shade(c, -10)}
           stroke={dark}
           strokeWidth="1.2"
         />
       ) : (
-        <R x={x0 + 6 + lw} y={top + th} w={W - 12 - 2 * lw} h={apronH} fill={shade(c, -10)} />
+        <R x={x0 + 6 + lw} y={top + th} w={Math.max(8, W - 12 - 2 * lw)} h={apronH} fill={shade(c, -10)} />
+      )}
+
+      {/* Lis ukiran bawah apron khusus Meja Tamu ukiran */}
+      {isTamu && isCarved && (
+        <JeparaScrollBorder
+          cx={CX}
+          cy={top + th + apronH + 3}
+          width={Math.max(40, W - 20 - 2 * lw)}
+          height={7}
+          dark={dark}
+          light={light}
+        />
       )}
 
       {/* Laci (2 laci) */}
       {hasDrawers &&
         [0, 1].map((i) => {
-          const areaW = W - 24 - 2 * lw;
+          const areaW = Math.max(24, W - 20 - 2 * lw);
           const dw = areaW / 2 - 4;
-          const dx = x0 + 12 + lw + i * (areaW / 2) + 2;
+          const dx = x0 + 10 + lw + i * (areaW / 2) + 2;
           return (
             <g key={i}>
-              <R x={dx} y={top + th + 2} w={dw} h={apronH - 4} fill={shade(c, 8)} stroke={dark} sw={1.2} rx={2} />
-              <circle cx={dx + dw / 2} cy={top + th + apronH / 2} r="2.8" fill="#C9A227" />
+              <R x={dx} y={top + th + 2} w={dw} h={Math.max(7, apronH - 4)} fill={shade(c, 8)} stroke={dark} sw={1.1} rx={1.8} />
+              <circle cx={dx + dw / 2} cy={top + th + apronH / 2} r="2.4" fill="#C9A227" />
             </g>
           );
         })}
@@ -329,22 +594,34 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
         <JeparaScrollBorder
           cx={CX}
           cy={top + th + apronH * 0.56}
-          width={Math.max(55, W - 26 - 2 * lw)}
-          height={Math.max(11, apronH * 0.72)}
+          width={Math.max(45, W - 24 - 2 * lw)}
+          height={Math.max(9, apronH * 0.7)}
           dark={dark}
           light={light}
         />
       )}
 
       {o.rakBawah && (
-        <R x={x0 + 6 + lw} y={FLOOR - legH * 0.28} w={W - 12 - 2 * lw} h={Math.max(5, 3 * s)} fill={shade(c, -6)} stroke={dark} sw={1} />
+        <R x={x0 + 6 + lw} y={FLOOR - legH * 0.26} w={Math.max(8, W - 12 - 2 * lw)} h={Math.max(4.5, 3 * s)} fill={shade(c, -6)} stroke={dark} sw={1} />
       )}
 
-      <R x={x0 - 4} y={top} w={W + 8} h={th} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={3} />
+      {/* Daun Meja (Meja Tamu menampilkan kilau panel kaca di bagian tengah bingkai) */}
+      <R x={x0 - 3} y={top} w={W + 6} h={th} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={2.5} />
+      {isTamu && (
+        <R
+          x={x0 + Math.max(8, W * 0.1)}
+          y={top + 0.5}
+          w={Math.max(12, W * 0.8)}
+          h={Math.max(2.2, th * 0.38)}
+          fill={`url(#${pid}-glass)`}
+          opacity=".85"
+          rx={1}
+        />
+      )}
       {sheen === 'glossy' && <R x={x0} y={top + 1.5} w={W} h={Math.max(2, th * 0.3)} fill="#fff" opacity={0.34} rx={3} />}
 
-      <HDim x1={x0 - 4} x2={x0 + W + 4} y={FLOOR + 14} label={isSide ? `Lebar ${d} cm` : `Panjang ${w} cm`} />
-      <VDim y1={top} y2={FLOOR} x={x0 + W + 16} label={`T ${h} cm`} />
+      <HDim x1={x0 - 3} x2={x0 + W + 3} y={FLOOR + 14} label={isSide ? `Lebar ${d} cm` : `Panjang ${w} cm`} />
+      <VDim y1={top - riserH} y2={FLOOR} x={x0 + W + 16} label={`T ${h} cm`} />
     </g>
   );
 }
