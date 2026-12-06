@@ -26,7 +26,22 @@ body {
   color: #231812;
 }
 
-/* Workaround Force Dark pada browser HP: tangkap query dark tapi tetap kunci palet terang */
+/* Mencegah kedipan konten homepage sesaat sebelum skrip pembuka selesai dimuat */
+html.lk-intro-on {
+  overflow: hidden;
+}
+html.lk-intro-on::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: #F1E9DA;
+  z-index: 2147483000;
+}
+html.lk-intro-ready::after {
+  display: none;
+}
+
+/* Workaround Force Dark pada browser HP */
 @media (prefers-color-scheme: dark) {
   :root,
   html,
@@ -54,32 +69,32 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: #8E633E; }
 
 @layer components {
-  .font-heading { font-family: theme('fontFamily.display'); letter-spacing: -0.01em; }
+  .font-heading { font-family: theme('fontFamily.display'); letter-spacing: -0.012em; }
 
   .kicker {
-    @apply inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-dark;
+    @apply inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-dark;
   }
 
   .gold-divider {
     height: 1px;
-    background: rgba(198, 155, 58, 0.35);
+    background: linear-gradient(90deg, transparent, rgba(198, 155, 58, 0.48), transparent);
   }
 
-  /* Satu sistem tombol: solid utama & outline sekunder */
+  /* Satu sistem tombol yang tegas dan konsisten */
   .btn {
     @apply relative inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[15px] font-semibold tracking-wide transition duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98];
   }
   .btn-primary {
-    @apply btn border border-espresso bg-espresso text-cream hover:bg-teak-dark hover:border-teak-dark;
+    @apply btn border border-[#1B130D] bg-[#1B130D] text-cream shadow-[0_6px_18px_rgba(27,19,13,0.14)] hover:border-teak-dark hover:bg-teak-dark;
   }
   .btn-gold {
-    @apply btn border border-gold-dark bg-gold text-espresso hover:bg-gold-light;
+    @apply btn border border-gold-dark/80 bg-gold text-[#1B130D] shadow-[0_6px_18px_rgba(198,155,58,0.22)] hover:bg-gold-light;
   }
   .btn-outline {
-    @apply btn border border-teak/35 bg-white text-espresso hover:border-espresso hover:bg-espresso hover:text-cream;
+    @apply btn border border-[#D8CCB9] bg-white text-[#1B130D] hover:border-[#1B130D] hover:bg-[#1B130D] hover:text-cream;
   }
   .btn-soft {
-    @apply btn border border-line bg-sand text-espresso hover:border-teak/40 hover:bg-white;
+    @apply btn border border-[#E6DAC7] bg-[#F3EADD] text-[#1B130D] hover:border-gold/60 hover:bg-white;
   }
 
   .field {
@@ -92,16 +107,16 @@ body {
   }
 
   .card {
-    @apply rounded-2xl border border-line bg-white shadow-soft;
+    @apply rounded-2xl border border-[#E8DFD1] bg-white shadow-[0_6px_22px_rgba(52,33,15,0.05)];
   }
   .card-alive {
-    @apply card transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:border-teak/40;
+    @apply card transition duration-200 ease-out hover:-translate-y-0.5 hover:border-gold/65 hover:shadow-[0_12px_28px_rgba(52,33,15,0.09)];
   }
   .luxury-panel {
-    @apply rounded-2xl border border-line bg-white shadow-soft;
+    @apply rounded-2xl border border-[#E6DAC7] bg-white shadow-[0_10px_28px_rgba(52,33,15,0.06)];
   }
   .luxury-dark {
-    background-color: #2B170C;
+    background-color: #1B130D;
   }
   .glass-warm {
     background-color: #FFFFFF;
@@ -109,7 +124,7 @@ body {
   .section { @apply mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16; }
 }
 
-/* Karakter Koyo (tetap dipertahankan untuk widget chat) */
+/* Karakter Koyo (widget chat) */
 .koyo-svg { overflow: visible; }
 .koyo-svg.koyo-talk { animation: koyoTalk .52s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes koyoTalk { 0%,100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-4px) rotate(.6deg); } }

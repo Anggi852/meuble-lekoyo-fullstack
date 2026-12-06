@@ -1,8 +1,9 @@
 import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-// Ubah ke false saat demo/testing agar pembuka selalu diputar tiap refresh
-const PLAY_ONLY_ONCE_PER_SESSION = true;
+// Setel ke false selama pengujian agar pembuka selalu diputar tiap refresh.
+// Ubah ke true sebelum rilis akhir agar tampil sekali per tab/sesi.
+const PLAY_ONLY_ONCE_PER_SESSION = false;
 
 export default function IntroSplash() {
   const { pathname } = useLocation();
@@ -10,6 +11,7 @@ export default function IntroSplash() {
   useLayoutEffect(() => {
     if (pathname !== '/') return undefined;
     if (typeof window === 'undefined') return undefined;
+    if (window.__lkIntroLoaded || document.getElementById('lk-intro')) return undefined;
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduce) return undefined;
@@ -22,25 +24,25 @@ export default function IntroSplash() {
       }
     }
 
-    // Konfigurasi pembuka sebelum skrip dimuat
+    // Aktifkan tirai gading sebelum paint agar tidak ada kedipan homepage
+    document.documentElement.classList.add('lk-intro-on');
+    window.__lkIntroLoaded = true;
     window.LEKOYO_INTRO = {
       once: PLAY_ONLY_ONCE_PER_SESSION,
       bg: '#FAF6F0',
       skip: 'Lewati',
     };
 
-    const existing = document.getElementById('lekoyo-intro-script');
-    if (existing) existing.remove();
-
     const script = document.createElement('script');
     script.id = 'lekoyo-intro-script';
     script.src = '/lekoyo-intro.js';
     script.async = false;
+    script.onerror = () => {
+      document.documentElement.classList.remove('lk-intro-on', 'lk-intro-ready');
+    };
     document.body.appendChild(script);
 
-    return () => {
-      script.remove();
-    };
+    return undefined;
   }, [pathname]);
 
   return null;
