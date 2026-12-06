@@ -21,7 +21,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import MyOrders from './pages/MyOrders';
 import Activities from './pages/admin/Activities';
 import Profile from './pages/Profile';
-
+import IntroSplash from './components/IntroSplash';
 // Pelindung ketat: pelanggan yang sudah login tidak akan pernah masuk ke area /admin
 function RequireOwner({ children }) {
   const { user, isOwner } = useApp();
@@ -33,6 +33,7 @@ function RequireOwner({ children }) {
 function App() {
   return (
     <AppProvider>
+      <IntroSplash />
       <ScrollToTop />
       <Routes>
         {/* Sisi pelanggan */}
