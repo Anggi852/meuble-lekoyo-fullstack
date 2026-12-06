@@ -2,8 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light only;
+:root,
+html,
+body {
+  color-scheme: only light;
 }
 html {
   scroll-behavior: smooth;
