@@ -1,21 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import Reveal from '../components/Reveal';
 import Hero from '../components/Hero';
-import ConversationalBar from '../components/ConversationalBar';
 import {
   ArrowRight,
   Star,
-  ShieldCheck,
   Ruler,
-  Truck,
   MessageCircle,
   Clock,
-  Search,
-  ClipboardList,
-  Hammer,
-  Info,
   Sparkles,
   MapPin,
   CheckCircle2,
@@ -36,19 +28,6 @@ import FaqList from '../components/FaqList';
 import { WA_BASE } from '../services/whatsapp';
 import { STORE } from '../data/store';
 import { getShopStatus } from '../utils/format';
-
-const trust = [
-  { icon: ShieldCheck, title: 'Kayu jati solid asli', text: 'Kualitas bahan pilihan & ketahanan bertahun-tahun jadi prioritas utama kami.' },
-  { icon: Ruler, title: 'Studio custom presisi', text: 'Atur ukuran, model ukiran Jepara, & warna finishing dengan pratinjau langsung.', to: '/custom' },
-  { icon: Truck, title: 'Kirim luar daerah Jambi', text: 'Melayani pengiriman aman ke Padang, Palembang, Pekanbaru, Batam, hingga Medan.' },
-];
-
-const steps = [
-  { icon: Search, title: 'Pilih atau tanya Koyo', text: 'Jelajahi katalog per kategori atau ceritakan budgetmu ke Koyo.' },
-  { icon: ClipboardList, title: 'Isi formulir / lewat chat', text: 'Masukkan nama, alamat luar daerah, jumlah, dan pilihan tunai/tabung.' },
-  { icon: MessageCircle, title: 'Konfirmasi WhatsApp', text: 'Pak Nanang mengonfirmasi harga akhir, DP, dan jadwal pembuatan.' },
-  { icon: Hammer, title: 'Dibuat & dikirim aman', text: 'Dikerjakan teliti selama ±2 bulan, lalu dikirim rapi ke alamatmu.' },
-];
 
 const reachCities = [
   'Kota Jambi',
@@ -123,44 +102,6 @@ export default function Home() {
   return (
     <div>
       <Hero hero={hero} status={status} />
-
-      {/* KEUNGGULAN GALERI */}
-      <section className="border-b border-gold/20 bg-white/90 backdrop-blur-md">
-        <ul className="mx-auto grid max-w-6xl divide-y divide-line/80 px-4 py-7 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0">
-          {trust.map((t, i) => (
-            <Reveal key={t.title} delay={i * 0.08}>
-              <li className="group flex items-start gap-4 py-4 md:px-6 md:py-2 first:md:pl-0 last:md:pr-0">
-                {t.to ? (
-                  <Link to={t.to} className="flex items-start gap-4">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-gold/30 bg-sand/80 text-teak shadow-soft transition group-hover:scale-105 group-hover:border-gold group-hover:bg-espresso group-hover:text-gold-light">
-                      <t.icon size={22} />
-                    </span>
-                    <div>
-                      <p className="font-heading text-lg font-bold text-espresso group-hover:text-teak">
-                        {t.title} <ArrowRight size={14} className="inline text-gold-dark transition group-hover:translate-x-1" />
-                      </p>
-                      <p className="mt-0.5 text-[14.5px] leading-relaxed text-muted">{t.text}</p>
-                    </div>
-                  </Link>
-                ) : (
-                  <>
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-gold/30 bg-sand/80 text-teak shadow-soft transition group-hover:scale-105 group-hover:border-gold group-hover:bg-espresso group-hover:text-gold-light">
-                      <t.icon size={22} />
-                    </span>
-                    <div>
-                      <p className="font-heading text-lg font-bold text-espresso">{t.title}</p>
-                      <p className="mt-0.5 text-[14.5px] leading-relaxed text-muted">{t.text}</p>
-                    </div>
-                  </>
-                )}
-              </li>
-            </Reveal>
-          ))}
-        </ul>
-      </section>
-
-      {/* PANGGUNG CONCIERGE PERCAKAPAN BERSAMA KOYO */}
-      <ConversationalBar />
 
       {/* KATEGORI EDITORIAL (DINAMIS DARI DASHBOARD OWNER) */}
       {categoryList.length > 0 && (
@@ -249,126 +190,8 @@ export default function Home() {
         </section>
       )}
 
-      {/* ALUR PESAN + LINIMASA PENGERJAAN 2 BULAN */}
-      <section className="wood-grain-bg relative overflow-hidden border-y border-gold/25 bg-gradient-to-b from-sand/70 via-cream to-sand/55">
-        <div className="section">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="kicker">Transparan &amp; Personal</span>
-              <h2 className="font-heading mt-1.5 text-3xl font-bold text-espresso sm:text-4xl">
-                Cara memesan dari <span className="italic text-teak">mana saja</span>
-              </h2>
-              <p className="mt-2 max-w-xl text-muted">
-                Empat langkah sederhana dari memilih hingga furnitur kayu jati solid tiba dengan aman di rumahmu.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openKoyoWith('Mulai pesan lewat chat')}
-              className="btn-primary btn-shimmer !min-h-[44px] text-sm"
-            >
-              <Sparkles size={16} className="text-gold-light" /> Coba Pesan Lewat Chat
-            </button>
-          </div>
-
-          <ol className="relative mt-8 grid gap-4 sm:mt-9 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-            {steps.map((s, i) => (
-              <motion.li
-                key={s.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-50px' }}
-                transition={{ delay: i * 0.08, duration: 0.45 }}
-                className="card-alive group relative p-5 sm:p-6"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-gradient-to-br from-sand to-cream font-heading text-lg font-bold text-teak shadow-soft transition group-hover:bg-teak group-hover:text-gold-light">
-                    0{i + 1}
-                  </span>
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-cream text-gold-dark">
-                    <s.icon size={19} />
-                  </span>
-                </div>
-                <h3 className="font-heading mt-5 text-lg font-bold text-espresso">{s.title}</h3>
-                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">{s.text}</p>
-              </motion.li>
-            ))}
-          </ol>
-
-          <div className="luxury-panel mt-7 overflow-hidden p-5 sm:mt-8 sm:p-7">
-            <div className="flex flex-col gap-3 border-b border-line/80 pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-start gap-3.5">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-gold/35 bg-sand/85 text-teak shadow-soft">
-                  <Info size={20} />
-                </span>
-                <div>
-                  <h3 className="font-heading text-xl font-bold text-espresso">
-                    Mengapa pengerjaan memakan waktu ± 2 bulan?
-                  </h3>
-                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                    Demi menjaga mutu kayu jati solid dan kerapian ukiran, pesanan mendadak (1 minggu atau 1 bulan) belum dapat kami terima. Mohon pesan jauh hari, atau tanyakan stok siap jual di toko.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-gold/35 bg-cream px-3.5 py-1.5 text-xs font-bold text-teak">
-                <Clock size={13} className="text-gold-dark" /> Estimasi Standar ±60 Hari
-              </span>
-            </div>
-
-            <div className="relative mt-6 grid gap-4 md:grid-cols-3 md:gap-6">
-              <div
-                className="pointer-events-none absolute left-[16%] right-[16%] top-5 hidden h-[2px] bg-gradient-to-r from-gold/35 via-gold to-sage/50 md:block"
-                aria-hidden="true"
-              />
-
-              {[
-                {
-                  step: 'Tahap 1 · Minggu 1',
-                  title: 'Pengadaan Kayu Jati',
-                  desc: 'Kayu jati solid berkualitas dipesan dari Jakarta dan diseleksi sebelum masuk workshop.',
-                  badge: 'bg-sand text-teak border-gold/40',
-                  dot: 'bg-teak text-gold-light',
-                },
-                {
-                  step: 'Tahap 2 · Minggu 2–8',
-                  title: 'Pengerjaan Pengrajin',
-                  desc: 'Proses potong, perakitan kokoh, pahatan ukiran Jepara, hingga pelitur finishing halus.',
-                  badge: 'bg-gold/15 text-teak-dark border-gold/50',
-                  dot: 'bg-gold text-espresso',
-                },
-                {
-                  step: 'Tahap 3 · Selesai',
-                  title: 'Pengiriman Aman',
-                  desc: 'Pemeriksaan kualitas akhir, pengemasan rapi, lalu dikirim aman ke Jambi maupun luar daerah.',
-                  badge: 'bg-sage/15 text-sage border-sage/35',
-                  dot: 'bg-sage text-white',
-                },
-              ].map((stage, idx) => (
-                <div
-                  key={stage.title}
-                  className="relative flex items-start gap-3.5 rounded-2xl border border-line/85 bg-cream/65 p-4 md:flex-col md:items-center md:bg-white md:p-5 md:text-center md:shadow-soft"
-                >
-                  <span
-                    className={`relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-white font-heading text-sm font-bold shadow-soft ${stage.dot}`}
-                  >
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0 flex-1 md:mt-2">
-                    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${stage.badge}`}>
-                      {stage.step}
-                    </span>
-                    <p className="font-heading mt-2 text-base font-bold text-espresso">{stage.title}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted sm:text-[13px]">{stage.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* PITA JANGKAUAN LUAR DAERAH JAMBI */}
-      <div className="overflow-hidden border-b border-line bg-white/95 py-4">
+      <div className="overflow-hidden border-y border-line bg-white/95 py-4">
         <div className="marquee-reverse flex w-max items-center">
           {[0, 1].map((g) => (
             <div key={g} className="flex shrink-0 items-center">
