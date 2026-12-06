@@ -5,13 +5,15 @@
 :root,
 html,
 body {
-  color-scheme: only light;
+  color-scheme: light;
+  background-color: #FAF6F0;
 }
+
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
-
+  background-color: #FAF6F0;
 }
 
 body {
@@ -20,12 +22,31 @@ body {
   line-height: 1.65;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  background-color: #FAF6F0;
+  color: #231812;
   background-image:
     radial-gradient(at 0% 0%, rgba(198, 155, 58, 0.09) 0px, transparent 52%),
     radial-gradient(at 100% 15%, rgba(167, 116, 66, 0.09) 0px, transparent 50%),
     radial-gradient(at 50% 100%, rgba(110, 63, 34, 0.05) 0px, transparent 55%);
   background-attachment: scroll;
+}
 
+/* Workaround Force Dark pada browser HP: tangkap query dark tapi tetap kunci palet terang */
+@media (prefers-color-scheme: dark) {
+  :root,
+  html,
+  body {
+    color-scheme: light;
+    background-color: #FAF6F0 !important;
+    color: #231812 !important;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    color-scheme: light;
+  }
 }
 
 ::selection { background: rgba(198, 155, 58, 0.28); color: #1C130E; }
