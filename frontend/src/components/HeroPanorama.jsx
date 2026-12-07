@@ -378,7 +378,7 @@ export default function HeroPanorama({ products = [] }) {
           ref={panViewportRef}
           className={
             isPortraitMobile
-              ? 'relative h-[36dvh] min-h-[220px] max-h-[300px] w-full shrink-0 overflow-hidden border-y border-[#E5DAC8] bg-[#D2C2A8]'
+              ? 'relative h-[48dvh] min-h-[270px] max-h-[390px] w-full shrink-0 overflow-hidden bg-[#D2C2A8]'
               : 'relative h-full w-full overflow-hidden'
           }
         >
@@ -485,11 +485,11 @@ export default function HeroPanorama({ products = [] }) {
                   <div
                     aria-hidden="true"
                     className={`pointer-events-none relative z-10 h-full shrink-0 ${
-                      isPortraitMobile ? '-mx-6' : '-mx-14'
+                      isPortraitMobile ? '-mx-3' : '-mx-14'
                     }`}
                     style={{
                       width: isPortraitMobile
-                        ? 'clamp(76px, 24vw, 130px)'
+                        ? 'clamp(24px, 7vw, 42px)'
                         : 'clamp(260px, 32vw, 520px)',
                       backgroundImage: [
                         PLASTER_GRAIN_SVG,
@@ -512,47 +512,42 @@ export default function HeroPanorama({ products = [] }) {
         {/* === AREA BAWAH KHUSUS HP POTRET (Info Furnitur + 4 Tab Tanpa Scrollbar + Garis Progres) === */}
         {isPortraitMobile ? (
           <div className="flex flex-1 flex-col justify-between bg-[#FAF6EE]">
-            {/* Slot Detail Furnitur (di bawah foto, tidak pernah menutup gambar) */}
-            <div className="flex flex-1 items-center px-4 py-3">
+            {/* Slot Detail Furnitur — menempel rapi di bawah foto, tidak melayang di ruang kosong */}
+            <div className="px-4 pt-3.5">
               {activeHotspot ? (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full rounded-xl border border-[#E5DAC8] bg-white/90 p-3.5 shadow-sm"
+                  className="w-full rounded-xl border border-[#E5DAC8] bg-white/90 p-3 shadow-sm"
                 >
                   <span className="inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A6B2F]">
                     {activeHotspot.displayBadge}
                   </span>
-                  <h3 className="mt-1 text-sm font-semibold leading-snug text-[#1B130D]">
+                  <h3 className="mt-0.5 text-sm font-semibold leading-snug text-[#1B130D]">
                     {activeHotspot.displayName}
                   </h3>
-                  <div className="mt-2.5 flex items-center justify-between gap-3">
+                  <div className="mt-2 flex items-center justify-between gap-3">
                     <p className="text-xs font-bold text-[#5C3A21]">
                       {activeHotspot.displayPrice}
                     </p>
                     <button
                       type="button"
                       onClick={() => navigate(activeHotspot.targetUrl)}
-                      className="shrink-0 rounded-md bg-[#1B130D] px-3.5 py-1.5 text-xs font-medium text-[#FAF6EE]"
+                      className="shrink-0 rounded-md bg-[#1B130D] px-3 py-1.5 text-xs font-medium text-[#FAF6EE]"
                     >
                       {activeHotspot.targetType === 'custom' ? 'Buka Studio' : 'Lihat Detail'} →
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="w-full border-l-2 border-[#D9A75A]/60 pl-3.5">
-                  <p className="text-xs font-medium text-[#3A2E27]">
-                    Ketuk furnitur pada gambar untuk melihat detail.
-                  </p>
-                  <p className="mt-1 text-[11px] text-[#7D6D5D]">
-                    Gulir ke bawah untuk menyusuri keempat ruangan.
-                  </p>
-                </div>
+                <p className="border-l-2 border-[#D9A75A]/60 pl-3 text-[11.5px] leading-relaxed text-[#7D6D5D]">
+                  Ketuk furnitur pada gambar untuk detail, atau gulir ke bawah untuk pindah ruangan.
+                </p>
               )}
             </div>
 
-            {/* Navigasi 4 Ruangan (4 kolom pas tanpa scrollbar) + Garis Progres Penuh */}
+            {/* Navigasi 4 Ruangan + Garis Progres Penuh */}
             <div className="pb-2.5">
-              <div className="grid grid-cols-4 gap-1 pl-4 pr-[4.5rem] pb-3">
+              <div className="grid grid-cols-4 gap-1 pb-3 pl-4 pr-[4.5rem]">
                 {HERO_ROOMS.map((room, index) => {
                   const active = activeRoomIndex === index;
                   return (
