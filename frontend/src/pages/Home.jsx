@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import Hero from '../components/Hero';
 import {
   ArrowRight,
   Star,
@@ -15,8 +14,8 @@ import { useApp } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
 import ResponsiveImage from '../components/ResponsiveImage';
 import FaqList from '../components/FaqList';
+import HeroPanorama from '../components/HeroPanorama';
 import { WA_BASE } from '../services/whatsapp';
-import { getShopStatus } from '../utils/format';
 
 const reachCities = [
   'Kota Jambi',
@@ -77,12 +76,14 @@ export default function Home() {
 
   const featuredOnly = safeProducts.filter((p) => p.featured);
   const featured = (featuredOnly.length > 0 ? featuredOnly : safeProducts).slice(0, 4);
-  const hero = featuredOnly[0] || safeProducts[0];
-  const status = getShopStatus();
 
   return (
     <div>
-      <Hero hero={hero} status={status} />
+      {/* HERO PANORAMA 4 RUANGAN */}
+      <HeroPanorama
+        products={safeProducts}
+        nextSectionId="koleksi-showroom"
+      />
 
       {/* KATEGORI FURNITUR JATI */}
       {categoryList.length > 0 && (
@@ -145,9 +146,9 @@ export default function Home() {
         </section>
       )}
 
-      {/* PRODUK UNGGULAN (Diatas Pita Pasir Hangat agar Kartu Putih Tegas) */}
+      {/* PRODUK UNGGULAN (Target tombol "Koleksi Asli ↓" dari Hero) */}
       {featured.length > 0 && (
-        <section className="border-y border-[#E5DAC8] bg-[#F4ECE0]/75">
+        <section id="koleksi-showroom" className="border-y border-[#E5DAC8] bg-[#F4ECE0]/75">
           <div className="section">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>

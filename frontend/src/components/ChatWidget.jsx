@@ -482,28 +482,44 @@ export default function ChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Tombol pemicu utama Koyo dengan efek napas hidup */}
-      <div className="fixed bottom-[calc(0.9rem+env(safe-area-inset-bottom,0px))] right-3.5 z-50 sm:bottom-6 sm:right-6">
+      {/* Tombol pemicu utama Koyo — bulat ringkas, melebar halus saat di-hover */}
+      <div className="group fixed bottom-[calc(1.4rem+env(safe-area-inset-bottom,0px))] right-3.5 z-50 sm:bottom-7 sm:right-6">
         {!koyoOpen && (
           <span
-            className="koyo-pulse-ring pointer-events-none absolute inset-0 rounded-full bg-teak/45"
+            className="koyo-pulse-ring pointer-events-none absolute inset-0 rounded-full bg-teak/45 transition-opacity duration-300 group-hover:opacity-0"
             aria-hidden="true"
           />
         )}
         <motion.button
-          whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.96 }}
           onClick={() => setKoyoOpen(!koyoOpen)}
-          className="group relative flex items-center gap-2.5 rounded-full border border-gold/45 bg-gradient-to-br from-teak via-teak-dark to-espresso p-1.5 pr-4 text-cream shadow-lift transition hover:border-gold hover:brightness-110"
-          aria-label={koyoOpen ? 'Tutup obrolan Koyo' : 'Ngobrol dengan Koyo'}
+          className="relative flex items-center rounded-full border border-gold/45 bg-gradient-to-br from-teak via-teak-dark to-espresso p-1.5 text-cream shadow-lift transition-all duration-300 ease-out hover:border-gold hover:brightness-110"
+          aria-label={koyoOpen ? 'Tutup obrolan Koyo' : 'Tanya Koyo - Asisten Online'}
         >
-          <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-white/85 bg-sand">
-            <Koyo face mood={koyoMood} speaking={speaking} tracking={!koyoOpen} className="h-full w-full" />
-            <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-sage" />
+          {/* Avatar Bulat Koyo + Titik Online */}
+          <span className="relative h-11 w-11 shrink-0">
+            <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white/85 bg-sand">
+              <Koyo
+                face
+                mood={koyoMood}
+                speaking={speaking}
+                tracking={!koyoOpen}
+                className="h-full w-full"
+              />
+            </span>
+            <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-espresso bg-sage" />
           </span>
-          <span className="text-left leading-tight">
-            <span className="block text-[14px] font-bold">{koyoOpen ? 'Tutup Chat' : 'Tanya Koyo'}</span>
-            {!koyoOpen && <span className="hidden text-[11px] text-white/80 sm:block">Asisten Jati Online</span>}
+
+          {/* Teks tersembunyi saat normal, melebar mulus saat hover */}
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-left leading-tight opacity-0 transition-all duration-300 ease-out group-hover:max-w-[160px] group-hover:pl-2.5 group-hover:pr-3.5 group-hover:opacity-100">
+            <span className="block text-[13.5px] font-bold">
+              {koyoOpen ? 'Tutup Chat' : 'Tanya Koyo'}
+            </span>
+            {!koyoOpen && (
+              <span className="block text-[11px] text-white/80">
+                Asisten Online
+              </span>
+            )}
           </span>
         </motion.button>
       </div>
