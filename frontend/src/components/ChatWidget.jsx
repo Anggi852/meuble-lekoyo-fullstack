@@ -111,6 +111,76 @@ function proactivePromptFor(pathname, isFirstVisit) {
     chips: ['Lihat produk unggulan', 'Mulai pesan lewat chat'],
   };
 }
+function normalizeProductText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveCatalogItem(chatItem, catalogProducts = [], customItems = []) {
+  if (!chatItem) return null;
+
+  const rawId = chatItem.id ?? chatItem.productId ?? chatItem.product_id ?? null;
+  const targetName = normalizeProductText(chatItem.name);
+  let fallbackById = null;
+
+  if (rawId !== null && rawId !== undefined && String(rawId).trim() !== '') {
+    const rawStr = String(rawId).trim();
+    if (rawStr.startsWith('custom-')) {
+      const customNum = rawStr.replace(/^custom-/, '');
+      const byCustomId = customItems.find((c) => String(c.id) === customNum);
+      if (byCustomId) return { type: 'custom', item: byCustomId };
+    }
+    const byId = catalogProducts.find((p) => String(p.id) === rawStr);
+    if (byId) {
+      const byIdName = normalizeProductText(byId.name);
+      if (
+        !targetName ||
+        byIdName === targetName ||
+        byIdName.includes(targetName) ||
+        targetName.includes(byIdName)
+      ) {
+        return { type: 'product', item: byId };
+      }
+      fallbackById = { type: 'product', item: byId };
+    }
+  }
+
+  if (targetName) {
+    const exactProduct = catalogProducts.find((p) => normalizeProductText(p.name) === targetName);
+    if (exactProduct) return { type: 'product', item: exactProduct };
+
+    const exactCustom = customItems.find((c) => normalizeProductText(c.name) === targetName);
+    if (exactCustom) return { type: 'custom', item: exactCustom };
+
+    const partialProduct = catalogProducts.find((p) => {
+      const pName = normalizeProductText(p.name);
+      return pName.includes(targetName) || targetName.includes(pName);
+    });
+    if (partialProduct) return { type: 'product', item: partialProduct };
+
+    const tokens = targetName.split(' ').filter((w) => w.length > 2);
+    if (tokens.length > 0) {
+      let best = null;
+      let bestScore = 0;
+      for (const p of catalogProducts) {
+        const pName = normalizeProductText(p.name);
+        const score = tokens.filter((t) => pName.includes(t)).length;
+        if (score > bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      }
+      if (best && bestScore >= Math.min(2, tokens.length)) {
+        return { type: 'product', item: best };
+      }
+    }
+  }
+
+  return fallbackById;
+}
 
 export default function ChatWidget() {
   const { pathname } = useLocation();
@@ -118,6 +188,7 @@ export default function ChatWidget() {
   const {
     products,
     faqs,
+    customPortfolio = [],
     addChatLog,
     sendKoyoMessage,
     addOrder,
@@ -641,42 +712,61 @@ export default function ChatWidget() {
                       {/* Kartu Produk Interaktif di dalam Chat */}
                       {msg.products && msg.products.length > 0 && (
                         <div className="mt-3 space-y-2.5">
-                          {msg.products.map((p) => (
-                            <motion.div
-                              key={p.id}
-                              whileHover={{ y: -2 }}
-                              className="flex gap-2.5 overflow-hidden rounded-xl border border-line bg-cream/85 p-2 shadow-soft transition hover:border-wood"
-                            >
-                              <img
-                                src={p.image}
-                                alt={p.name}
-                                className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                                loading="lazy"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-bold text-bark">{p.name}</p>
-                                <p className="text-xs font-bold text-teak">{formatRupiah(p.price)}</p>
-                                <p className="text-[11px] text-muted">Estimasi ±{p.productionTime}</p>
-                                <div className="mt-1.5 flex gap-1.5">
-                                  <button
-                                    onClick={() => {
-                                      setKoyoOpen(false);
-                                      navigate(`/product/${p.id}`);
-                                    }}
-                                    className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-semibold text-bark transition hover:border-teak hover:text-teak"
-                                  >
-                                    Lihat
-                                  </button>
-                                  <button
-                                    onClick={() => startConversationalOrder(p)}
-                                    className="inline-flex items-center gap-1 rounded-md bg-teak px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-teak-dark"
-                                  >
-                                    <ShoppingBag size={12} /> Pesan ini
-                                  </button>
+                          {msg.products.map((p, pIdx) => {
+                            const resolved = resolveCatalogItem(p, products, customPortfolio);
+                            const target = resolved?.item || p;
+                            const detailUrl =
+                              resolved?.type === 'custom'
+                                ? `/product/custom-${resolved.item.id}`
+                                : resolved?.type === 'product'
+                                  ? `/product/${resolved.item.id}`
+                                  : '/catalog';
+
+                            return (
+                              <motion.div
+                                key={target.id ?? `${p.name || 'item'}-${pIdx}`}
+                                whileHover={{ y: -2 }}
+                                className="flex gap-2.5 overflow-hidden rounded-xl border border-line bg-cream/85 p-2 shadow-soft transition hover:border-wood"
+                              >
+                                <img
+                                  src={target.image || p.image}
+                                  alt={target.name || p.name}
+                                  className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                                  loading="lazy"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-bold text-bark">
+                                    {target.name || p.name}
+                                  </p>
+                                  <p className="text-xs font-bold text-teak">
+                                    {formatRupiah(target.price ?? p.price)}
+                                  </p>
+                                  <p className="text-[11px] text-muted">
+                                    Estimasi ±{target.productionTime || p.productionTime || '2 bulan'}
+                                  </p>
+                                  <div className="mt-1.5 flex gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setKoyoOpen(false);
+                                        navigate(detailUrl);
+                                      }}
+                                      className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-semibold text-bark transition hover:border-teak hover:text-teak"
+                                    >
+                                      Lihat
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => startConversationalOrder(target)}
+                                      className="inline-flex items-center gap-1 rounded-md bg-teak px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-teak-dark"
+                                    >
+                                      <ShoppingBag size={12} /> Pesan ini
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            </motion.div>
-                          ))}
+                              </motion.div>
+                            );
+                          })}
                         </div>
                       )}
 
