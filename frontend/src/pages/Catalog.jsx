@@ -1,8 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import {
-  History,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   Search,
   SearchX,
@@ -13,6 +15,8 @@ import CustomPortfolioCard from '../components/CustomPortfolioCard';
 import OrderModal from '../components/OrderModal';
 import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
+
+const ITEMS_PER_PAGE = 10;
 
 function matchesCatalogProduct(productCategory, selectedCategory) {
   if (selectedCategory === 'Semua') return true;
@@ -40,50 +44,26 @@ export default function Catalog() {
   const { products, customPortfolio, isOwner, apiLoading } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const topRef = useRef(null);
 
   const category = (searchParams.get('category') || 'Semua').trim() || 'Semua';
-  const rawTab = searchParams.get('tab');
 
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('default');
+  const [page, setPage] = useState(1);
   const [quickOrderCustom, setQuickOrderCustom] = useState(null);
 
-  const readyProducts = useMemo(
-    () => products.filter((p) => p.stockStatus !== 'Terjual'),
-    [products],
-  );
-
-  const madeCatalogProducts = useMemo(
-    () => products.filter((p) => p.stockStatus === 'Terjual'),
-    [products],
-  );
+  const safeProducts = useMemo(() => (Array.isArray(products) ? products : []), [products]);
 
   const publicCustomPortfolio = useMemo(
-    () => customPortfolio.filter((item) => item.isPublished !== false),
+    () =>
+      Array.isArray(customPortfolio)
+        ? customPortfolio.filter((item) => item.isPublished !== false)
+        : [],
     [customPortfolio],
   );
 
-  const totalMadeAll = madeCatalogProducts.length + publicCustomPortfolio.length;
-
-  // Tentukan tab aktif: hanya 2 tab utama — 'ready' (Ready di Toko) dan 'made' (Pernah Dibuat)
-  const tab = useMemo(() => {
-    if (rawTab === 'made' || rawTab === 'custom') return 'made';
-    if (rawTab === 'ready' || rawTab === 'catalog') {
-      if (category !== 'Semua') {
-        const hasInReady = readyProducts.some((p) => matchesCatalogProduct(p.category, category));
-        const hasInMade =
-          madeCatalogProducts.some((p) => matchesCatalogProduct(p.category, category)) ||
-          publicCustomPortfolio.some((c) =>
-            matchesCustomItem(c.category || TYPES[c.typeKey]?.label, category),
-          );
-        if (!hasInReady && hasInMade) return 'made';
-      }
-      return 'ready';
-    }
-    if (readyProducts.length === 0 && totalMadeAll > 0) return 'made';
-    return 'ready';
-  }, [rawTab, category, readyProducts, madeCatalogProducts, publicCustomPortfolio, totalMadeAll]);
-
+  // Kumpulkan semua kategori jadi satu baris bersih
   const filterCategories = useMemo(() => {
     const productOrder = defaultCatalogCategories.filter((c) => c !== 'Semua');
     const customOrder = CUSTOM_CATEGORIES.filter((c) => c !== 'Semua');
@@ -103,18 +83,8 @@ export default function Catalog() {
       });
     };
 
-    if (tab === 'ready') {
-      return [
-        'Semua',
-        ...collectUnique(
-          readyProducts.map((p) => p.category),
-          productOrder,
-        ),
-      ];
-    }
-
-    const madeCats = collectUnique(
-      madeCatalogProducts.map((p) => p.category),
+    const prodCats = collectUnique(
+      safeProducts.map((p) => p.category),
       productOrder,
     );
     const custCats = collectUnique(
@@ -123,29 +93,32 @@ export default function Catalog() {
     );
 
     const merged = new Map();
-    madeCats.forEach((c) => merged.set(c.toLowerCase(), c));
+    prodCats.forEach((c) => merged.set(c.toLowerCase(), c));
     custCats.forEach((c) => {
       const lower = c.toLowerCase();
       if (lower === 'kursi & sofa' && merged.has('kursi')) return;
       if (lower === 'cermin & rias' && (merged.has('cermin') || merged.has('meja rias'))) return;
-      if (lower === 'kamar set & dipan' && (merged.has('tempat tidur') || merged.has('kamar set'))) return;
+      if (lower === 'kamar set & dipan' && (merged.has('tempat tidur') || merged.has('kamar set')))
+        return;
       if (!merged.has(lower)) merged.set(lower, c);
     });
-    return ['Semua', ...merged.values()];
-  }, [tab, readyProducts, madeCatalogProducts, publicCustomPortfolio]);
 
-  const updateParams = (nextTab, nextCat) => {
-    const params = { tab: nextTab };
-    if (nextCat && nextCat !== 'Semua') params.category = nextCat;
-    setSearchParams(params);
+    return ['Semua', ...merged.values()];
+  }, [safeProducts, publicCustomPortfolio]);
+
+  const setCategory = (cat) => {
+    setPage(1);
+    if (!cat || cat === 'Semua') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ category: cat });
+    }
   };
 
-  const setCategory = (cat) => updateParams(tab, cat);
-  const setTab = (nextTab) => updateParams(nextTab, 'Semua');
-
-  const filterProductList = (sourceList) => {
+  // Semua produk dalam satu daftar (default: barang ready tampil di atas)
+  const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = sourceList.filter((p) => {
+    const list = safeProducts.filter((p) => {
       const pCat = String(p.category || '').trim();
       const matchCategory = matchesCatalogProduct(pCat, category);
       const matchQuery =
@@ -155,20 +128,33 @@ export default function Catalog() {
         pCat.toLowerCase().includes(q);
       return matchCategory && matchQuery;
     });
+
     if (sort === 'asc') return [...list].sort((a, b) => a.price - b.price);
     if (sort === 'desc') return [...list].sort((a, b) => b.price - a.price);
-    return list;
+
+    return [...list].sort((a, b) => {
+      const aReady = a.stockStatus !== 'Terjual' ? 0 : 1;
+      const bReady = b.stockStatus !== 'Terjual' ? 0 : 1;
+      return aReady - bReady;
+    });
+  }, [safeProducts, category, query, sort]);
+
+  // Pagination: maksimal 10 produk per halaman
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const paginatedProducts = useMemo(
+    () => filteredProducts.slice(startIndex, startIndex + ITEMS_PER_PAGE),
+    [filteredProducts, startIndex],
+  );
+
+  const goToPage = (nextPage) => {
+    const target = Math.min(Math.max(1, nextPage), totalPages);
+    setPage(target);
+    if (topRef.current) {
+      topRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
-
-  const filteredReady = useMemo(
-    () => filterProductList(readyProducts),
-    [readyProducts, category, query, sort], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const filteredMadeProducts = useMemo(
-    () => filterProductList(madeCatalogProducts),
-    [madeCatalogProducts, category, query, sort], // eslint-disable-line react-hooks/exhaustive-deps
-  );
 
   const filteredCustom = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -200,93 +186,26 @@ export default function Catalog() {
     return keys.map((cat) => ({ category: cat, items: map[cat] }));
   }, [filteredCustom]);
 
-  const totalShown =
-    tab === 'ready' ? filteredReady.length : filteredMadeProducts.length + filteredCustom.length;
-  const otherTabCount =
-    tab === 'ready' ? filteredMadeProducts.length + filteredCustom.length : filteredReady.length;
+  const totalShown = filteredProducts.length + filteredCustom.length;
 
   const openCustomWithPreset = (item) => {
     navigate('/custom', { state: { fromPortfolio: item } });
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Baris 1: Judul + Pencarian & Urutan */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-espresso sm:text-4xl">
-          Katalog <span className="italic text-teak">Meuble Le&apos;Koyo</span>
+    <div ref={topRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* Judul Modern & Minimalis */}
+      <div className="text-center">
+        <h1 className="text-2xl font-medium uppercase tracking-[0.2em] text-[#1B130D] sm:text-3xl">
+          Katalog Furnitur
         </h1>
-
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-72">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="search"
-              aria-label="Cari produk"
-              placeholder="Cari furnitur jati..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-10 w-full rounded-full border border-line bg-white pl-10 pr-4 text-sm text-espresso placeholder:text-muted/75 transition focus:border-espresso focus:outline-none"
-            />
-          </div>
-
-          <select
-            aria-label="Urutkan produk"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="h-10 rounded-xl border border-line bg-white px-3.5 text-sm font-medium text-espresso transition focus:border-espresso focus:outline-none sm:w-44"
-          >
-            <option value="default">Urutan unggulan</option>
-            <option value="asc">Harga terendah</option>
-            <option value="desc">Harga tertinggi</option>
-          </select>
-        </div>
       </div>
 
-      {/* Baris 2: Underline Tab (Ready di Toko vs Pernah Dibuat) */}
-      <div
-        className="mt-5 flex items-center gap-6 border-b border-line"
-        role="tablist"
-        aria-label="Pilih ketersediaan koleksi"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'ready'}
-          onClick={() => setTab('ready')}
-          className={`relative -mb-px pb-3 text-sm font-semibold transition ${
-            tab === 'ready'
-              ? 'border-b-2 border-espresso text-espresso'
-              : 'border-b-2 border-transparent text-muted hover:text-espresso'
-          }`}
-        >
-          Ready di Toko <span className="ml-0.5 font-normal">({readyProducts.length})</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'made'}
-          onClick={() => setTab('made')}
-          className={`relative -mb-px pb-3 text-sm font-semibold transition ${
-            tab === 'made'
-              ? 'border-b-2 border-espresso text-espresso'
-              : 'border-b-2 border-transparent text-muted hover:text-espresso'
-          }`}
-        >
-          Pernah Dibuat <span className="ml-0.5 font-normal">({totalMadeAll})</span>
-        </button>
-      </div>
-
-      {/* Baris 3: Kategori 1 Baris Horizontal Tanpa Kotak Pembungkus */}
+      {/* Satu Baris Kategori Minimalis (Garis Tipis Atas & Bawah) */}
       {filterCategories.length > 1 && (
-        <div
-          className="no-scrollbar mt-4 flex items-center gap-5 overflow-x-auto pb-1"
-          role="group"
+        <nav
           aria-label="Filter jenis furnitur"
+          className="no-scrollbar mt-5 flex items-center gap-6 overflow-x-auto border-y border-[#1B130D]/15 py-3.5 sm:justify-center"
         >
           {filterCategories.map((cat) => {
             const active = category.toLowerCase() === cat.toLowerCase();
@@ -296,69 +215,90 @@ export default function Catalog() {
                 type="button"
                 onClick={() => setCategory(cat)}
                 aria-pressed={active}
-                className={`shrink-0 text-sm transition ${
+                className={`shrink-0 text-[13px] tracking-wide transition ${
                   active
-                    ? 'rounded-full bg-espresso px-4 py-1.5 font-semibold text-cream'
-                    : 'py-1.5 font-medium text-espresso/75 hover:text-espresso'
+                    ? 'font-semibold text-[#1B130D]'
+                    : 'font-normal text-[#1B130D]/55 hover:text-[#1B130D]'
                 }`}
               >
                 {cat}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 inline-block h-1 w-1 rounded-full bg-[#1B130D] align-super"
+                  />
+                )}
               </button>
             );
           })}
-        </div>
+        </nav>
       )}
 
-      {/* Baris 4: Info Singkat Jumlah Item */}
-      <p className="mt-4 text-xs font-medium text-muted sm:text-sm" aria-live="polite">
-        Menampilkan <strong className="text-espresso">{totalShown}</strong> item di{' '}
-        <strong className="text-espresso">{tab === 'ready' ? 'Ready di Toko' : 'Pernah Dibuat'}</strong>
-        {category !== 'Semua' && (
-          <>
-            {' '}· <strong className="text-teak">{category}</strong>
-          </>
-        )}
-      </p>
+      {/* Baris Cari & Urutkan Minimalis di Kanan */}
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+        <div className="relative w-full sm:w-56">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#1B130D]/45"
+          />
+          <input
+            type="search"
+            aria-label="Cari produk"
+            placeholder="Cari produk..."
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full border-b border-[#1B130D]/20 bg-transparent pl-8 pr-2 text-xs text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#1B130D] focus:outline-none sm:text-[13px]"
+          />
+        </div>
 
+        <select
+          aria-label="Urutkan produk"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setPage(1);
+          }}
+          className="h-9 border-b border-[#1B130D]/20 bg-transparent pr-2 text-xs font-medium text-[#1B130D] transition focus:border-[#1B130D] focus:outline-none sm:text-[13px]"
+        >
+          <option value="default">Urutan unggulan</option>
+          <option value="asc">Harga terendah</option>
+          <option value="desc">Harga tertinggi</option>
+        </select>
+      </div>
+
+      {/* Daftar Produk */}
       {apiLoading && totalShown === 0 ? (
-        <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="card animate-pulse overflow-hidden p-4">
-              <div className="aspect-[4/3] w-full rounded-xl bg-sand" />
-              <div className="mt-4 h-5 w-2/3 rounded bg-sand" />
-              <div className="mt-2 h-4 w-1/2 rounded bg-sand" />
-              <div className="mt-4 h-8 w-full rounded-xl bg-sand" />
+            <div key={idx} className="animate-pulse">
+              <div className="aspect-[4/5] w-full bg-[#EFE7DB]" />
+              <div className="mt-3 flex justify-between gap-2">
+                <div className="h-3.5 w-2/3 bg-[#EFE7DB]" />
+                <div className="h-3.5 w-1/4 bg-[#EFE7DB]" />
+              </div>
+              <div className="mt-2 h-3 w-1/3 bg-[#EFE7DB]" />
             </div>
           ))}
         </div>
       ) : totalShown === 0 ? (
-        <div className="card mt-5 px-6 py-16 text-center">
-          <SearchX className="mx-auto text-gold-dark" size={42} />
-          <p className="font-heading mt-4 text-2xl font-bold text-espresso">
-            {tab === 'ready' ? 'Belum ada barang ready yang cocok' : 'Belum ada arsip produk yang cocok'}
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-muted">
-            {tab === 'ready'
-              ? 'Coba cek tab "Pernah Dibuat" untuk memesan ulang model yang pernah kami kerjakan, atau rancang custom sesuai ukuranmu.'
-              : 'Coba kata kunci lain, lihat barang yang sedang Ready di Toko, atau rancang model sendiri di Studio Custom.'}
+        <div className="mt-10 border-t border-[#1B130D]/10 px-6 py-16 text-center">
+          <SearchX className="mx-auto text-[#1B130D]/40" size={36} strokeWidth={1.5} />
+          <p className="mt-4 text-lg font-medium text-[#1B130D]">Produk tidak ditemukan</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-[#1B130D]/60">
+            Coba kata kunci lain atau rancang model sesuai ukuran di Studio Custom.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {otherTabCount > 0 && (
-              <button
-                type="button"
-                onClick={() => updateParams(tab === 'ready' ? 'made' : 'ready', category)}
-                className="btn-soft"
-              >
-                Lihat {otherTabCount} item di {tab === 'ready' ? 'Pernah Dibuat' : 'Ready di Toko'}
-              </button>
-            )}
             {(query || category !== 'Semua') && (
               <button
                 type="button"
                 onClick={() => {
                   setQuery('');
-                  updateParams(tab, 'Semua');
+                  setCategory('Semua');
                   setSort('default');
+                  setPage(1);
                 }}
                 className="btn-outline"
               >
@@ -366,72 +306,97 @@ export default function Catalog() {
               </button>
             )}
             <button type="button" onClick={() => navigate('/custom')} className="btn-primary">
-              <Layers size={16} className="text-gold-light" /> Rancang Custom Sendiri
+              <Layers size={16} className="text-gold-light" /> Coba Mode Custom
             </button>
           </div>
         </div>
-      ) : tab === 'ready' ? (
-        /* TAB 1: READY DI TOKO */
-        <section className="mt-5">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredReady.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
       ) : (
-        /* TAB 2: PERNAH DIBUAT (PRE-ORDER ±2 BULAN) */
-        <div className="mt-5 space-y-12">
-          {filteredMadeProducts.length > 0 && (
+        <div className="mt-7 space-y-12">
+          {paginatedProducts.length > 0 && (
             <section>
-              {groupedCustom.length > 0 && (
-                <div className="mb-4 flex items-center gap-2.5 border-b border-line pb-2.5">
-                  <h2 className="font-heading text-2xl font-bold text-espresso">
-                    Model Toko Pernah Dibuat
-                  </h2>
-                  <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-teak">
-                    {filteredMadeProducts.length} model
-                  </span>
-                </div>
-              )}
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredMadeProducts.map((product) => (
+              <div className="grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
+                {paginatedProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>
+
+              {/* Pagination 10 Produk per Halaman */}
+              {totalPages > 1 && (
+                <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#1B130D]/15 pt-6 sm:flex-row">
+                  <p className="text-xs text-[#1B130D]/60">
+                    Menampilkan{' '}
+                    <span className="font-semibold text-[#1B130D]">
+                      {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, filteredProducts.length)}
+                    </span>{' '}
+                    dari <span className="font-semibold text-[#1B130D]">{filteredProducts.length}</span>{' '}
+                    produk
+                  </p>
+
+                  <nav aria-label="Navigasi halaman katalog" className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      aria-label="Halaman sebelumnya"
+                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#1B130D] disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+
+                    {Array.from({ length: totalPages }).map((_, idx) => {
+                      const pageNum = idx + 1;
+                      const active = pageNum === currentPage;
+                      return (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => goToPage(pageNum)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`grid h-9 w-9 place-items-center rounded-full text-xs font-semibold transition ${
+                            active
+                              ? 'bg-[#1B130D] text-[#FAF6F0]'
+                              : 'text-[#1B130D]/70 hover:bg-[#1B130D]/10 hover:text-[#1B130D]'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      aria-label="Halaman berikutnya"
+                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#1B130D] disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </nav>
+                </div>
+              )}
             </section>
           )}
 
           {groupedCustom.length > 0 && (
-            <section>
-              <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gold/30 pb-3">
-                <div>
-                  <span className="kicker">
-                    <History size={12} className="text-gold-dark" /> Arsip Karya Custom Pelanggan
-                  </span>
-                  <h2 className="font-heading mt-1 text-2xl font-bold text-espresso sm:text-3xl">
-                    Karya <span className="italic text-teak">custom</span> yang pernah dibuat
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Klik <strong>&ldquo;Pesan Langsung&rdquo;</strong> untuk memesan model yang sama (Pre-Order ±2 bulan), atau klik ikon pengaturan untuk ubah ukuran di Studio Custom.
-                  </p>
-                </div>
-                <span className="rounded-full border border-gold/35 bg-sand/70 px-3.5 py-1 text-xs font-bold text-teak">
-                  {filteredCustom.length} karya
-                </span>
+            <section className="border-t border-[#1B130D]/15 pt-10">
+              <div className="mb-6 flex items-baseline justify-between gap-3">
+                <h2 className="text-base font-medium uppercase tracking-[0.16em] text-[#1B130D]">
+                  Karya Custom
+                </h2>
+                <span className="text-xs text-[#1B130D]/55">{filteredCustom.length} karya</span>
               </div>
 
               <div className="space-y-9">
                 {groupedCustom.map((group) => (
                   <div key={group.category}>
-                    <div className="mb-4 flex items-center justify-between gap-3 border-b border-line/80 pb-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="h-2.5 w-2.5 rotate-45 bg-gold" aria-hidden="true" />
-                        <h3 className="font-heading text-xl font-bold text-espresso">{group.category}</h3>
-                        <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-teak">
-                          {group.items.length} karya
+                    <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#1B130D]/10 pb-2">
+                      <h3 className="text-sm font-semibold text-[#1B130D]">
+                        {group.category}{' '}
+                        <span className="ml-1 font-normal text-[#1B130D]/50">
+                          ({group.items.length})
                         </span>
-                      </div>
+                      </h3>
                       <button
                         type="button"
                         onClick={() => {
@@ -440,7 +405,7 @@ export default function Catalog() {
                             'lainnya';
                           navigate('/custom', { state: { initialType: k } });
                         }}
-                        className="text-xs font-bold text-teak hover:underline sm:text-sm"
+                        className="text-xs font-medium text-[#1B130D]/75 underline underline-offset-4 hover:text-[#1B130D]"
                       >
                         + Custom {group.category}
                       </button>
@@ -463,6 +428,35 @@ export default function Catalog() {
           )}
         </div>
       )}
+
+      {/* Bagian Bawah: Ajakan Coba Mode Custom */}
+      <section className="mt-14 border-y border-[#1B130D]/15 py-9 sm:py-11">
+        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div className="max-w-xl">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A6B2F]">
+              Studio Custom Jati
+            </span>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-[#1B130D] sm:text-2xl">
+              Belum menemukan ukuran atau model yang pas?
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#1B130D]/65">
+              Coba mode custom untuk memilih jenis furnitur, mengatur ukuran sesuai ruangan, dan melihat estimasi harganya langsung.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/custom')}
+            className="group inline-flex shrink-0 items-center gap-2.5 rounded-full bg-[#1B130D] px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF6F0] transition hover:bg-[#332419]"
+          >
+            <span>Coba Mode Custom</span>
+            <ArrowRight
+              size={15}
+              className="transition-transform duration-200 group-hover:translate-x-1"
+            />
+          </button>
+        </div>
+      </section>
 
       <AnimatePresence>
         {quickOrderCustom && !isOwner && (
