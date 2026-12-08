@@ -16,7 +16,7 @@ import OrderModal from '../components/OrderModal';
 import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 12;
 
 function matchesCatalogProduct(productCategory, selectedCategory) {
   if (selectedCategory === 'Semua') return true;
