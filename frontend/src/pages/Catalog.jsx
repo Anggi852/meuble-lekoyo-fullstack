@@ -2,14 +2,10 @@ import { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import {
-  CheckCircle2,
-  Clock,
   History,
   Layers,
   Search,
   SearchX,
-  Sparkles,
-  Truck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
@@ -41,7 +37,7 @@ function matchesCustomItem(customCategory, selectedCategory) {
 }
 
 export default function Catalog() {
-  const { products, customPortfolio, openKoyoWith, isOwner, apiLoading } = useApp();
+  const { products, customPortfolio, isOwner, apiLoading } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -73,7 +69,6 @@ export default function Catalog() {
   const tab = useMemo(() => {
     if (rawTab === 'made' || rawTab === 'custom') return 'made';
     if (rawTab === 'ready' || rawTab === 'catalog') {
-      // Jika datang dari link kategori Beranda tetapi stok ready kategori tsb kosong, arahkan ke 'made' bila ada
       if (category !== 'Semua') {
         const hasInReady = readyProducts.some((p) => matchesCatalogProduct(p.category, category));
         const hasInMade =
@@ -215,73 +210,60 @@ export default function Catalog() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      {/* Header Katalog */}
-      <div className="flex flex-col justify-between gap-4 border-b border-gold/25 pb-7 md:flex-row md:items-end">
-        <div>
-          <span className="kicker">Galeri Jati Solid Jambi</span>
-          <h1 className="font-heading mt-1.5 text-4xl font-bold text-espresso">
-            Katalog <span className="italic text-teak">Meuble Le&apos;Koyo</span>
-          </h1>
-          <p className="mt-2.5 max-w-2xl text-[16.5px] text-muted">
-            Pilih barang <strong>Ready di Toko</strong> untuk langsung diantar tanpa menunggu, atau jelajahi model <strong>Pernah Dibuat</strong> untuk pesan baru (Pre-Order ±2 bulan).
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 self-start md:self-end">
-          <button
-            type="button"
-            onClick={() => navigate('/custom')}
-            className="btn-primary !min-h-[42px] text-sm"
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* Baris 1: Judul + Pencarian & Urutan */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-espresso sm:text-4xl">
+          Katalog <span className="italic text-teak">Meuble Le&apos;Koyo</span>
+        </h1>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-72">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              type="search"
+              aria-label="Cari produk"
+              placeholder="Cari furnitur jati..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-10 w-full rounded-full border border-line bg-white pl-10 pr-4 text-sm text-espresso placeholder:text-muted/75 transition focus:border-espresso focus:outline-none"
+            />
+          </div>
+
+          <select
+            aria-label="Urutkan produk"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="h-10 rounded-xl border border-line bg-white px-3.5 text-sm font-medium text-espresso transition focus:border-espresso focus:outline-none sm:w-44"
           >
-            <Layers size={15} className="text-gold-light" /> Buat Custom Baru
-          </button>
-          <button
-            type="button"
-            onClick={() => openKoyoWith('Bantu saya cari furnitur sesuai budget')}
-            className="btn-soft !min-h-[42px] text-sm"
-          >
-            <Sparkles size={15} className="text-gold-dark" /> Tanya Koyo
-          </button>
+            <option value="default">Urutan unggulan</option>
+            <option value="asc">Harga terendah</option>
+            <option value="desc">Harga tertinggi</option>
+          </select>
         </div>
       </div>
 
-      {/* 2 Tab Utama: Ready di Toko vs Pernah Dibuat */}
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role="tablist" aria-label="Pilih ketersediaan koleksi">
+      {/* Baris 2: Underline Tab (Ready di Toko vs Pernah Dibuat) */}
+      <div
+        className="mt-5 flex items-center gap-6 border-b border-line"
+        role="tablist"
+        aria-label="Pilih ketersediaan koleksi"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'ready'}
           onClick={() => setTab('ready')}
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+          className={`relative -mb-px pb-3 text-sm font-semibold transition ${
             tab === 'ready'
-              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
-              : 'border-line bg-white text-bark hover:border-gold'
+              ? 'border-b-2 border-espresso text-espresso'
+              : 'border-b-2 border-transparent text-muted hover:text-espresso'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <span
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
-                tab === 'ready' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
-              }`}
-            >
-              <CheckCircle2 size={20} />
-            </span>
-            <div>
-              <p className={`text-base font-bold ${tab === 'ready' ? 'text-gold-light' : 'text-espresso'}`}>
-                Ready di Toko
-              </p>
-              <p className={`text-xs ${tab === 'ready' ? 'text-cream/75' : 'text-muted'}`}>
-                Barang tersedia di showroom · langsung antar
-              </p>
-            </div>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
-              tab === 'ready' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
-            }`}
-          >
-            {readyProducts.length}
-          </span>
+          Ready di Toko <span className="ml-0.5 font-normal">({readyProducts.length})</span>
         </button>
 
         <button
@@ -289,115 +271,57 @@ export default function Catalog() {
           role="tab"
           aria-selected={tab === 'made'}
           onClick={() => setTab('made')}
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+          className={`relative -mb-px pb-3 text-sm font-semibold transition ${
             tab === 'made'
-              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
-              : 'border-line bg-white text-bark hover:border-gold'
+              ? 'border-b-2 border-espresso text-espresso'
+              : 'border-b-2 border-transparent text-muted hover:text-espresso'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <span
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
-                tab === 'made' ? 'bg-gold/20 text-gold-light' : 'bg-sand text-teak'
-              }`}
-            >
-              <History size={20} />
-            </span>
-            <div>
-              <p className={`text-base font-bold ${tab === 'made' ? 'text-gold-light' : 'text-espresso'}`}>
-                Pernah Dibuat
-              </p>
-              <p className={`text-xs ${tab === 'made' ? 'text-cream/75' : 'text-muted'}`}>
-                Tidak ready di toko · Pre-Order ±2 bulan
-              </p>
-            </div>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
-              tab === 'made' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
-            }`}
-          >
-            {totalMadeAll}
-          </span>
+          Pernah Dibuat <span className="ml-0.5 font-normal">({totalMadeAll})</span>
         </button>
       </div>
 
-      {/* Pencarian, Urutkan, & Filter Jenis Dinamis */}
-      <div className="luxury-panel mt-4 space-y-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gold-dark" size={19} />
-            <input
-              type="search"
-              aria-label="Cari produk"
-              placeholder="Cari meja makan, kursi, lemari, meja rias, tempat tidur, jam jati..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="field !pl-12"
-            />
-          </div>
-          <select
-            aria-label="Urutkan produk"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="field sm:!w-56"
-          >
-            <option value="default">Urutan unggulan</option>
-            <option value="asc">Harga terendah</option>
-            <option value="desc">Harga tertinggi</option>
-          </select>
+      {/* Baris 3: Kategori 1 Baris Horizontal Tanpa Kotak Pembungkus */}
+      {filterCategories.length > 1 && (
+        <div
+          className="no-scrollbar mt-4 flex items-center gap-5 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Filter jenis furnitur"
+        >
+          {filterCategories.map((cat) => {
+            const active = category.toLowerCase() === cat.toLowerCase();
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                aria-pressed={active}
+                className={`shrink-0 text-sm transition ${
+                  active
+                    ? 'rounded-full bg-espresso px-4 py-1.5 font-semibold text-cream'
+                    : 'py-1.5 font-medium text-espresso/75 hover:text-espresso'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
+      )}
 
-        {/* Filter Pil Jenis-Jenis Furnitur */}
-        {filterCategories.length > 1 && (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label="Filter jenis furnitur">
-            {filterCategories.map((cat) => {
-              const active = category.toLowerCase() === cat.toLowerCase();
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  aria-pressed={active}
-                  className={`min-h-[40px] shrink-0 rounded-full px-4 text-sm font-semibold transition ${
-                    active
-                      ? 'border border-gold/45 bg-espresso text-gold-light shadow-soft'
-                      : 'border border-line bg-white text-muted hover:border-gold hover:text-espresso'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
+      {/* Baris 4: Info Singkat Jumlah Item */}
+      <p className="mt-4 text-xs font-medium text-muted sm:text-sm" aria-live="polite">
+        Menampilkan <strong className="text-espresso">{totalShown}</strong> item di{' '}
+        <strong className="text-espresso">{tab === 'ready' ? 'Ready di Toko' : 'Pernah Dibuat'}</strong>
+        {category !== 'Semua' && (
+          <>
+            {' '}· <strong className="text-teak">{category}</strong>
+          </>
         )}
-      </div>
-
-      {/* Info Singkat Tab Aktif */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-muted" aria-live="polite">
-          Menampilkan <strong className="text-espresso">{totalShown}</strong> item di{' '}
-          <strong className="text-teak">{tab === 'ready' ? 'Ready di Toko' : 'Pernah Dibuat'}</strong>
-          {category !== 'Semua' && (
-            <>
-              {' '}· kategori <strong className="text-espresso">{category}</strong>
-            </>
-          )}
-        </p>
-
-        {tab === 'ready' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-            <Truck size={13} /> Pesan hari ini, jadwalkan pengantaran langsung
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-teak">
-            <Clock size={13} /> Dikerjakan pengrajin baru · estimasi ±2 bulan
-          </span>
-        )}
-      </div>
+      </p>
 
       {apiLoading && totalShown === 0 ? (
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="card animate-pulse overflow-hidden p-4">
               <div className="aspect-[4/3] w-full rounded-xl bg-sand" />
@@ -408,7 +332,7 @@ export default function Catalog() {
           ))}
         </div>
       ) : totalShown === 0 ? (
-        <div className="card mt-4 px-6 py-16 text-center">
+        <div className="card mt-5 px-6 py-16 text-center">
           <SearchX className="mx-auto text-gold-dark" size={42} />
           <p className="font-heading mt-4 text-2xl font-bold text-espresso">
             {tab === 'ready' ? 'Belum ada barang ready yang cocok' : 'Belum ada arsip produk yang cocok'}
@@ -448,7 +372,7 @@ export default function Catalog() {
         </div>
       ) : tab === 'ready' ? (
         /* TAB 1: READY DI TOKO */
-        <section className="mt-6">
+        <section className="mt-5">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredReady.map((product) => (
               <ProductCard key={product.id} product={product} />
@@ -457,7 +381,7 @@ export default function Catalog() {
         </section>
       ) : (
         /* TAB 2: PERNAH DIBUAT (PRE-ORDER ±2 BULAN) */
-        <div className="mt-6 space-y-12">
+        <div className="mt-5 space-y-12">
           {filteredMadeProducts.length > 0 && (
             <section>
               {groupedCustom.length > 0 && (
