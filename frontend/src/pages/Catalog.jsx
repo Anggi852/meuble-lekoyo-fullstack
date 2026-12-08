@@ -1,6 +1,6 @@
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   ChevronLeft,
@@ -181,6 +181,19 @@ export default function Catalog() {
   const [searchParams, setSearchParams] = useSearchParams();
   const topRef = useRef(null);
   const catScrollRef = useRef(null);
+  const reduceMotion = useReducedMotion();
+
+  // Bar kategori menempel tepat di bawah navbar (tinggi navbar berbeda di HP, laptop, & mode owner).
+  const [stickyTop, setStickyTop] = useState(64);
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      setStickyTop(Math.round(header.getBoundingClientRect().height));
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
 
   const category = (searchParams.get('category') || 'Semua').trim() || 'Semua';
 
@@ -341,21 +354,21 @@ export default function Catalog() {
   return (
     <div ref={topRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
       {/* Baris Atas: Judul Editorial + Cari & Urutkan Garis Tipis */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-5 border-b border-[#C69B3A]/35 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-[#1B130D] sm:text-3xl">
+          <h1 className="font-heading text-[32px] font-semibold leading-[1.05] tracking-tight text-[#1B130D] sm:text-[40px]">
             {category === 'Semua' ? 'Katalog Furnitur' : category}
           </h1>
-          <p className="mt-1 text-xs text-[#1B130D]/50">
+          <p className="mt-2 text-[13px] text-[#1B130D]/55">
             {filteredProducts.length} produk kayu jati solid
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="relative flex-1 sm:w-52">
+        <div className="flex items-center gap-5">
+          <div className="relative flex-1 sm:w-56">
             <Search
-              size={14}
-              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#1B130D]/45"
+              size={15}
+              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#C69B3A]"
             />
             <input
               type="search"
@@ -366,7 +379,7 @@ export default function Catalog() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-full border-b border-[#1B130D]/20 bg-transparent pl-6 pr-2 text-xs text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#1B130D] focus:outline-none"
+              className="h-10 w-full border-b border-[#1B130D]/20 bg-transparent pl-7 pr-2 text-[13px] text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#C69B3A] focus:outline-none"
             />
           </div>
 
@@ -377,7 +390,7 @@ export default function Catalog() {
               setSort(e.target.value);
               setPage(1);
             }}
-            className="h-9 border-b border-[#1B130D]/20 bg-transparent pr-2 text-xs font-medium text-[#1B130D] transition focus:border-[#1B130D] focus:outline-none"
+            className="h-10 border-b border-[#1B130D]/20 bg-transparent pr-2 text-[13px] font-medium text-[#1B130D] transition focus:border-[#C69B3A] focus:outline-none"
           >
             <option value="default">Urutan unggulan</option>
             <option value="asc">Harga terendah</option>
@@ -386,9 +399,12 @@ export default function Catalog() {
         </div>
       </div>
 
-      {/* Bar Kategori Ikon Tanpa Kotak Pembungkus (Garis Bawah Aktif) */}
+      {/* Bar Kategori Ikon (menempel di bawah navbar saat di-scroll) */}
       {categoryItems.length > 1 && (
-        <div className="mt-6 flex items-center gap-2 border-y border-[#1B130D]/12">
+        <div
+          style={{ top: stickyTop }}
+          className="sticky z-30 -mx-4 mt-6 flex items-center gap-2 border-y border-[#1B130D]/12 bg-[#FAF6F0]/95 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
+        >
           <button
             type="button"
             onClick={() => scrollCategories(-1)}
@@ -412,7 +428,7 @@ export default function Catalog() {
                   type="button"
                   onClick={() => setCategory(item.name)}
                   aria-pressed={active}
-                  className={`group relative flex min-w-[92px] shrink-0 flex-col items-center justify-center gap-2 px-3 py-4 text-center transition-colors duration-200 ${
+                  className={`group relative flex min-w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 px-3 py-3 text-center transition-colors duration-200 sm:min-w-[92px] sm:gap-2 sm:py-4 ${
                     active
                       ? 'text-[#1B130D]'
                       : 'text-[#1B130D]/50 hover:text-[#1B130D]'
@@ -420,7 +436,7 @@ export default function Catalog() {
                 >
                   <CategoryIcon
                     name={item.name}
-                    className={`h-6 w-6 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 ${
+                    className={`h-5 w-5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 sm:h-6 sm:w-6 ${
                       active ? 'text-[#6E3F22]' : 'text-current'
                     }`}
                   />
@@ -453,12 +469,19 @@ export default function Catalog() {
 
       {/* Grid Produk */}
       {apiLoading && totalShown === 0 ? (
-        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="animate-pulse">
-              <div className="aspect-[4/5] w-full bg-[#EFE7DB]" />
-              <div className="mt-3 h-3.5 w-3/4 bg-[#EFE7DB]" />
-              <div className="mt-2 h-3.5 w-1/3 bg-[#EFE7DB]" />
+            <div
+              key={idx}
+              className="animate-pulse overflow-hidden rounded-xl border border-[#C69B3A]/15 bg-[#1B130D]"
+            >
+              <div className="aspect-[4/5] w-full bg-[#2A1E16]" />
+              <div className="px-4 pb-4 pt-3 sm:px-[18px] sm:pb-[18px]">
+                <div className="h-2.5 w-1/3 rounded bg-[#3A2A1E]" />
+                <div className="mt-2.5 h-3.5 w-4/5 rounded bg-[#2E2118]" />
+                <div className="mt-2 h-3.5 w-3/5 rounded bg-[#2E2118]" />
+                <div className="mt-5 h-4 w-2/5 rounded bg-[#3A2A1E]" />
+              </div>
             </div>
           ))}
         </div>
@@ -493,16 +516,28 @@ export default function Catalog() {
         <div className="mt-8 space-y-14">
           {paginatedProducts.length > 0 && (
             <section>
-              <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-                {paginatedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+              {/* Kartu muncul bertahap setiap ganti kategori, urutan, atau halaman */}
+              <div
+                key={`${category}|${sort}|${currentPage}`}
+                className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5"
+              >
+                {paginatedProducts.map((product, idx) => (
+                  <motion.div
+                    key={product.id}
+                    className="h-full"
+                    initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.45, delay: Math.min(idx, 11) * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <ProductCard product={product} />
+                  </motion.div>
                 ))}
               </div>
 
               {/* Pagination 12 Produk per Halaman (4-4-4) */}
               {totalPages > 1 && (
-                <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#1B130D]/12 pt-6 sm:flex-row">
-                  <p className="text-xs text-[#1B130D]/55">
+                <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#C69B3A]/30 pt-6 sm:flex-row">
+                  <p className="text-[13px] text-[#1B130D]/55">
                     Menampilkan{' '}
                     <span className="font-medium text-[#1B130D]">
                       {startIndex + 1}–
@@ -515,13 +550,13 @@ export default function Catalog() {
                     produk
                   </p>
 
-                  <nav aria-label="Navigasi halaman katalog" className="flex items-center gap-1">
+                  <nav aria-label="Navigasi halaman katalog" className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => goToPage(currentPage - 1)}
                       disabled={currentPage === 1}
                       aria-label="Halaman sebelumnya"
-                      className="grid h-8 w-8 place-items-center text-[#1B130D] transition hover:bg-[#1B130D]/5 disabled:cursor-not-allowed disabled:opacity-30"
+                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#C69B3A] hover:text-[#6E3F22] disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -535,10 +570,10 @@ export default function Catalog() {
                           type="button"
                           onClick={() => goToPage(pageNum)}
                           aria-current={active ? 'page' : undefined}
-                          className={`grid h-8 w-8 place-items-center text-xs font-medium transition ${
+                          className={`grid h-9 w-9 place-items-center rounded-full text-[13px] font-semibold tabular-nums transition ${
                             active
-                              ? 'border-b-2 border-[#1B130D] text-[#1B130D]'
-                              : 'text-[#1B130D]/50 hover:text-[#1B130D]'
+                              ? 'bg-[#1B130D] text-[#E6C97A] shadow-[0_6px_16px_-8px_rgba(27,19,13,0.6)]'
+                              : 'text-[#1B130D]/55 hover:bg-[#1B130D]/5 hover:text-[#1B130D]'
                           }`}
                         >
                           {pageNum}
@@ -551,7 +586,7 @@ export default function Catalog() {
                       onClick={() => goToPage(currentPage + 1)}
                       disabled={currentPage === totalPages}
                       aria-label="Halaman berikutnya"
-                      className="grid h-8 w-8 place-items-center text-[#1B130D] transition hover:bg-[#1B130D]/5 disabled:cursor-not-allowed disabled:opacity-30"
+                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#C69B3A] hover:text-[#6E3F22] disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -613,16 +648,20 @@ export default function Catalog() {
       )}
 
       {/* Bagian Bawah: Ajakan Coba Mode Custom */}
-      <section className="mt-16 border-t border-[#1B130D]/12 pt-10 pb-4">
-        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+      <section className="relative mt-16 overflow-hidden rounded-2xl border border-[#C69B3A]/25 bg-[#1B130D] px-6 py-9 sm:px-10 sm:py-11">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#C69B3A]/15 blur-3xl"
+        />
+        <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div className="max-w-lg">
-            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#6E3F22]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C69B3A]">
               Studio Custom Jati
             </span>
-            <h2 className="mt-1.5 text-xl font-medium tracking-tight text-[#1B130D] sm:text-2xl">
+            <h2 className="font-heading mt-2 text-2xl font-medium leading-tight text-[#F3EBDD] sm:text-[28px]">
               Belum menemukan ukuran atau model yang pas?
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#1B130D]/60">
+            <p className="mt-2 text-sm leading-relaxed text-[#F3EBDD]/65">
               Pilih jenis furnitur, atur ukuran sesuai ruangan, dan lihat estimasi harganya langsung.
             </p>
           </div>
@@ -630,7 +669,7 @@ export default function Catalog() {
           <button
             type="button"
             onClick={() => navigate('/custom')}
-            className="group inline-flex shrink-0 items-center gap-3 bg-[#1B130D] px-6 py-3.5 text-xs font-medium uppercase tracking-[0.14em] text-[#FAF6F0] transition hover:bg-[#6E3F22]"
+            className="group inline-flex shrink-0 items-center gap-3 rounded-full bg-[#C69B3A] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1B130D] transition hover:bg-[#E6C97A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6C97A]"
           >
             <span>Coba Mode Custom</span>
             <ArrowRight
