@@ -6,12 +6,12 @@ import {
   ArrowLeft,
   ShieldCheck,
   ShieldAlert,
-  Loader2,
   KeyRound,
   LogOut,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import LogoLoader from '../components/LogoLoader';
 import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
 import { LogoMark } from '../components/Navbar';
@@ -148,7 +148,7 @@ export default function AdminLogin() {
           <div className="mt-6 flex flex-col items-center rounded-2xl border border-gold/30 bg-sand/50 p-5">
             {submitting ? (
               <div className="flex items-center gap-2 py-2 text-sm font-semibold text-espresso">
-                <Loader2 size={18} className="animate-spin text-gold-dark" /> Memverifikasi otorisasi Owner...
+                <LogoLoader size={22} /> Memverifikasi otorisasi Owner...
               </div>
             ) : (
               <GoogleLogin

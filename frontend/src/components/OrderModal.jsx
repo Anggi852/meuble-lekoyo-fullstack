@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
-import { Loader2, MapPin, Ruler, ShieldCheck, ShoppingBag, X } from 'lucide-react';
+import { MapPin, Ruler, ShieldCheck, ShoppingBag, X } from 'lucide-react';
 import Modal from './Modal';
+import LogoLoader from './LogoLoader';
 import { formatRupiah } from '../utils/format';
 import { getPrimaryImage } from '../utils/image';
 import { ID_PHONE_REGEX, normalizePhone } from '../utils/phone';
@@ -249,7 +250,7 @@ export default function OrderModal({ product, customItem, onClose }) {
               disabled={locating || submitting}
               className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-sand px-2.5 py-1 text-xs font-semibold text-teak transition hover:bg-gold/20 disabled:opacity-60"
             >
-              {locating ? <Loader2 size={13} className="animate-spin" /> : <MapPin size={13} />}
+              {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
               {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai Lokasi GPS'}
             </button>
           </div>
@@ -358,7 +359,7 @@ export default function OrderModal({ product, customItem, onClose }) {
         <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-65">
           {submitting ? (
             <>
-              <Loader2 size={18} className="animate-spin text-gold-light" /> Mengirim pesanan...
+              <LogoLoader size={18} /> Mengirim pesanan...
             </>
           ) : (
             <>

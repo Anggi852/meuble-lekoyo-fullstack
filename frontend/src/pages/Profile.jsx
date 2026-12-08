@@ -6,7 +6,6 @@ import * as yup from 'yup';
 import { toast } from 'sonner';
 import {
   CheckCircle2,
-  Loader2,
   MapPin,
   Package,
   Save,
@@ -14,6 +13,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import LogoLoader from '../components/LogoLoader';
 import { useApp } from '../context/AppContext';
 import { extractApiError } from '../services/api';
 import { ID_PHONE_REGEX, normalizePhone } from '../utils/phone';
@@ -210,7 +210,7 @@ export default function Profile() {
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="card space-y-5 p-6">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted">
-              <Loader2 size={18} className="animate-spin text-teak" /> Memuat profil...
+              <LogoLoader size={28} /> Memuat profil...
             </div>
           ) : (
             <>
@@ -253,7 +253,7 @@ export default function Profile() {
                     disabled={locating || saving}
                     className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-sand px-2.5 py-1 text-xs font-semibold text-teak transition hover:bg-gold/20 disabled:opacity-60"
                   >
-                    {locating ? <Loader2 size={13} className="animate-spin" /> : <MapPin size={13} />}
+                    {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
                     {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai Lokasi GPS'}
                   </button>
                 </div>
@@ -292,7 +292,7 @@ export default function Profile() {
                 <button type="submit" disabled={saving} className="btn-primary disabled:opacity-60">
                   {saving ? (
                     <>
-                      <Loader2 size={16} className="animate-spin text-gold-light" /> Menyimpan...
+                      <LogoLoader size={16} /> Menyimpan...
                     </>
                   ) : (
                     <>

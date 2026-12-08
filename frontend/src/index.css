@@ -158,3 +158,16 @@ details > summary::-webkit-details-marker { display: none; }
 @media (hover: none) {
   .card-alive:hover { transform: none !important; }
 }
+
+/* Loading berbentuk logo Le'Koyo (pengganti lingkaran berputar) — lihat components/LogoLoader.jsx */
+.lk-loader__base { fill: none; opacity: 0.25; }
+.lk-loader__run { fill: none; stroke-linecap: round; stroke-dasharray: 22 78; animation: lk-loader-run 1.6s linear infinite; }
+.lk-loader__run--inner { animation-delay: -0.8s; }
+.lk-loader__mark { animation: lk-loader-breath 1.6s ease-in-out infinite; }
+@keyframes lk-loader-run { to { stroke-dashoffset: -100; } }
+@keyframes lk-loader-breath { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lk-loader__run { animation: none; opacity: 0; }
+  .lk-loader__base { opacity: 1; }
+  .lk-loader__mark { animation: none; opacity: 1; }
+}

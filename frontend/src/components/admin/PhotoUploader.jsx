@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ImagePlus, Star, X, Loader2 } from 'lucide-react';
+import { ImagePlus, Star, X } from 'lucide-react';
+import LogoLoader from '../LogoLoader';
 import { toast } from 'sonner';
 import { ANGLE_PRESETS, compressImageFile } from '../../utils/image';
 
@@ -130,7 +131,7 @@ export default function PhotoUploader({ value = [], onChange, max = 4 }) {
           }`}
         >
           {busy ? (
-            <Loader2 size={22} className="animate-spin text-teak" />
+            <LogoLoader size={28} label="Mengunggah foto" />
           ) : (
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-teak shadow-soft">
               <ImagePlus size={20} />
