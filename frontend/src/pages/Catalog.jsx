@@ -40,14 +40,13 @@ function matchesCustomItem(customCategory, selectedCategory) {
   return false;
 }
 
-// Ikon line-art furnitur jati kustom untuk tiap kategori
-function CategoryIcon({ name, className = 'h-7 w-7' }) {
+function CategoryIcon({ name, className = 'h-6 w-6' }) {
   const key = String(name || '').trim().toLowerCase();
   const common = {
     viewBox: '0 0 32 32',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: '1.5',
+    strokeWidth: '1.35',
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     className,
@@ -57,10 +56,10 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
   if (key === 'semua') {
     return (
       <svg {...common}>
-        <rect x="5" y="5" width="9" height="9" rx="2" />
-        <rect x="18" y="5" width="9" height="9" rx="2" />
-        <rect x="5" y="18" width="9" height="9" rx="2" />
-        <rect x="18" y="18" width="9" height="9" rx="2" />
+        <rect x="5" y="5" width="9" height="9" />
+        <rect x="18" y="5" width="9" height="9" />
+        <rect x="5" y="18" width="9" height="9" />
+        <rect x="18" y="18" width="9" height="9" />
       </svg>
     );
   }
@@ -89,7 +88,7 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
   if (key.includes('meja')) {
     return (
       <svg {...common}>
-        <rect x="4" y="10" width="24" height="4" rx="1" />
+        <rect x="4" y="10" width="24" height="4" />
         <path d="M6 14v12M26 14v12" />
         <rect x="17" y="14" width="7" height="7" />
         <path d="M20 17.5h1" />
@@ -100,7 +99,7 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
   if (key.includes('lemari')) {
     return (
       <svg {...common}>
-        <rect x="6" y="4" width="20" height="22" rx="1.5" />
+        <rect x="6" y="4" width="20" height="22" />
         <path d="M16 4v22M13 14v3M19 14v3M8 26v2M24 26v2" />
       </svg>
     );
@@ -121,8 +120,8 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
       <svg {...common}>
         <path d="M5 10v16M27 14v12M5 20h22" />
         <path d="M5 14h22v6H5z" />
-        <rect x="8" y="10.5" width="6" height="3.5" rx="1" />
-        <rect x="16" y="10.5" width="6" height="3.5" rx="1" />
+        <rect x="8" y="10.5" width="6" height="3.5" />
+        <rect x="16" y="10.5" width="6" height="3.5" />
       </svg>
     );
   }
@@ -130,9 +129,9 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
   if (key.includes('pintu')) {
     return (
       <svg {...common}>
-        <rect x="8" y="4" width="16" height="24" rx="1" />
-        <rect x="11" y="7.5" width="10" height="6.5" rx="0.5" />
-        <rect x="11" y="17" width="10" height="7.5" rx="0.5" />
+        <rect x="8" y="4" width="16" height="24" />
+        <rect x="11" y="7.5" width="10" height="6.5" />
+        <rect x="11" y="17" width="10" height="7.5" />
         <circle cx="21" cy="15.5" r="0.8" fill="currentColor" />
       </svg>
     );
@@ -151,7 +150,7 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
   if (key.includes('buffet') || key.includes('bufet') || key.includes('tv')) {
     return (
       <svg {...common}>
-        <rect x="4" y="11" width="24" height="12" rx="1.5" />
+        <rect x="4" y="11" width="24" height="12" />
         <path d="M12 11v12M20 11v12M12 17h8M7 23v3M25 23v3" />
         <path d="M8 16v2M24 16v2" />
       </svg>
@@ -170,7 +169,7 @@ function CategoryIcon({ name, className = 'h-7 w-7' }) {
 
   return (
     <svg {...common}>
-      <rect x="6" y="7" width="20" height="18" rx="2" />
+      <rect x="6" y="7" width="20" height="18" />
       <path d="M6 14h20M16 14v11" />
     </svg>
   );
@@ -200,7 +199,6 @@ export default function Catalog() {
     [customPortfolio],
   );
 
-  // Kumpulkan kategori + jumlah item
   const categoryItems = useMemo(() => {
     const productOrder = defaultCatalogCategories.filter((c) => c !== 'Semua');
     const customOrder = CUSTOM_CATEGORIES.filter((c) => c !== 'Semua');
@@ -265,7 +263,6 @@ export default function Catalog() {
     catScrollRef.current.scrollBy({ left: dir * 320, behavior: 'smooth' });
   };
 
-  // Semua produk dalam satu daftar (default: ready tampil di atas)
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = safeProducts.filter((p) => {
@@ -289,7 +286,6 @@ export default function Catalog() {
     });
   }, [safeProducts, category, query, sort]);
 
-  // Pagination: 12 produk per halaman (4-4-4)
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -343,25 +339,23 @@ export default function Catalog() {
   };
 
   return (
-    <div ref={topRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Baris Atas: Judul Katalog (Kiri) + Cari & Urutkan (Kanan) */}
+    <div ref={topRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
+      {/* Baris Atas: Judul Editorial + Cari & Urutkan Garis Tipis */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#1B130D] sm:text-3xl">
-            Katalog Furnitur
+          <h1 className="text-2xl font-medium tracking-tight text-[#1B130D] sm:text-3xl">
+            {category === 'Semua' ? 'Katalog Furnitur' : category}
           </h1>
-          <p className="mt-0.5 text-xs text-[#1B130D]/55">
-            {category === 'Semua'
-              ? `${filteredProducts.length} koleksi kayu jati solid`
-              : `${filteredProducts.length} item pada kategori ${category}`}
+          <p className="mt-1 text-xs text-[#1B130D]/50">
+            {filteredProducts.length} produk kayu jati solid
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 sm:w-56">
+        <div className="flex items-center gap-4">
+          <div className="relative flex-1 sm:w-52">
             <Search
               size={14}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#1B130D]/45"
+              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#1B130D]/45"
             />
             <input
               type="search"
@@ -372,7 +366,7 @@ export default function Catalog() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-full rounded-full border border-[#1B130D]/15 bg-white/80 pl-8 pr-3.5 text-xs text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#1B130D] focus:bg-white focus:outline-none"
+              className="h-9 w-full border-b border-[#1B130D]/20 bg-transparent pl-6 pr-2 text-xs text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#1B130D] focus:outline-none"
             />
           </div>
 
@@ -383,7 +377,7 @@ export default function Catalog() {
               setSort(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-full border border-[#1B130D]/15 bg-white/80 px-3.5 text-xs font-medium text-[#1B130D] transition focus:border-[#1B130D] focus:bg-white focus:outline-none"
+            className="h-9 border-b border-[#1B130D]/20 bg-transparent pr-2 text-xs font-medium text-[#1B130D] transition focus:border-[#1B130D] focus:outline-none"
           >
             <option value="default">Urutan unggulan</option>
             <option value="asc">Harga terendah</option>
@@ -392,14 +386,14 @@ export default function Catalog() {
         </div>
       </div>
 
-      {/* Bar Kategori Ikon Line-Art Modern (Versi Meuble Le'Koyo) */}
+      {/* Bar Kategori Ikon Tanpa Kotak Pembungkus (Garis Bawah Aktif) */}
       {categoryItems.length > 1 && (
-        <div className="relative mt-6 border-y border-[#1B130D]/10 py-4">
+        <div className="mt-6 flex items-center gap-2 border-y border-[#1B130D]/12">
           <button
             type="button"
             onClick={() => scrollCategories(-1)}
             aria-label="Geser kategori ke kiri"
-            className="absolute -left-3 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-[#1B130D]/15 bg-[#FAF6F0]/95 text-[#1B130D] shadow-sm backdrop-blur-sm transition hover:border-[#1B130D] hover:bg-white lg:grid"
+            className="hidden h-8 w-8 shrink-0 place-items-center text-[#1B130D]/45 transition hover:text-[#1B130D] lg:grid"
           >
             <ChevronLeft size={16} />
           </button>
@@ -408,7 +402,7 @@ export default function Catalog() {
             ref={catScrollRef}
             role="group"
             aria-label="Pilih kategori furnitur"
-            className="no-scrollbar flex items-stretch gap-2.5 overflow-x-auto px-0.5 py-1"
+            className="no-scrollbar flex flex-1 items-stretch gap-1 overflow-x-auto"
           >
             {categoryItems.map((item) => {
               const active = category.toLowerCase() === item.name.toLowerCase();
@@ -418,21 +412,29 @@ export default function Catalog() {
                   type="button"
                   onClick={() => setCategory(item.name)}
                   aria-pressed={active}
-                  className={`group flex w-[104px] shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border px-2.5 py-3 text-center transition-all duration-300 ease-out hover:-translate-y-0.5 ${
+                  className={`group relative flex min-w-[92px] shrink-0 flex-col items-center justify-center gap-2 px-3 py-4 text-center transition-colors duration-200 ${
                     active
-                      ? 'border-[#1B130D] bg-[#1B130D] text-[#FAF6F0] shadow-[0_10px_24px_-10px_rgba(27,19,13,0.45)]'
-                      : 'border-[#1B130D]/10 bg-white/65 text-[#1B130D]/80 hover:border-[#6E3F22]/40 hover:bg-white hover:text-[#1B130D] hover:shadow-[0_8px_20px_-12px_rgba(27,19,13,0.2)]'
+                      ? 'text-[#1B130D]'
+                      : 'text-[#1B130D]/50 hover:text-[#1B130D]'
                   }`}
                 >
                   <CategoryIcon
                     name={item.name}
-                    className={`h-7 w-7 transition-transform duration-300 ease-out group-hover:scale-110 ${
-                      active ? 'text-[#E6C97A]' : 'text-[#1B130D]/75 group-hover:text-[#6E3F22]'
+                    className={`h-6 w-6 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 ${
+                      active ? 'text-[#6E3F22]' : 'text-current'
                     }`}
                   />
-                  <span className="line-clamp-2 text-[11px] font-medium leading-tight tracking-wide">
+                  <span className="whitespace-nowrap text-[11px] font-medium tracking-wide">
                     {item.name}
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-3 bottom-0 h-[2px] transition-all duration-300 ${
+                      active
+                        ? 'bg-[#1B130D] opacity-100'
+                        : 'bg-[#1B130D]/25 opacity-0 group-hover:opacity-100'
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -442,7 +444,7 @@ export default function Catalog() {
             type="button"
             onClick={() => scrollCategories(1)}
             aria-label="Geser kategori ke kanan"
-            className="absolute -right-3 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-[#1B130D]/15 bg-[#FAF6F0]/95 text-[#1B130D] shadow-sm backdrop-blur-sm transition hover:border-[#1B130D] hover:bg-white lg:grid"
+            className="hidden h-8 w-8 shrink-0 place-items-center text-[#1B130D]/45 transition hover:text-[#1B130D] lg:grid"
           >
             <ChevronRight size={16} />
           </button>
@@ -451,23 +453,20 @@ export default function Catalog() {
 
       {/* Grid Produk */}
       {apiLoading && totalShown === 0 ? (
-        <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="animate-pulse">
-              <div className="aspect-[4/5] w-full rounded-2xl bg-[#EFE7DB]" />
-              <div className="mt-3 h-4 w-3/4 rounded bg-[#EFE7DB]" />
-              <div className="mt-2.5 flex justify-between">
-                <div className="h-6 w-20 rounded-full bg-[#EFE7DB]" />
-                <div className="h-4 w-24 rounded bg-[#EFE7DB]" />
-              </div>
+              <div className="aspect-[4/5] w-full bg-[#EFE7DB]" />
+              <div className="mt-3 h-3.5 w-3/4 bg-[#EFE7DB]" />
+              <div className="mt-2 h-3.5 w-1/3 bg-[#EFE7DB]" />
             </div>
           ))}
         </div>
       ) : totalShown === 0 ? (
-        <div className="mt-10 px-6 py-16 text-center">
-          <SearchX className="mx-auto text-[#1B130D]/35" size={36} strokeWidth={1.5} />
-          <p className="mt-4 text-lg font-medium text-[#1B130D]">Produk tidak ditemukan</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-[#1B130D]/60">
+        <div className="mt-12 px-6 py-16 text-center">
+          <SearchX className="mx-auto text-[#1B130D]/35" size={34} strokeWidth={1.35} />
+          <p className="mt-4 text-base font-medium text-[#1B130D]">Produk tidak ditemukan</p>
+          <p className="mx-auto mt-1 max-w-md text-xs text-[#1B130D]/60">
             Coba kata kunci lain atau rancang ukuran sendiri di Studio Custom.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -486,15 +485,15 @@ export default function Catalog() {
               </button>
             )}
             <button type="button" onClick={() => navigate('/custom')} className="btn-primary">
-              <Layers size={16} className="text-gold-light" /> Coba Mode Custom
+              <Layers size={15} className="text-gold-light" /> Coba Mode Custom
             </button>
           </div>
         </div>
       ) : (
-        <div className="mt-7 space-y-14">
+        <div className="mt-8 space-y-14">
           {paginatedProducts.length > 0 && (
             <section>
-              <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
                 {paginatedProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
@@ -502,27 +501,27 @@ export default function Catalog() {
 
               {/* Pagination 12 Produk per Halaman (4-4-4) */}
               {totalPages > 1 && (
-                <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#1B130D]/12 pt-6 sm:flex-row">
-                  <p className="text-xs text-[#1B130D]/60">
+                <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#1B130D]/12 pt-6 sm:flex-row">
+                  <p className="text-xs text-[#1B130D]/55">
                     Menampilkan{' '}
-                    <span className="font-semibold text-[#1B130D]">
+                    <span className="font-medium text-[#1B130D]">
                       {startIndex + 1}–
                       {Math.min(startIndex + ITEMS_PER_PAGE, filteredProducts.length)}
                     </span>{' '}
                     dari{' '}
-                    <span className="font-semibold text-[#1B130D]">
+                    <span className="font-medium text-[#1B130D]">
                       {filteredProducts.length}
                     </span>{' '}
                     produk
                   </p>
 
-                  <nav aria-label="Navigasi halaman katalog" className="flex items-center gap-1.5">
+                  <nav aria-label="Navigasi halaman katalog" className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => goToPage(currentPage - 1)}
                       disabled={currentPage === 1}
                       aria-label="Halaman sebelumnya"
-                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#1B130D] disabled:cursor-not-allowed disabled:opacity-30"
+                      className="grid h-8 w-8 place-items-center text-[#1B130D] transition hover:bg-[#1B130D]/5 disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -536,10 +535,10 @@ export default function Catalog() {
                           type="button"
                           onClick={() => goToPage(pageNum)}
                           aria-current={active ? 'page' : undefined}
-                          className={`grid h-9 w-9 place-items-center rounded-full text-xs font-semibold transition ${
+                          className={`grid h-8 w-8 place-items-center text-xs font-medium transition ${
                             active
-                              ? 'bg-[#1B130D] text-[#FAF6F0]'
-                              : 'text-[#1B130D]/70 hover:bg-[#1B130D]/10 hover:text-[#1B130D]'
+                              ? 'border-b-2 border-[#1B130D] text-[#1B130D]'
+                              : 'text-[#1B130D]/50 hover:text-[#1B130D]'
                           }`}
                         >
                           {pageNum}
@@ -552,7 +551,7 @@ export default function Catalog() {
                       onClick={() => goToPage(currentPage + 1)}
                       disabled={currentPage === totalPages}
                       aria-label="Halaman berikutnya"
-                      className="grid h-9 w-9 place-items-center rounded-full border border-[#1B130D]/15 text-[#1B130D] transition hover:border-[#1B130D] disabled:cursor-not-allowed disabled:opacity-30"
+                      className="grid h-8 w-8 place-items-center text-[#1B130D] transition hover:bg-[#1B130D]/5 disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -565,19 +564,19 @@ export default function Catalog() {
           {groupedCustom.length > 0 && (
             <section className="border-t border-[#1B130D]/12 pt-10">
               <div className="mb-6 flex items-baseline justify-between gap-3">
-                <h2 className="text-xl font-semibold tracking-tight text-[#1B130D]">
+                <h2 className="text-lg font-medium tracking-tight text-[#1B130D]">
                   Karya Custom
                 </h2>
-                <span className="text-xs text-[#1B130D]/55">{filteredCustom.length} karya</span>
+                <span className="text-xs text-[#1B130D]/50">{filteredCustom.length} karya</span>
               </div>
 
               <div className="space-y-9">
                 {groupedCustom.map((group) => (
                   <div key={group.category}>
                     <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#1B130D]/10 pb-2">
-                      <h3 className="text-sm font-semibold text-[#1B130D]">
+                      <h3 className="text-sm font-medium text-[#1B130D]">
                         {group.category}{' '}
-                        <span className="ml-1 font-normal text-[#1B130D]/50">
+                        <span className="ml-1 font-normal text-[#1B130D]/45">
                           ({group.items.length})
                         </span>
                       </h3>
@@ -614,28 +613,28 @@ export default function Catalog() {
       )}
 
       {/* Bagian Bawah: Ajakan Coba Mode Custom */}
-      <section className="mt-14 border-y border-[#1B130D]/12 py-9 sm:py-11">
+      <section className="mt-16 border-t border-[#1B130D]/12 pt-10 pb-4">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="max-w-xl">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6E3F22]">
+          <div className="max-w-lg">
+            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#6E3F22]">
               Studio Custom Jati
             </span>
-            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-[#1B130D] sm:text-2xl">
+            <h2 className="mt-1.5 text-xl font-medium tracking-tight text-[#1B130D] sm:text-2xl">
               Belum menemukan ukuran atau model yang pas?
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#1B130D]/65">
-              Coba mode custom untuk memilih jenis furnitur, mengatur ukuran sesuai ruangan, dan melihat estimasi harganya langsung.
+            <p className="mt-1.5 text-sm leading-relaxed text-[#1B130D]/60">
+              Pilih jenis furnitur, atur ukuran sesuai ruangan, dan lihat estimasi harganya langsung.
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => navigate('/custom')}
-            className="group inline-flex shrink-0 items-center gap-2.5 rounded-full bg-[#1B130D] px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF6F0] transition hover:bg-[#6E3F22]"
+            className="group inline-flex shrink-0 items-center gap-3 bg-[#1B130D] px-6 py-3.5 text-xs font-medium uppercase tracking-[0.14em] text-[#FAF6F0] transition hover:bg-[#6E3F22]"
           >
             <span>Coba Mode Custom</span>
             <ArrowRight
-              size={15}
+              size={14}
               className="transition-transform duration-200 group-hover:translate-x-1"
             />
           </button>
