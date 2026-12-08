@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HERO_ROOMS, ROOM_VIEWBOX } from '../data/heroPanoramaHotspots';
-
-const PLASTER_GRAIN_SVG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E\")";
+import { HERO_ROOMS } from '../data/heroPanoramaHotspots';
 
 const MOBILE_SHORT_LABELS = {
   'ruang-tamu': 'Tamu',
@@ -20,6 +17,99 @@ const formatRupiah = (value) => {
     maximumFractionDigits: 0,
   }).format(value);
 };
+
+// Gerak kamera seperti video arsitektur: diam di tiap ruangan (1 slide = 1 layar penuh),
+// lalu meluncur mulus ke ruangan berikutnya.
+const CAMERA_DWELL = 1; // porsi scroll untuk "diam" per ruangan, relatif ke porsi perpindahan (1)
+// Kamera mengejar posisi scroll dengan halus, berbasis waktu (sama di monitor 60/120/144 Hz)
+const CAMERA_FOLLOW_PER_SEC = 5.5; // makin kecil makin lembut/lambat
+const CAMERA_MAX_SPEED = 2.4; // batas kecepatan kamera, dalam "lebar layar per detik"
+// Snap halus: kalau scroll berhenti di tengah perpindahan, meluncur ke ruangan terdekat
+const SNAP_IDLE_MS = 160;
+
+const easeInOutCubic = (t) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+const buildCameraPath = (roomEls, viewW, maxShift, trackEl) => {
+  const n = roomEls.length;
+  if (n === 0 || maxShift <= 0) return null;
+  // posisi pecahan (bukan offsetLeft yang dibulatkan) supaya tidak ada irisan 1px ruangan sebelah
+  const trackLeft = trackEl ? trackEl.getBoundingClientRect().left : 0;
+
+  // Saat "diam", kamera hanya boleh berada di dalam satu ruangan: dari tepi kiri ruangan
+  // sampai tepi kanannya pas di tepi layar. Panel ruangan minimal selebar layar, jadi
+  // ruangan tetangga tidak pernah ikut terlihat. Di layar lebar rentangnya 0 (diam penuh);
+  // di HP (foto lebih lebar dari layar) kamera menyusuri ruangan itu dulu.
+  const clampX = (x) => Math.min(maxShift, Math.max(0, x));
+  const dwell = roomEls.map((el, i) => {
+    if (!el) {
+      const x = (maxShift * i) / Math.max(1, n - 1);
+      return [x, x];
+    }
+    // panel berikutnya menimpa 1px (-ml-px), jadi kolom terakhir panel ini tidak dihitung
+    const overlap = i < n - 1 ? 1 : 0;
+    const rect = el.getBoundingClientRect();
+    const left = rect.left - trackLeft;
+    const start = clampX(left);
+    const end = clampX(left + rect.width - overlap - viewW);
+    return [start, Math.max(start, end)];
+  });
+
+  const segments = [];
+  dwell.forEach(([a, b], i) => {
+    segments.push({ x0: a, x1: b, w: CAMERA_DWELL, ease: false });
+    if (i < n - 1) segments.push({ x0: b, x1: dwell[i + 1][0], w: 1, ease: true });
+  });
+  const total = segments.reduce((sum, s) => sum + s.w, 0);
+
+  // Rentang progress scroll tempat kamera "diam" di tiap ruangan
+  const restRanges = [];
+  let acc = 0;
+  segments.forEach((seg) => {
+    if (!seg.ease) restRanges.push([acc / total, (acc + seg.w) / total]);
+    acc += seg.w;
+  });
+
+  return {
+    // Progress terdekat yang menampilkan 1 ruangan penuh (untuk snap saat scroll berhenti).
+    // Condong ke arah scroll: cukup lewat 30% perpindahan untuk lanjut ke ruangan berikutnya.
+    nearestRest(progress, direction = 0) {
+      for (let i = 0; i < restRanges.length; i++) {
+        const [a, b] = restRanges[i];
+        if (progress >= a && progress <= b) return progress;
+        const next = restRanges[i + 1];
+        if (next && progress > b && progress < next[0]) {
+          const f = (progress - b) / (next[0] - b);
+          const threshold = direction > 0 ? 0.3 : direction < 0 ? 0.7 : 0.5;
+          return f >= threshold ? next[0] : b;
+        }
+      }
+      return Math.min(1, Math.max(0, progress));
+    },
+    xAt(progress) {
+      let t = Math.min(1, Math.max(0, progress)) * total;
+      for (const seg of segments) {
+        if (t <= seg.w) {
+          const f = t / seg.w;
+          return seg.x0 + (seg.x1 - seg.x0) * (seg.ease ? easeInOutCubic(f) : f);
+        }
+        t -= seg.w;
+      }
+      return segments[segments.length - 1].x1;
+    },
+    progressOfRoom(i) {
+      if (i <= 0) return 0;
+      if (i >= n - 1) return 1;
+      const before = segments.slice(0, 2 * i).reduce((sum, s) => sum + s.w, 0);
+      return (before + CAMERA_DWELL / 2) / total;
+    },
+  };
+};
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  !!window.matchMedia &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const detectTouchDevice = () => {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -56,7 +146,9 @@ export default function HeroPanorama({ products = [] }) {
     currentX: 0,
     targetX: 0,
     maxShift: 0,
+    lastTime: 0,
   });
+  const [reducedMotion] = useState(prefersReducedMotion);
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: none) and (pointer: coarse)');
@@ -164,9 +256,30 @@ export default function HeroPanorama({ products = [] }) {
     const track = trackRef.current;
     if (!panView || !track) return 0;
 
-    const maxShift = Math.max(0, track.scrollWidth - panView.clientWidth);
+    // ukuran pecahan (bukan scrollWidth/clientWidth yang dibulatkan) agar slide pas 1 layar
+    const maxShift = Math.max(
+      0,
+      track.getBoundingClientRect().width - panView.getBoundingClientRect().width
+    );
     animState.current.maxShift = maxShift;
     return maxShift;
+  }, []);
+
+  // Jalur kamera hanya dihitung ulang saat ukuran berubah (bukan tiap frame) supaya ringan
+  const cameraPathCacheRef = useRef({ key: '', path: null });
+  const getCameraPath = useCallback((viewW, maxShift) => {
+    const key = `${Math.round(viewW * 100)}|${Math.round(maxShift * 100)}`;
+    const cache = cameraPathCacheRef.current;
+    if (cache.key !== key || !cache.path) {
+      cache.key = key;
+      cache.path = buildCameraPath(
+        roomRefs.current.slice(0, HERO_ROOMS.length),
+        viewW,
+        maxShift,
+        trackRef.current
+      );
+    }
+    return cache.path;
   }, []);
 
   useEffect(() => {
@@ -208,8 +321,10 @@ export default function HeroPanorama({ products = [] }) {
   // Loop animasi kamera sticky vertical scroll (desktop & HP sama-sama selesaikan 4 ruangan dulu)
   useEffect(() => {
     let rafId;
+    const anim = animState.current;
+    anim.lastTime = 0;
 
-    const tick = () => {
+    const tick = (now) => {
       const wrapper = wrapperRef.current;
       const sticky = stickyRef.current;
       const panView = panViewportRef.current;
@@ -226,16 +341,30 @@ export default function HeroPanorama({ products = [] }) {
       const rect = wrapper.getBoundingClientRect();
       const scrollable = Math.max(1, wrapper.offsetHeight - sticky.clientHeight);
       const rawProgress = Math.min(1, Math.max(0, -rect.top / scrollable));
-      state.targetX = rawProgress * maxShift;
+      const viewW = panView.getBoundingClientRect().width;
+      const path = getCameraPath(viewW, maxShift);
+      state.targetX = path ? path.xAt(rawProgress) : rawProgress * maxShift;
       syncProgressBar(rawProgress);
 
-      const ease = isPortraitMobile ? 0.16 : 0.12;
-      state.currentX += (state.targetX - state.currentX) * ease;
-      if (Math.abs(state.targetX - state.currentX) < 0.25) {
+      // Kamera mengejar target berbasis waktu (sama halusnya di monitor 60/120/144 Hz)
+      // dengan batas kecepatan, jadi scroll cepat tidak membuat gambar melompat-lompat.
+      const dt = state.lastTime ? Math.min(0.05, Math.max(0, (now - state.lastTime) / 1000)) : 1 / 60;
+      state.lastTime = now;
+      const diff = state.targetX - state.currentX;
+      if (Math.abs(diff) < 0.25) {
         state.currentX = state.targetX;
+      } else {
+        const followRate = isPortraitMobile ? CAMERA_FOLLOW_PER_SEC * 1.3 : CAMERA_FOLLOW_PER_SEC;
+        let step = diff * (1 - Math.exp(-followRate * dt));
+        const maxStep = CAMERA_MAX_SPEED * viewW * dt;
+        if (Math.abs(step) > maxStep) step = Math.sign(step) * maxStep;
+        state.currentX += step;
       }
 
-      track.style.transform = `translate3d(${-state.currentX}px, 0, 0)`;
+      if (state.renderedX !== state.currentX) {
+        track.style.transform = `translate3d(${-state.currentX}px, 0, 0)`;
+        state.renderedX = state.currentX;
+      }
 
       if (maxShift > 0) {
         const viewCenter = state.currentX + panView.clientWidth / 2;
@@ -259,32 +388,88 @@ export default function HeroPanorama({ products = [] }) {
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPortraitMobile, recalcBounds, syncProgressBar]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      anim.lastTime = 0;
+    };
+  }, [isPortraitMobile, recalcBounds, syncProgressBar, getCameraPath]);
 
-  const getRoomShiftPx = useCallback(
-    (roomIndex) => {
+  // Snap halus: saat scroll berhenti di tengah perpindahan ruangan, halaman meluncur ke
+  // ruangan terdekat (condong ke arah scroll), jadi tampilan selalu berakhir di 1 slide penuh.
+  useEffect(() => {
+    let timer = 0;
+    let pressed = false;
+    let lastY = window.scrollY;
+    let direction = 0;
+
+    const trySnap = () => {
+      if (pressed) return;
+      const wrapper = wrapperRef.current;
+      const sticky = stickyRef.current;
       const panView = panViewportRef.current;
-      const roomEl = roomRefs.current[roomIndex];
-      const maxShift = recalcBounds();
-      if (!panView || !roomEl || maxShift === 0) return 0;
+      if (!wrapper || !sticky || !panView) return;
 
-      if (roomIndex === 0) return 0;
-      if (roomIndex === HERO_ROOMS.length - 1) return maxShift;
+      const scrollable = Math.max(1, wrapper.offsetHeight - sticky.clientHeight);
+      const progress = -wrapper.getBoundingClientRect().top / scrollable;
+      if (progress <= 0.002 || progress >= 0.998) return; // di luar galeri / di ujung
 
-      const roomCenter = roomEl.offsetLeft + roomEl.offsetWidth / 2;
-      return Math.min(maxShift, Math.max(0, roomCenter - panView.clientWidth / 2));
-    },
-    [recalcBounds]
-  );
+      const path = getCameraPath(panView.getBoundingClientRect().width, recalcBounds());
+      if (!path) return;
+      const target = path.nearestRest(progress, direction);
+      const deltaPx = (target - progress) * scrollable;
+      if (Math.abs(deltaPx) < 2) return;
+
+      window.scrollTo({
+        top: window.scrollY + deltaPx,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    };
+
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(trySnap, SNAP_IDLE_MS);
+    };
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y !== lastY) direction = y > lastY ? 1 : -1;
+      lastY = y;
+      schedule();
+    };
+    const onPress = () => {
+      pressed = true;
+      window.clearTimeout(timer);
+    };
+    const onRelease = () => {
+      pressed = false;
+      schedule();
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('touchstart', onPress, { passive: true });
+    window.addEventListener('touchend', onRelease, { passive: true });
+    window.addEventListener('touchcancel', onRelease, { passive: true });
+    window.addEventListener('mousedown', onPress, { passive: true });
+    window.addEventListener('mouseup', onRelease, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('touchstart', onPress);
+      window.removeEventListener('touchend', onRelease);
+      window.removeEventListener('touchcancel', onRelease);
+      window.removeEventListener('mousedown', onPress);
+      window.removeEventListener('mouseup', onRelease);
+    };
+  }, [getCameraPath, recalcBounds, reducedMotion]);
 
   const scrollToRoom = (roomIndex) => {
     setTouchSelectedId(null);
-    const targetShift = getRoomShiftPx(roomIndex);
-    const maxShift = animState.current.maxShift;
+    const maxShift = recalcBounds();
+    const panView = panViewportRef.current;
 
-    if (!wrapperRef.current || !stickyRef.current || maxShift <= 0) return;
-    const progress = targetShift / maxShift;
+    if (!wrapperRef.current || !stickyRef.current || !panView || maxShift <= 0) return;
+    const path = getCameraPath(panView.getBoundingClientRect().width, maxShift);
+    if (!path) return;
+    const progress = path.progressOfRoom(roomIndex);
     const wrapperTop =
       wrapperRef.current.getBoundingClientRect().top + window.scrollY;
     const scrollable = Math.max(
@@ -342,8 +527,9 @@ export default function HeroPanorama({ products = [] }) {
     <section
       id="hero-panorama"
       ref={wrapperRef}
-      className="relative w-full bg-[#FAF6EE]"
-      style={{ height: isPortraitMobile ? '340vh' : '480vh' }}
+      className="relative z-0 w-full bg-[#FAF6EE]"
+      // Panjang scroll galeri: tiap ruangan dapat jatah scroll lebih panjang (tidak terlalu sensitif)
+      style={{ height: isPortraitMobile ? '440vh' : '600vh' }}
       aria-label="Galeri Ruangan Meuble Le'Koyo"
     >
       <div
@@ -352,7 +538,7 @@ export default function HeroPanorama({ products = [] }) {
         onClick={() => isTouch && setTouchSelectedId(null)}
         className={
           isPortraitMobile
-            ? 'sticky top-0 flex h-[100dvh] w-full flex-col overflow-hidden select-none bg-[#FAF6EE] pt-16'
+            ? 'sticky top-0 flex h-[100dvh] w-full flex-col overflow-hidden select-none bg-[#FAF6EE] pt-[5.5rem]'
             : 'sticky top-0 h-screen w-full overflow-hidden select-none bg-[#D2C2A8]'
         }
       >
@@ -381,131 +567,138 @@ export default function HeroPanorama({ products = [] }) {
               ? 'relative h-[48dvh] min-h-[270px] max-h-[390px] w-full shrink-0 overflow-hidden bg-[#D2C2A8]'
               : 'relative h-full w-full overflow-hidden'
           }
+          // container: panel ruangan bisa mengukur lebar/tinggi jendela ini (cqw/cqh)
+          style={{ containerType: 'size' }}
         >
           <div
             ref={trackRef}
             className="inline-flex h-full w-max items-stretch will-change-transform"
           >
-            {resolvedRooms.map((room, roomIdx) => (
-              <React.Fragment key={room.id}>
-                {/* Panel Ruangan HD */}
-                <div
-                  ref={(el) => {
-                    roomRefs.current[roomIdx] = el;
-                  }}
-                  className="relative h-full shrink-0"
-                >
-                  <img
-                    src={room.image}
-                    alt={`${room.label} Meuble Le'Koyo`}
-                    draggable={false}
-                    onLoad={recalcBounds}
-                    className="block h-full w-auto max-w-none pointer-events-none"
-                  />
+            {resolvedRooms.map((room, roomIdx) => {
+              // Foto bisa dicerminkan & dipotong sedikit di tepi agar bertemu
+              // dinding/kusen yang cocok dengan ruangan sebelahnya.
+              const trimLeft = room.trim?.left || 0;
+              const trimRight = room.trim?.right || 0;
+              const visibleWidth = room.size.width - trimLeft - trimRight;
+              const photoRatio = visibleWidth / room.size.height;
 
-                  {/* Garis Putih SVG Terkunci Presisi ke Tiap Furnitur */}
-                  <svg
-                    viewBox={`0 0 ${ROOM_VIEWBOX.width} ${ROOM_VIEWBOX.height}`}
-                    preserveAspectRatio="none"
-                    className="absolute inset-0 h-full w-full"
-                  >
-                    <defs>
-                      <filter
-                        id={`lekoyoGlow-${room.id}`}
-                        x="-15%"
-                        y="-15%"
-                        width="130%"
-                        height="130%"
-                      >
-                        <feGaussianBlur stdDeviation="4" result="blur" />
-                        <feMerge>
-                          <feMergeNode in="blur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-
-                    {room.hotspots.map((spot) => {
-                      const isSelected =
-                        (isTouch ? touchSelectedId : hoveredId) === spot.id;
-
-                      return (
-                        <g
-                          key={spot.id}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${spot.displayName} — ${spot.displayPrice}`}
-                          className="cursor-pointer outline-none"
-                          onMouseEnter={() => !isTouch && setHoveredId(spot.id)}
-                          onMouseLeave={() => !isTouch && setHoveredId(null)}
-                          onFocus={() => setHoveredId(spot.id)}
-                          onBlur={() => setHoveredId(null)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleHotspotClick(spot);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              navigate(spot.targetUrl);
-                            }
-                          }}
-                        >
-                          {spot.polygons.map((points, idx) => (
-                            <polygon
-                              key={idx}
-                              points={points}
-                              fill={
-                                isSelected
-                                  ? 'rgba(255,255,255,0.14)'
-                                  : 'rgba(255,255,255,0.001)'
-                              }
-                              stroke="#FFFFFF"
-                              strokeWidth={isSelected ? (isPortraitMobile ? 7 : 4.5) : 0}
-                              strokeLinejoin="round"
-                              strokeLinecap="round"
-                              filter={
-                                isSelected ? `url(#lekoyoGlow-${room.id})` : undefined
-                              }
-                              style={{
-                                strokeOpacity: isSelected ? 0.96 : 0,
-                                transition:
-                                  'stroke-opacity 180ms ease, stroke-width 180ms ease, fill 180ms ease',
-                              }}
-                            />
-                          ))}
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
-
-                {/* Sekat Tembok Plester Polos */}
-                {roomIdx < resolvedRooms.length - 1 && (
+              return (
+                <React.Fragment key={room.id}>
+                  {/* Panel Ruangan: 1 slide minimal selebar layar, jadi ruangan sebelah
+                      tidak pernah ikut terlihat. Di layar lebar foto diperbesar (cover). */}
                   <div
-                    aria-hidden="true"
-                    className={`pointer-events-none relative z-10 h-full shrink-0 ${
-                      isPortraitMobile ? '-mx-3' : '-mx-14'
+                    ref={(el) => {
+                      roomRefs.current[roomIdx] = el;
+                    }}
+                    className={`relative h-full shrink-0 overflow-hidden ${
+                      roomIdx > 0 ? '-ml-px' : ''
                     }`}
                     style={{
-                      width: isPortraitMobile
-                        ? 'clamp(24px, 7vw, 42px)'
-                        : 'clamp(260px, 32vw, 520px)',
-                      backgroundImage: [
-                        PLASTER_GRAIN_SVG,
-                        'linear-gradient(90deg, rgba(214,199,174,0.28) 0%, rgba(196,170,130,0.18) 55%, rgba(208,194,172,0.22) 100%)',
-                        'linear-gradient(180deg, #CBB187 0%, #D0BA97 28%, #D6C7B1 56%, #D4C8B6 80%, #CCC1AF 100%)',
-                      ].join(', '),
-                      backgroundBlendMode: 'multiply, normal, normal',
-                      WebkitMaskImage:
-                        'linear-gradient(to right, transparent 0%, black 22%, black 78%, transparent 100%)',
-                      maskImage:
-                        'linear-gradient(to right, transparent 0%, black 22%, black 78%, transparent 100%)',
+                      width: `max(calc(100cqw + 1px), calc(100cqh * ${photoRatio.toFixed(5)}))`,
                     }}
-                  />
-                )}
-              </React.Fragment>
-            ))}
+                  >
+                    {/* Foto & garis putih: dua SVG "slice" (= object-fit: cover, dikunci ke atas agar plafon utuh) dengan viewBox
+                        yang sama (piksel asli foto), jadi garis selalu pas di furnitur. Dipisah
+                        supaya animasi garis saat hover tidak menggambar ulang foto (lebih ringan). */}
+                    <svg
+                      viewBox={`${trimLeft} 0 ${visibleWidth} ${room.size.height}`}
+                      preserveAspectRatio="xMidYMin slice"
+                      className="pointer-events-none absolute inset-0 block h-full w-full"
+                      aria-hidden="true"
+                    >
+                      <image
+                        href={room.image}
+                        x="0"
+                        y="0"
+                        width={room.size.width}
+                        height={room.size.height}
+                        preserveAspectRatio="none"
+                        transform={
+                          room.flip ? `translate(${room.size.width} 0) scale(-1 1)` : undefined
+                        }
+                      />
+                    </svg>
+                    <svg
+                      viewBox={`${trimLeft} 0 ${visibleWidth} ${room.size.height}`}
+                      preserveAspectRatio="xMidYMin slice"
+                      className="absolute inset-0 block h-full w-full"
+                      role="group"
+                      aria-label={`${room.label} Meuble Le'Koyo`}
+                    >
+                      <g
+                        transform={
+                          room.flip ? `translate(${room.size.width} 0) scale(-1 1)` : undefined
+                        }
+                      >
+                        {room.hotspots.map((spot) => {
+                          const isSelected =
+                            (isTouch ? touchSelectedId : hoveredId) === spot.id;
+
+                          return (
+                            <g
+                              key={spot.id}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`${spot.displayName} — ${spot.displayPrice}`}
+                              className="cursor-pointer outline-none"
+                              onMouseEnter={() => !isTouch && setHoveredId(spot.id)}
+                              onMouseLeave={() => !isTouch && setHoveredId(null)}
+                              onFocus={() => setHoveredId(spot.id)}
+                              onBlur={() => setHoveredId(null)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleHotspotClick(spot);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  navigate(spot.targetUrl);
+                                }
+                              }}
+                            >
+                              {spot.polygons.map((points, idx) => (
+                                <React.Fragment key={idx}>
+                                  {/* Halo lembut di bawah garis (tanpa filter, tebal tetap di layar) */}
+                                  <polygon
+                                    points={points}
+                                    fill="none"
+                                    stroke="#FFFFFF"
+                                    strokeWidth={isPortraitMobile ? 6 : 7}
+                                    strokeLinejoin="round"
+                                    vectorEffect="non-scaling-stroke"
+                                    pointerEvents="none"
+                                    style={{
+                                      strokeOpacity: isSelected ? 0.28 : 0,
+                                      transition: 'stroke-opacity 180ms ease',
+                                    }}
+                                  />
+                                  <polygon
+                                    points={points}
+                                    fill={
+                                      isSelected
+                                        ? 'rgba(255,255,255,0.12)'
+                                        : 'rgba(255,255,255,0.001)'
+                                    }
+                                    stroke="#FFFFFF"
+                                    strokeWidth={isPortraitMobile ? 1.75 : 2}
+                                    strokeLinejoin="round"
+                                    vectorEffect="non-scaling-stroke"
+                                    style={{
+                                      strokeOpacity: isSelected ? 0.98 : 0,
+                                      transition: 'stroke-opacity 180ms ease, fill 180ms ease',
+                                    }}
+                                  />
+                                </React.Fragment>
+                              ))}
+                            </g>
+                          );
+                        })}
+                      </g>
+                    </svg>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
 

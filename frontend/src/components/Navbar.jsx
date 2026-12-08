@@ -1,7 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  Menu,
-  X,
   Heart,
   User,
   UserCheck,
@@ -26,7 +24,7 @@ const navItems = [
   { name: 'Custom', path: '/custom' },
 ];
 
-export function LogoMark({ size = 40, introTarget = false }) {
+export function LogoMark({ size = 36, introTarget = false }) {
   const gradId = useId();
 
   return (
@@ -81,14 +79,12 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const isHome = pathname === '/';
 
-  const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const accountRef = useRef(null);
 
   const {
     wishlist,
-    openKoyoWith,
     user,
     isOwner,
     loginWithGoogle,
@@ -106,8 +102,7 @@ export default function Navbar() {
       const heroEl = document.getElementById('hero-panorama');
       if (heroEl) {
         const rect = heroEl.getBoundingClientRect();
-        // Tetap menyatu transparan selama masih di salah satu dari 4 slide Hero
-        // Baru berubah solid setelah selesai melewati Balkon menuju bagian bawah
+        // Tetap menyatu selama masih di 4 slide Hero, solid setelah melewati Balkon
         setScrolled(rect.bottom <= 80);
       } else {
         setScrolled(window.scrollY > window.innerHeight * 3.5);
@@ -137,7 +132,6 @@ export default function Navbar() {
     try {
       const res = await loginWithGoogle(credentialResponse.credential);
       setAccountOpen(false);
-      setOpen(false);
       toast.success(
         res?.user?.role === 'owner'
           ? `Mode Owner aktif — Selamat datang, ${res.user.name}!`
@@ -151,36 +145,35 @@ export default function Navbar() {
   const handleLogout = () => {
     logoutUser();
     setAccountOpen(false);
-    setOpen(false);
     toast.success('Anda telah keluar dari akun.');
   };
 
-  const isOverlayHero = isHome && !scrolled && !open;
+  const isOverlayHero = isHome && !scrolled;
 
   return (
     <header
       className={`${isHome ? 'fixed inset-x-0 top-0' : 'sticky top-0'} z-50 safe-pt transition-colors duration-300 ${
         isOverlayHero
-          ? 'bg-transparent'
+          ? 'border-b border-[#E5DAC8]/55 bg-[#FAF6EE]/92 backdrop-blur-md sm:border-transparent sm:bg-transparent sm:backdrop-blur-none'
           : 'border-b border-[#E5DAC8]/90 bg-[#FAF6EE]/95 shadow-[0_1px_12px_rgba(27,19,13,0.05)] backdrop-blur-md'
       }`}
     >
-      {/* Kabut gradasi lembut & lebih tinggi agar menyatu tanpa garis batas di semua slide */}
+      {/* Kabut gradasi lembut di desktop/laptop agar teks tetap jelas di atas foto ruangan */}
       {isOverlayHero && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 hidden h-28 sm:block"
           style={{
             background:
-              'linear-gradient(180deg, rgba(250,246,238,0.78) 0%, rgba(250,246,238,0.42) 42%, rgba(250,246,238,0.12) 74%, rgba(250,246,238,0) 100%)',
+              'linear-gradient(180deg, rgba(250,246,238,0.82) 0%, rgba(250,246,238,0.46) 44%, rgba(250,246,238,0.14) 76%, rgba(250,246,238,0) 100%)',
           }}
         />
       )}
 
-      {/* Bilah Eksklusif Owner — hanya tampil saat akun Owner yang login */}
+      {/* Bilah Eksklusif Owner */}
       {isOwner && (
         <div className="border-b border-gold/25 bg-espresso text-gold-light">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1.5 text-xs sm:px-6">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3.5 py-1.5 text-xs sm:px-6">
             <span className="inline-flex items-center gap-1.5 font-medium tracking-wide">
               <Crown size={13} strokeWidth={1.7} className="text-gold" />
               <span>
@@ -200,39 +193,39 @@ export default function Navbar() {
         </div>
       )}
 
-      <nav className="mx-auto max-w-6xl px-4 sm:px-6" aria-label="Navigasi utama">
-        <div className="flex h-16 items-center justify-between">
+      <nav className="mx-auto max-w-6xl px-3 sm:px-5 lg:px-6" aria-label="Navigasi utama">
+        {/* BARIS UTAMA: 1 baris penuh di Laptop (termasuk zoom 150%-200%), header ringkas di HP */}
+        <div className="flex h-[52px] items-center justify-between gap-2 sm:h-16">
           {/* ZONA KIRI: Identitas Galeri */}
-          <Link
-            to="/"
-            className="group flex items-center gap-2.5"
-            onClick={() => setOpen(false)}
-          >
+          <Link to="/" className="group flex shrink-0 items-center gap-2 sm:gap-2.5">
             <span className="transition-transform duration-300 group-hover:scale-[1.03]">
-              <LogoMark size={36} introTarget />
+              <LogoMark size={32} introTarget />
             </span>
             <span data-intro="brand" className="leading-tight">
-              <span className="font-heading block text-[19px] font-bold tracking-tight text-espresso">
+              <span className="font-heading block whitespace-nowrap text-[16px] font-bold tracking-tight text-espresso sm:text-[17px] lg:text-[19px]">
                 Meuble <span className="text-teak">Le&apos;Koyo</span>
               </span>
-              <span className="hidden text-[9.5px] font-semibold uppercase tracking-[0.22em] text-gold-dark sm:block">
+              <span className="hidden text-[9.5px] font-semibold uppercase tracking-[0.22em] text-gold-dark md:block">
                 Galeri Jati Solid Jambi
               </span>
             </span>
           </Link>
 
-          {/* ZONA TENGAH: Menu Teks Editorial */}
-          <div data-intro-reveal className="hidden items-center gap-7 md:flex">
+          {/* ZONA TENGAH: Menu Teks Editorial (Desktop / Laptop / Zoom >= 640px) */}
+          <div
+            data-intro-reveal
+            className="hidden items-center gap-3.5 sm:flex md:gap-5 lg:gap-7"
+          >
             {navItems.map((item) => (
               <NavLink
                 key={item.name}
                 to={item.path}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative py-1 text-[14px] tracking-[0.02em] transition-colors ${
+                  `relative whitespace-nowrap py-1 text-[13px] tracking-[0.02em] transition-colors lg:text-[14px] ${
                     isActive
                       ? 'font-semibold text-espresso'
-                      : 'font-normal text-[#4D3D31] hover:text-espresso'
+                      : 'font-normal text-[#3F3126] hover:text-espresso'
                   }`
                 }
               >
@@ -241,7 +234,7 @@ export default function Navbar() {
                     {item.name}
                     {isActive && (
                       <motion.span
-                        layoutId="nav-active-underline"
+                        layoutId="nav-active-underline-desktop"
                         transition={{ type: 'spring', stiffness: 360, damping: 32 }}
                         className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-gold-dark"
                       />
@@ -255,16 +248,18 @@ export default function Navbar() {
               <NavLink
                 to="/my-orders"
                 className={({ isActive }) =>
-                  `relative inline-flex items-center gap-1.5 py-1 text-[14px] tracking-[0.02em] transition-colors ${
+                  `relative inline-flex items-center gap-1.5 whitespace-nowrap py-1 text-[13px] tracking-[0.02em] transition-colors lg:text-[14px] ${
                     isActive
                       ? 'font-semibold text-espresso'
-                      : 'font-normal text-[#4D3D31] hover:text-espresso'
+                      : 'font-normal text-[#3F3126] hover:text-espresso'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
-                    Pesanan Saya
+                    <span>
+                      Pesanan<span className="hidden lg:inline"> Saya</span>
+                    </span>
                     {myOrders.length > 0 && (
                       <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-teak px-1 text-[10px] font-semibold text-cream">
                         {myOrders.length}
@@ -272,7 +267,7 @@ export default function Navbar() {
                     )}
                     {isActive && (
                       <motion.span
-                        layoutId="nav-active-underline"
+                        layoutId="nav-active-underline-desktop"
                         transition={{ type: 'spring', stiffness: 360, damping: 32 }}
                         className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-gold-dark"
                       />
@@ -283,22 +278,25 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* ZONA KANAN: Ikon Ringkas + 1 CTA Tegas */}
-          <div data-intro-reveal className="hidden items-center gap-4 md:flex">
+          {/* ZONA KANAN: Ikon Favorit + Akun + CTA (Selalu tampil di HP maupun Laptop) */}
+          <div
+            data-intro-reveal
+            className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4"
+          >
             {!isOwner && (
               <Link
                 to="/wishlist"
                 aria-label="Favorit"
                 title="Favorit"
-                className="relative p-1.5 text-[#4D3D31] transition-colors hover:text-espresso"
+                className="relative p-1.5 text-[#3F3126] transition-colors hover:text-espresso"
               >
-                <Heart size={19} strokeWidth={1.6} />
+                <Heart size={18} strokeWidth={1.6} className="sm:h-[19px] sm:w-[19px]" />
                 {wishlist.length > 0 && (
                   <motion.span
                     key={wishlist.length}
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
-                    className="absolute -right-1 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-espresso"
+                    className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-espresso"
                   >
                     {wishlist.length}
                   </motion.span>
@@ -311,10 +309,10 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setAccountOpen((v) => !v)}
-                className={`inline-flex items-center gap-2 py-1 text-[14px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 py-1 text-[12.5px] font-medium transition-colors sm:gap-2 sm:text-[13px] lg:text-[14px] ${
                   isOwner
-                    ? 'rounded-md bg-espresso px-3 py-1.5 text-xs font-semibold text-gold-light hover:bg-espresso/90'
-                    : 'text-[#4D3D31] hover:text-espresso'
+                    ? 'rounded-md bg-espresso px-2.5 py-1.5 text-xs font-semibold text-gold-light hover:bg-espresso/90 sm:px-3'
+                    : 'text-[#3F3126] hover:text-espresso'
                 }`}
                 aria-expanded={accountOpen}
               >
@@ -328,15 +326,15 @@ export default function Navbar() {
                 ) : isOwner ? (
                   <Crown size={14} strokeWidth={1.6} className="text-gold" />
                 ) : (
-                  <User size={18} strokeWidth={1.6} />
+                  <User size={17} strokeWidth={1.6} className="sm:h-[18px] sm:w-[18px]" />
                 )}
-                <span className="max-w-[88px] truncate">
+                <span className="max-w-[52px] truncate sm:max-w-[72px] lg:max-w-[88px]">
                   {user ? user.name?.split(' ')[0] || 'Akun' : 'Masuk'}
                 </span>
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 mt-3 w-72 rounded-xl border border-[#E5DAC8] bg-[#FAF6EE] p-4 shadow-[0_14px_36px_rgba(27,19,13,0.12)]">
+                <div className="absolute right-0 mt-3 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#E5DAC8] bg-[#FAF6EE] p-4 shadow-[0_14px_36px_rgba(27,19,13,0.14)]">
                   {user ? (
                     <div className="space-y-3">
                       <div className="border-b border-line pb-3">
@@ -442,7 +440,7 @@ export default function Navbar() {
             </div>
 
             {isOwner ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teak">
+              <span className="hidden items-center gap-1.5 text-xs font-medium text-teak sm:inline-flex">
                 <Eye size={14} strokeWidth={1.6} className="text-gold-dark" /> Pratinjau
               </span>
             ) : (
@@ -450,152 +448,81 @@ export default function Navbar() {
                 href={WA_BASE}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-md bg-[#1B130D] px-4 py-2 text-[13px] font-medium tracking-wide text-[#FAF6EE] transition hover:bg-[#332318]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[#1B130D] px-2.5 py-1.5 text-[11.5px] font-medium tracking-wide text-[#FAF6EE] transition hover:bg-[#332318] sm:px-3 sm:py-1.5 sm:text-xs md:gap-2 md:px-3.5 md:py-2 lg:px-4 lg:text-[13px]"
               >
-                <MessageCircle size={15} strokeWidth={1.6} className="text-gold-light" />
-                Hubungi Kami
+                <MessageCircle size={14} strokeWidth={1.6} className="text-gold-light sm:h-[15px] sm:w-[15px]" />
+                <span>
+                  Hubungi<span className="hidden md:inline"> Kami</span>
+                </span>
               </a>
             )}
           </div>
-
-          {/* KONTROL MOBILE */}
-          <div data-intro-reveal className="flex items-center gap-1 md:hidden">
-            {!isOwner && (
-              <Link
-                to="/wishlist"
-                className="relative p-2.5 text-espresso"
-                aria-label="Favorit"
-              >
-                <Heart size={21} strokeWidth={1.6} />
-                {wishlist.length > 0 && (
-                  <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-espresso">
-                    {wishlist.length}
-                  </span>
-                )}
-              </Link>
-            )}
-            <button
-              className="p-2.5 text-espresso"
-              onClick={() => setOpen(!open)}
-              aria-label="Buka menu"
-              aria-expanded={open}
-            >
-              {open ? <X size={23} strokeWidth={1.6} /> : <Menu size={23} strokeWidth={1.6} />}
-            </button>
-          </div>
         </div>
 
-        {/* MENU DRAWER HP */}
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-1 border-t border-line pb-5 pt-3 md:hidden"
-          >
-            {isOwner && (
-              <Link
-                to="/admin"
-                onClick={() => setOpen(false)}
-                className="mb-2 flex items-center justify-between rounded-lg bg-espresso px-4 py-3 text-sm font-semibold text-gold-light"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Crown size={15} className="text-gold" /> Masuk Dashboard Owner
-                </span>
-                <ArrowRight size={15} />
-              </Link>
-            )}
-
-            {navItems.map((item) => (
-              <NavLink
-                key={item.name}
-                to={item.path}
-                end={item.end}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `block border-l-2 px-4 py-2.5 text-base transition ${
-                    isActive
-                      ? 'border-gold-dark bg-sand/60 font-semibold text-espresso'
-                      : 'border-transparent text-bark'
-                  }`
-                }
-              >
-                {item.name}
-              </NavLink>
-            ))}
-
-            {user && !isOwner && (
-              <NavLink
-                to="/my-orders"
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `block border-l-2 px-4 py-2.5 text-base transition ${
-                    isActive
-                      ? 'border-gold-dark bg-sand/60 font-semibold text-espresso'
-                      : 'border-transparent text-bark'
-                  }`
-                }
-              >
-                Pesanan &amp; Aktivitas Saya {myOrders.length > 0 ? `(${myOrders.length})` : ''}
-              </NavLink>
-            )}
-
-            <div className="my-3 rounded-lg border border-line bg-sand/40 p-3">
-              {user ? (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-espresso">{user.name}</p>
-                    {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="inline-flex items-center gap-1 rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
-                  >
-                    <LogOut size={14} /> Keluar
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center gap-2">
-                  <p className="text-center text-xs text-muted">
-                    Masuk dengan Google untuk menyimpan Favorit &amp; pantau pesanan
-                  </p>
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => toast.error('Login Google dibatalkan atau gagal.')}
-                    useOneTap={false}
-                    shape="rectangular"
-                    text="signin_with"
-                    locale="id"
-                  />
-                </div>
+        {/* BARIS MENU HORIZONTAL KHUSUS HP (< 640px) — Selalu terlihat tanpa tombol hamburger */}
+        <div
+          data-intro-reveal
+          className="flex items-center justify-around gap-2 border-t border-[#E5DAC8]/70 py-1.5 sm:hidden"
+        >
+          {navItems.map((item) => (
+            <NavLink
+              key={item.name}
+              to={item.path}
+              end={item.end}
+              className={({ isActive }) =>
+                `relative whitespace-nowrap px-1 py-1 text-[13px] tracking-[0.02em] transition-colors ${
+                  isActive
+                    ? 'font-semibold text-espresso'
+                    : 'font-normal text-[#4D3D31]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {item.name}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-underline-mobile"
+                      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                      className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-gold-dark"
+                    />
+                  )}
+                </>
               )}
-            </div>
+            </NavLink>
+          ))}
 
-            {!isOwner && (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    openKoyoWith();
-                  }}
-                  className="rounded-md border border-[#D8CBB6] bg-[#FAF6EE] px-3 py-2.5 text-sm font-medium text-espresso"
-                >
-                  Tanya Koyo
-                </button>
-                <a
-                  href={WA_BASE}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1B130D] px-3 py-2.5 text-sm font-medium text-[#FAF6EE]"
-                >
-                  <MessageCircle size={15} strokeWidth={1.6} className="text-gold-light" />
-                  Hubungi Kami
-                </a>
-              </div>
-            )}
-          </motion.div>
-        )}
+          {user && !isOwner && (
+            <NavLink
+              to="/my-orders"
+              className={({ isActive }) =>
+                `relative inline-flex items-center gap-1 whitespace-nowrap px-1 py-1 text-[13px] tracking-[0.02em] transition-colors ${
+                  isActive
+                    ? 'font-semibold text-espresso'
+                    : 'font-normal text-[#4D3D31]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  Pesanan
+                  {myOrders.length > 0 && (
+                    <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-teak px-1 text-[10px] font-semibold text-cream">
+                      {myOrders.length}
+                    </span>
+                  )}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-underline-mobile"
+                      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                      className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-gold-dark"
+                    />
+                  )}
+                </>
+              )}
+            </NavLink>
+          )}
+        </div>
       </nav>
     </header>
   );
