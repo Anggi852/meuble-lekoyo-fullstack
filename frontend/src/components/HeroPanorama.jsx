@@ -401,9 +401,10 @@ export default function HeroPanorama({ products = [] }) {
     let pressed = false;
     let lastY = window.scrollY;
     let direction = 0;
+    let ignoreUntil = 0;
 
     const trySnap = () => {
-      if (pressed) return;
+      if (pressed || Date.now() < ignoreUntil) return;
       const wrapper = wrapperRef.current;
       const sticky = stickyRef.current;
       const panView = panViewportRef.current;
@@ -411,7 +412,7 @@ export default function HeroPanorama({ products = [] }) {
 
       const scrollable = Math.max(1, wrapper.offsetHeight - sticky.clientHeight);
       const progress = -wrapper.getBoundingClientRect().top / scrollable;
-      if (progress <= 0.002 || progress >= 0.998) return; // di luar galeri / di ujung
+      if (progress <= 0.002 || progress >= 0.998) return;
 
       const path = getCameraPath(panView.getBoundingClientRect().width, recalcBounds());
       if (!path) return;
@@ -429,7 +430,12 @@ export default function HeroPanorama({ products = [] }) {
       window.clearTimeout(timer);
       timer = window.setTimeout(trySnap, SNAP_IDLE_MS);
     };
+    const onResize = () => {
+      ignoreUntil = Date.now() + 500;
+      window.clearTimeout(timer);
+    };
     const onScroll = () => {
+      if (Date.now() < ignoreUntil) return;
       const y = window.scrollY;
       if (y !== lastY) direction = y > lastY ? 1 : -1;
       lastY = y;
@@ -444,6 +450,7 @@ export default function HeroPanorama({ products = [] }) {
       schedule();
     };
 
+    window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('touchstart', onPress, { passive: true });
     window.addEventListener('touchend', onRelease, { passive: true });
@@ -452,6 +459,7 @@ export default function HeroPanorama({ products = [] }) {
     window.addEventListener('mouseup', onRelease, { passive: true });
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('touchstart', onPress);
       window.removeEventListener('touchend', onRelease);
@@ -529,7 +537,7 @@ export default function HeroPanorama({ products = [] }) {
       ref={wrapperRef}
       className="relative z-0 w-full bg-[#FAF6EE]"
       // Panjang scroll galeri: tiap ruangan dapat jatah scroll lebih panjang (tidak terlalu sensitif)
-      style={{ height: isPortraitMobile ? '440vh' : '600vh' }}
+      style={{ height: isPortraitMobile ? '3200px' : '4800px' }}
       aria-label="Galeri Ruangan Meuble Le'Koyo"
     >
       <div
