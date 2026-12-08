@@ -16,7 +16,7 @@ import ResponsiveImage from '../components/ResponsiveImage';
 import FaqList from '../components/FaqList';
 import HeroPanorama from '../components/HeroPanorama';
 import { WA_BASE } from '../services/whatsapp';
-
+import WhyLeKoyo from '../components/WhyLeKoyo';
 const reachCities = [
   'Kota Jambi',
   'Palembang',
@@ -84,7 +84,8 @@ export default function Home() {
         products={safeProducts}
         nextSectionId="koleksi-showroom"
       />
-
+      {/* KENAPA MEMILIH LE'KOYO (3 VIDEO INTERAKTIF + CTA KATALOG) */}
+      <WhyLeKoyo />
       {/* KATEGORI FURNITUR JATI */}
       {categoryList.length > 0 && (
         <section className="section">
