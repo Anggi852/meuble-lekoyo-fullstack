@@ -2,9 +2,6 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Star,
-  Ruler,
-  MessageCircle,
-  Sparkles,
   MapPin,
   CheckCircle2,
   Package,
@@ -12,7 +9,6 @@ import {
 import { useApp } from '../context/AppContext';
 import FaqList from '../components/FaqList';
 import HeroPanorama from '../components/HeroPanorama';
-import { WA_BASE } from '../services/whatsapp';
 import WhyLeKoyo from '../components/WhyLeKoyo';
 
 function SectionKicker({ label }) {
@@ -25,7 +21,7 @@ function SectionKicker({ label }) {
 }
 
 export default function Home() {
-  const { products, testimonials, faqs, openKoyoWith } = useApp();
+  const { products, testimonials, faqs } = useApp();
 
   const safeProducts = useMemo(() => (Array.isArray(products) ? products : []), [products]);
 
@@ -109,71 +105,15 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PERTANYAAN UMUM (FAQ) */}
+      {/* FAQ */}
       {faqs.length > 0 && (
-        <section className="border-t border-[#E5DAC8] bg-[#F4ECE0]/55">
-          <div className="section">
-            <div className="grid gap-8 lg:grid-cols-[1fr_1.6fr]">
-              <div>
-                <SectionKicker label="Pusat Informasi" />
-                <h2 className="font-heading mt-2 text-3xl font-bold text-[#1B130D] sm:text-4xl">
-                  Pertanyaan Umum
-                </h2>
-                <p className="mt-3 text-[#6B5E52]">
-                  Masih ada pertanyaan khusus soal ukuran, sistem tabung, atau ongkos kirim? Tanya Koyo atau hubungi Pak Nanang lewat WhatsApp.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button type="button" onClick={() => openKoyoWith()} className="btn-primary">
-                    <Sparkles size={16} className="text-gold-light" /> Tanya Koyo
-                  </button>
-                  <a href={WA_BASE} target="_blank" rel="noreferrer" className="btn-outline">
-                    <MessageCircle size={16} className="text-teak" /> Chat Pak Nanang
-                  </a>
-                </div>
-              </div>
-              <FaqList items={faqs.slice(0, 6)} />
-            </div>
-          </div>
+        <section className="mx-auto max-w-6xl border-t border-[#E5DAC8] px-4 py-12 sm:px-6 sm:py-14">
+          <h2 className="font-heading mb-8 text-2xl font-bold tracking-tight text-[#1B130D] sm:text-3xl">
+            FAQ
+          </h2>
+          <FaqList items={faqs.slice(0, 4)} />
         </section>
       )}
-
-      {/* CTA CUSTOM (Senada Kotak Logo Espresso & Bingkai Emas) */}
-      <section className="mx-auto max-w-6xl px-4 pb-4 pt-12 sm:px-6">
-        <div className="relative overflow-hidden rounded-2xl border border-gold/35 bg-[#1B130D] px-6 py-12 text-center text-cream shadow-[0_14px_34px_rgba(27,19,13,0.16)] sm:px-14 sm:py-14">
-          <div className="pointer-events-none absolute inset-3 rounded-xl border border-gold/25" aria-hidden="true" />
-          <div className="relative">
-            <div className="flex items-center justify-center gap-3">
-              <span className="h-[1px] w-10 bg-gold/60" aria-hidden="true" />
-              <span className="h-1.5 w-1.5 rotate-45 bg-gold" aria-hidden="true" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-light">
-                Studio Custom Jati
-              </span>
-              <span className="h-1.5 w-1.5 rotate-45 bg-gold" aria-hidden="true" />
-              <span className="h-[1px] w-10 bg-gold/60" aria-hidden="true" />
-            </div>
-
-            <h2 className="font-heading mx-auto mt-3 max-w-2xl text-3xl font-bold sm:text-4xl">
-              Punya ukuran atau model sendiri? Kami buatkan.
-            </h2>
-            <p className="mx-auto mt-3 max-w-lg text-cream/80">
-              Rancang Kitchen Set, Meja, Lemari, Kamar Set, Buffet TV, hingga Pintu dan Partisi sesuai ukuran ruang rumahmu.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link to="/custom" className="btn-gold px-6">
-                <Ruler size={18} /> Rancang Furnitur Custom
-              </Link>
-              <a
-                href={WA_BASE}
-                target="_blank"
-                rel="noreferrer"
-                className="btn border border-gold/40 bg-white/[0.04] text-cream hover:border-gold hover:bg-white/10"
-              >
-                <MessageCircle size={17} className="text-gold-light" /> Chat Pak Nanang
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

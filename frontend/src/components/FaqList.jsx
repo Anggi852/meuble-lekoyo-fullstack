@@ -1,23 +1,26 @@
-import { ChevronDown } from 'lucide-react';
+export default function FaqList({ items = [] }) {
+  if (!items.length) return null;
 
-// Daftar tanya-jawab bergaya butik elegan
-export default function FaqList({ items }) {
   return (
-    <div className="space-y-3">
-      {items.map((f) => (
-        <details
-          key={f.id}
-          className="card group px-5 py-4 transition hover:border-gold/50 open:border-gold/60 open:shadow-lift"
-        >
-          <summary className="flex cursor-pointer items-center justify-between gap-4 text-[16.5px] font-semibold text-espresso">
-            {f.question}
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand/80 text-teak transition group-open:rotate-180 group-open:bg-espresso group-open:text-gold-light">
-              <ChevronDown size={17} />
-            </span>
-          </summary>
-          <p className="mt-3.5 border-t border-line/70 pt-3 leading-relaxed text-muted">{f.answer}</p>
-        </details>
-      ))}
-    </div>
+    <dl className="grid grid-cols-1 gap-x-12 gap-y-8 sm:grid-cols-2">
+      {items.map((item, idx) => {
+        const question = item.q || item.question || '';
+        const answer = item.a || item.answer || '';
+
+        return (
+          <div
+            key={item.id ?? idx}
+            className="border-t border-[#1B130D]/15 pt-4"
+          >
+            <dt className="font-heading text-lg font-semibold leading-snug text-[#1B130D]">
+              {question}
+            </dt>
+            <dd className="mt-2 text-sm leading-relaxed text-[#5C4E43]">
+              {answer}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

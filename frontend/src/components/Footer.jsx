@@ -6,7 +6,6 @@ import {
   Clock,
   ExternalLink,
   Crown,
-  Navigation,
   Camera,
   Map as MapIcon,
   ZoomIn,
@@ -39,10 +38,10 @@ export default function Footer() {
 
   return (
     <footer id="lokasi" className="mt-14 border-t border-gold/25 bg-espresso text-cream/85">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
-        <div className="grid items-stretch gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-10">
-          {/* Kolom Kiri: Identitas, Kontak, Jam Buka & Navigasi */}
-          <div className="flex flex-col justify-between gap-7">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+        <div className="grid items-stretch gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10">
+          {/* Kolom Kiri: Identitas, Kontak, Patokan & Jam Buka */}
+          <div className="flex flex-col justify-between gap-6">
             <div>
               <div className="flex items-center gap-3.5">
                 <LogoMark size={44} />
@@ -54,103 +53,77 @@ export default function Footer() {
                 </div>
               </div>
 
-              <p className="mt-4 max-w-lg text-[14.5px] leading-relaxed text-cream/80">
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-cream/75">
                 Furnitur kayu jati solid pilihan asli Jambi. Melayani pembelian siap jual maupun pesanan custom untuk pengiriman dalam dan luar daerah.
               </p>
-
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/15 bg-white/[0.03] p-4">
-                  <h4 className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-light">
-                    Kontak &amp; Alamat
-                  </h4>
-                  <ul className="space-y-3 text-sm">
-                    <li className="flex items-start gap-2.5">
-                      <Phone size={15} className="mt-0.5 shrink-0 text-gold-light" />
-                      <span className="min-w-0">
-                        <strong className="block font-semibold text-cream">{STORE.owner}</strong>
-                        <a
-                          href={WA_BASE}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-cream/85 transition hover:text-gold-light"
-                        >
-                          {STORE.phoneDisplay}
-                        </a>
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <MapPin size={15} className="mt-0.5 shrink-0 text-gold-light" />
-                      <span className="min-w-0 text-xs leading-relaxed text-cream/80">
-                        {STORE.address}
-                        <span className="mt-1.5 block text-[11px] font-semibold text-gold-light">
-                          Patokan: Seberang Telkom Witel Jambi
-                        </span>
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="flex flex-col justify-between rounded-xl border border-white/15 bg-white/[0.03] p-4">
-                  <div>
-                    <h4 className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-light">
-                      Jam Operasional
-                    </h4>
-                    <div className="flex items-start gap-2.5 text-sm">
-                      <Clock size={15} className="mt-0.5 shrink-0 text-gold-light" />
-                      <div className="text-xs leading-relaxed text-cream/85">
-                        <p className="font-semibold text-cream">{STORE.hoursWeekday}</p>
-                        <p className="mt-0.5 text-cream/70">{STORE.hoursSunday}</p>
-                      </div>
-                    </div>
-
-                    <p className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-[11.5px] font-semibold text-cream">
-                      <span
-                        className={`h-2 w-2 rounded-full ${status.open ? 'bg-emerald-400' : 'bg-cream/50'}`}
-                      />
-                      {status.label}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <a
-                      href={STORE.mapsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-gold/40 bg-gold/15 px-3 py-2 text-xs font-semibold text-gold-light transition hover:bg-gold/25"
-                    >
-                      <Navigation size={13} /> Google Maps
-                    </a>
-                    <a
-                      href={WA_BASE}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-cream transition hover:border-gold/40 hover:bg-white/10"
-                    >
-                      <Phone size={13} /> WhatsApp
-                    </a>
-                  </div>
-                </div>
-              </div>
             </div>
 
-            <nav
-              aria-label="Navigasi footer"
-              className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/15 pt-5 text-sm font-medium text-cream/80"
-            >
-              <Link to="/catalog" className="transition hover:text-gold-light">Katalog</Link>
-              <Link to="/custom" className="transition hover:text-gold-light">Studio Custom</Link>
-              <Link to="/wishlist" className="transition hover:text-gold-light">Favorit</Link>
-              <Link to="/my-orders" className="transition hover:text-gold-light">Pesanan Saya</Link>
-            </nav>
+            <div className="space-y-4 rounded-xl border border-white/15 bg-white/[0.03] p-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Kontak & Patokan */}
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-start gap-2.5">
+                    <Phone size={15} className="mt-0.5 shrink-0 text-gold-light" />
+                    <div className="min-w-0">
+                      <strong className="block font-semibold text-cream">{STORE.owner}</strong>
+                      <a
+                        href={WA_BASE}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-cream/80 transition hover:text-gold-light"
+                      >
+                        {STORE.phoneDisplay}
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <MapPin size={15} className="mt-0.5 shrink-0 text-gold-light" />
+                    <p className="text-xs leading-relaxed text-cream/80">
+                      <span className="font-semibold text-gold-light">Patokan:</span> Seberang Telkom Witel Jambi
+                    </p>
+                  </div>
+                </div>
+
+                {/* Jam Operasional */}
+                <div className="space-y-2.5">
+                  <div className="flex items-start gap-2.5 text-sm">
+                    <Clock size={15} className="mt-0.5 shrink-0 text-gold-light" />
+                    <div className="text-xs leading-relaxed text-cream/85">
+                      <p className="font-semibold text-cream">{STORE.hoursWeekday}</p>
+                      <p className="mt-0.5 text-cream/70">{STORE.hoursSunday}</p>
+                    </div>
+                  </div>
+
+                  <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-cream">
+                    <span
+                      className={`h-2 w-2 rounded-full ${status.open ? 'bg-emerald-400' : 'bg-cream/50'}`}
+                    />
+                    {status.label}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/10 pt-4">
+                <a
+                  href={WA_BASE}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-gold/45 bg-gold/15 px-4 py-2 text-xs font-semibold tracking-wide text-gold-light transition hover:bg-gold hover:text-espresso"
+                >
+                  <Phone size={14} /> Hubungi via WhatsApp
+                </a>
+              </div>
+            </div>
           </div>
 
-          {/* Kolom Kanan: Peta Google Maps & Patokan Lokasi (tanpa caption di bawah foto) */}
+          {/* Kolom Kanan: Peta Google Maps & Patokan Lokasi */}
           <div className="flex flex-col overflow-hidden rounded-xl border border-white/15 bg-black/25">
             <div className="flex items-center gap-1.5 border-b border-white/15 p-2">
               <button
                 type="button"
                 onClick={() => setLocationTab('map')}
-                className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-[13px] ${
+                className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
                   locationTab === 'map'
                     ? 'bg-gold text-espresso'
                     : 'text-cream/75 hover:bg-white/10 hover:text-cream'
@@ -161,7 +134,7 @@ export default function Footer() {
               <button
                 type="button"
                 onClick={() => setLocationTab('landmark')}
-                className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-[13px] ${
+                className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
                   locationTab === 'landmark'
                     ? 'bg-gold text-espresso'
                     : 'text-cream/75 hover:bg-white/10 hover:text-cream'
@@ -172,13 +145,13 @@ export default function Footer() {
             </div>
 
             {locationTab === 'map' ? (
-              <div className="relative min-h-[280px] flex-1 bg-espresso sm:min-h-[320px]">
+              <div className="relative min-h-[260px] flex-1 bg-espresso sm:min-h-[290px]">
                 <iframe
                   title="Peta Lokasi Meuble Le'Koyo Jambi"
                   src={STORE.mapsEmbedUrl}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  className="h-full min-h-[280px] w-full border-0 sm:min-h-[320px]"
+                  className="h-full min-h-[260px] w-full border-0 sm:min-h-[290px]"
                   allowFullScreen
                 />
                 <a
@@ -219,7 +192,7 @@ export default function Footer() {
 
       {/* Baris Copyright Paling Bawah */}
       <div className="safe-pb border-t border-white/15 bg-black/20">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-5 text-center text-xs text-cream/70 sm:flex-row sm:px-6 sm:text-left">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-4 text-center text-xs text-cream/70 sm:flex-row sm:px-6 sm:text-left">
           <p>
             © {new Date().getFullYear()} {STORE.name} · Galeri Furnitur Jati Solid Jambi · Capstone Project A26-CS019
           </p>
