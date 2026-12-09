@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { isPlainClick, navigateWithTransition } from '../utils/viewTransition';
 
 const ADVANTAGE_VIDEOS = [
   {
@@ -36,6 +37,7 @@ function safePlayVideo(video) {
 }
 
 export default function WhyLeKoyo() {
+  const navigate = useNavigate();
   const sectionRef = useRef(null);
   const videoRefs = useRef([]);
   const isInViewRef = useRef(true);
@@ -170,6 +172,12 @@ export default function WhyLeKoyo() {
             </p>
             <Link
               to="/catalog"
+              onClick={(e) => {
+                // Pindah ke katalog dengan transisi halaman yang halus.
+                if (!isPlainClick(e)) return;
+                e.preventDefault();
+                navigateWithTransition(navigate, '/catalog');
+              }}
               className="group mt-5 inline-flex items-center gap-3 rounded-xl bg-[#1B130D] px-6 py-3.5 text-sm font-semibold tracking-wide text-[#FAF6EE] shadow-[0_10px_24px_rgba(27,19,13,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#9A6B2F]"
             >
               <span>Lihat Koleksi Furnitur</span>

@@ -1,24 +1,17 @@
 import { ArrowRight } from 'lucide-react';
-import { WA_BASE } from '../services/whatsapp';
 
 // Video proses merancang di Mode Custom. Masih dikosongkan sampai halaman Custom selesai diperbaiki;
 // isi dengan path videonya nanti, misalnya '/videos/rancang-custom.mp4' (taruh di folder public/videos).
 const STUDIO_VIDEO = '';
 
-const WA_LINK = `${WA_BASE}?text=${encodeURIComponent(
-  'Halo Pak Nanang, saya ingin tanya dulu soal pesanan furnitur custom.',
-)}`;
-
 /**
  * Ajakan ke Mode Custom di bawah katalog: tempat video proses merancang + tombol "Mulai rancang".
- * Kotak video ini yang "morph" membesar menjadi halaman Custom saat tombol ditekan.
  */
 export default function CustomStudioBanner({ onStart }) {
   return (
     <section className="mt-16 grid overflow-hidden border border-[#141414]/10 bg-white md:grid-cols-[1.15fr_1fr]">
       <div
         className="relative aspect-video w-full overflow-hidden bg-[#EFE9DF] md:aspect-auto md:min-h-[320px]"
-        style={{ viewTransitionName: 'lk-studio' }}
       >
         {STUDIO_VIDEO && (
           <video
@@ -39,7 +32,7 @@ export default function CustomStudioBanner({ onStart }) {
           Belum ada yang pas? Rancang sendiri, lihat 3D-nya sebelum dibuat.
         </h2>
 
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="mt-8">
           <button
             type="button"
             onClick={onStart}
@@ -52,14 +45,6 @@ export default function CustomStudioBanner({ onStart }) {
             <span className="relative">Mulai rancang</span>
             <ArrowRight size={14} className="relative transition-transform duration-300 group-hover:translate-x-1" />
           </button>
-          <a
-            href={WA_LINK}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[13px] text-[#141414] underline decoration-[#141414]/30 underline-offset-4 transition hover:decoration-[#141414]"
-          >
-            atau tanya dulu via WhatsApp
-          </a>
         </div>
       </div>
     </section>

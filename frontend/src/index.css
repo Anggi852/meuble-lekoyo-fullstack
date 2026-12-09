@@ -183,14 +183,15 @@ details > summary::-webkit-details-marker { display: none; }
   object-fit: cover;
   animation-duration: 0.6s;
 }
+/* Pindah halaman: halaman lama memudar sambil naik sedikit, halaman baru muncul dari bawah. */
 ::view-transition-old(root) {
-  animation: lk-vt-out 0.28s ease both;
+  animation: lk-vt-out 0.32s cubic-bezier(0.4, 0, 1, 1) both;
 }
 ::view-transition-new(root) {
-  animation: lk-vt-in 0.42s 0.12s ease both;
+  animation: lk-vt-in 0.6s 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes lk-vt-out { to { opacity: 0; } }
-@keyframes lk-vt-in { from { opacity: 0; } }
+@keyframes lk-vt-out { to { opacity: 0; transform: translateY(-14px); } }
+@keyframes lk-vt-in { from { opacity: 0; transform: translateY(22px); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -199,17 +200,3 @@ details > summary::-webkit-details-marker { display: none; }
   }
 }
 
-/* ===== Animasi "morph": kotak video banner katalog membesar menjadi halaman Custom ===== */
-::view-transition-group(lk-studio) {
-  animation-duration: 0.7s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-::view-transition-old(lk-studio) {
-  animation: lk-vt-out 0.3s ease both;
-}
-::view-transition-new(lk-studio) {
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-  animation: lk-vt-in 0.45s 0.2s ease both;
-}
