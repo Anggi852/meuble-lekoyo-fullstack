@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Crown,
   Heart,
   Maximize2,
+  Plus,
   Star,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import OrderModal from '../components/OrderModal';
 import ProductCard from '../components/ProductCard';
 import CustomPortfolioCard from '../components/CustomPortfolioCard';
@@ -19,6 +21,11 @@ import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/format';
 import { getProductImages } from '../utils/image';
 import { WA_BASE } from '../services/whatsapp';
+import { useMatchMedia } from '../hooks/useCardTilt';
+import { isPlainClick, navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
+
+const LENS_SIZE = 150; // px, diameter kaca pembesar
+const LENS_ZOOM = 2.4;
 
 function normalizeCat(cat) {
   const c = String(cat || '').trim().toLowerCase();
@@ -56,6 +63,12 @@ export default function ProductDetail() {
   const [quickOrderCustom, setQuickOrderCustom] = useState(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState('story');
+  const photoBoxRef = useRef(null);
+  const lensRef = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const canHover = useMatchMedia('(hover: hover) and (pointer: fine)');
+  const lensEnabled = canHover && !reduceMotion;
   const itemKey = activeItem ? `${isCustomItem ? 'c' : 'p'}-${activeItem.id}` : null;
 
   useEffect(() => {
@@ -200,60 +213,215 @@ export default function ProductDetail() {
         `Halo Pak Nanang, saya ingin bertanya tentang *${product.name}* (${formatRupiah(product.price)}). Apakah bisa dibantu infonya?`,
       )}`;
 
+  const photoKind = isCustomItem ? 'c' : 'p';
+  const statusLabel = isCustomItem
+    ? 'Arsip custom · pre-order ±2 bulan'
+    : isReady
+      ? 'Ready di toko · siap antar'
+      : `Pre-order ±${product.productionTime || '2 bulan'}`;
+  const priceNote = isCustomItem
+    ? 'Dibuat ulang sesuai ukuranmu · tunai atau sistem tabung'
+    : isReady
+      ? 'Tunai atau sistem tabung · antar area Jambi'
+      : `Dibuatkan baru ±${product.productionTime || '2 bulan'} · tunai atau sistem tabung`;
+
+  // Kaca pembesar: lingkaran yang memperbesar bagian foto di bawah kursor (lihat detail ukiran).
+  const moveLens = (e) => {
+    const box = photoBoxRef.current;
+    const lens = lensRef.current;
+    const img = box?.querySelector('img');
+    if (!lensEnabled || !box || !lens || !img?.naturalWidth) return;
+    const r = box.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    // Ukuran foto seperti tampil (object-cover), lalu diperbesar.
+    const cover = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const shownW = img.naturalWidth * cover;
+    const shownH = img.naturalHeight * cover;
+    const offX = (r.width - shownW) / 2;
+    const offY = (r.height - shownH) / 2;
+    const half = LENS_SIZE / 2;
+    lens.style.transform = `translate(${x - half}px, ${y - half}px)`;
+    lens.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+    lens.style.backgroundSize = `${shownW * LENS_ZOOM}px ${shownH * LENS_ZOOM}px`;
+    lens.style.backgroundPosition = `${-((x - offX) * LENS_ZOOM - half)}px ${-((y - offY) * LENS_ZOOM - half)}px`;
+  };
+
+  const revealItem = {
+    hidden: { opacity: 0, y: 14 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
+  };
+
+  const panels = [
+    activeItem.description && {
+      id: 'story',
+      title: isCustomItem ? 'Cerita karya ini' : 'Cerita produk',
+      body: (
+        <p className="text-[14px] leading-[1.75] text-[#141414]/70">{activeItem.description}</p>
+      ),
+    },
+    {
+      id: 'specs',
+      title: 'Bahan, pengiriman, dan garansi',
+      body: (
+        <>
+          <dl className="divide-y divide-[#141414]/8">
+            {specs.map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-6 py-2.5 text-[13px]">
+                <dt className="shrink-0 text-[#141414]/50">{label}</dt>
+                <dd className="text-right font-medium text-[#141414]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {!isReady && (
+            <p className="mt-3 text-xs leading-relaxed text-[#141414]/55">
+              {isCustomItem
+                ? 'Model ini pernah dikerjakan sebelumnya dan dapat dibuat ulang atau disesuaikan ukurannya di Studio Custom.'
+                : `Unit showroom sedang kosong — pesanan dibuatkan baru dengan estimasi pengerjaan ±${product.productionTime || '2 bulan'}.`}
+            </p>
+          )}
+        </>
+      ),
+    },
+  ].filter(Boolean);
+
+  const linkClass =
+    'bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 text-[13px] font-medium text-[#141414] transition-[background-size,color] duration-500 hover:bg-[length:100%_1px] hover:text-[#6E3F22]';
+
+  const primaryButton = (label, onClick) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group relative flex h-12 w-full items-center justify-between overflow-hidden bg-[#141414] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6E3F22]"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 -translate-x-full bg-[#6E3F22] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 motion-reduce:transition-none"
+      />
+      <span className="relative">{label}</span>
+      <ArrowRight size={15} className="relative transition-transform duration-300 group-hover:translate-x-1" />
+    </button>
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Navigasi halaman"
-        className="flex items-center gap-2 text-xs text-[#1B130D]/50"
-      >
-        <Link to="/catalog" className="transition hover:text-[#1B130D]">
-          Katalog
-        </Link>
-        {activeItem.category && (
-          <>
-            <span aria-hidden="true">/</span>
-            <Link
-              to={`/catalog?category=${encodeURIComponent(activeItem.category)}`}
-              className="text-[#1B130D]/80 transition hover:text-[#1B130D]"
-            >
-              {activeItem.category}
-            </Link>
-          </>
-        )}
-      </nav>
+      {/* Baris atas: status stok + jejak lokasi */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p
+          className={`inline-flex items-center gap-2 text-xs font-medium ${
+            isReady ? 'text-emerald-700' : 'text-[#6E3F22]'
+          }`}
+        >
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            {isReady && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+            )}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${isReady ? 'bg-emerald-500' : 'bg-[#6E3F22]'}`}
+            />
+          </span>
+          {statusLabel}
+        </p>
 
-      {/* ==================== KONTEN UTAMA 2 KOLOM ==================== */}
-      <div className="mt-6 grid items-start gap-8 md:grid-cols-[1.08fr_0.92fr] lg:gap-14">
-        {/* KOLOM KIRI: GALERI FOTO EDITORIAL */}
-        <div className="md:sticky md:top-24">
-          <div className="group relative overflow-hidden rounded-md bg-[#EFECE6]">
-            <AnimatePresence mode="wait">
+        <nav
+          aria-label="Navigasi halaman"
+          className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-[#141414]/45"
+        >
+          <Link
+            to="/catalog"
+            onClick={(e) => {
+              if (!isPlainClick(e)) return;
+              e.preventDefault();
+              navigateWithTransition(navigate, '/catalog');
+            }}
+            className="transition hover:text-[#141414]"
+          >
+            Katalog
+          </Link>
+          {activeItem.category && (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link
+                to={`/catalog?category=${encodeURIComponent(activeItem.category)}`}
+                className="text-[#141414]/75 transition hover:text-[#141414]"
+              >
+                {activeItem.category}
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
+
+      {/* Judul besar; baris terakhirnya sedikit menimpa tepi atas foto */}
+      <motion.h1
+        key={`title-${itemKey}`}
+        initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        className="font-heading relative z-10 mt-4 max-w-3xl text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-[#141414] [text-wrap:balance] sm:text-[44px] md:-mb-6 lg:-mb-7 lg:text-[54px]"
+      >
+        {activeItem.name}
+      </motion.h1>
+
+      {/* ==================== GALERI + PANEL INFO BERTUMPUK ==================== */}
+      <div className="mt-6 grid items-start gap-6 md:mt-0 md:grid-cols-[1.25fr_0.9fr] md:gap-0">
+        {/* KIRI: GALERI */}
+        <div>
+          <div
+            ref={photoBoxRef}
+            data-vt-target
+            style={productPhotoStyle(photoKind, activeItem.id)}
+            onMouseMove={moveLens}
+            onClick={() => setZoomOpen(true)}
+            className={`group relative aspect-[4/4.3] w-full overflow-hidden bg-[#EFECE6] ${
+              lensEnabled ? 'cursor-none' : 'cursor-zoom-in'
+            }`}
+          >
+            <AnimatePresence initial={false}>
               <motion.div
                 key={`${itemKey}-${safeIdx}`}
-                initial={{ opacity: 0.4 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0.4 }}
-                transition={{ duration: 0.2 }}
+                className="absolute inset-0"
+                initial={{ opacity: 0, scale: 1.04 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               >
                 <ResponsiveImage
                   src={activePhoto.url}
                   alt={`${activeItem.name} — ${activePhoto.label}`}
                   widths={[480, 768, 1080, 1440]}
-                  sizes="(max-width: 767px) 94vw, 50vw"
+                  sizes="(max-width: 767px) 94vw, 58vw"
                   defaultWidth={1080}
                   priority
-                  onClick={() => setZoomOpen(true)}
-                  className="aspect-[4/4.1] w-full cursor-zoom-in object-cover object-center"
+                  className="h-full w-full object-cover object-center"
                 />
               </motion.div>
             </AnimatePresence>
 
+            {/* Kaca pembesar (hanya mouse) */}
+            {lensEnabled && (
+              <div
+                ref={lensRef}
+                aria-hidden="true"
+                style={{ width: LENS_SIZE, height: LENS_SIZE }}
+                className="pointer-events-none absolute left-0 top-0 z-20 rounded-full bg-no-repeat opacity-0 shadow-[0_14px_34px_rgba(0,0,0,0.35)] ring-2 ring-white transition-opacity duration-300 group-hover:opacity-100"
+              />
+            )}
+
+            {lensEnabled && (
+              <span className="pointer-events-none absolute bottom-3 right-4 z-10 text-[11px] font-medium tracking-wide text-white transition-opacity duration-300 [text-shadow:0_1px_3px_rgba(0,0,0,0.6)] group-hover:opacity-0">
+                Arahkan untuk lihat detail ukiran
+              </span>
+            )}
+
             <button
               type="button"
-              onClick={() => setZoomOpen(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setZoomOpen(true);
+              }}
               aria-label="Perbesar foto"
-              className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-md bg-[#FAF6F0]/85 text-[#1B130D] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className="absolute bottom-0 right-0 z-30 grid h-10 w-10 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Maximize2 size={15} strokeWidth={1.6} />
             </button>
@@ -262,32 +430,38 @@ export default function ProductDetail() {
               <>
                 <button
                   type="button"
-                  onClick={prevPhoto}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    prevPhoto();
+                  }}
                   aria-label="Foto sebelumnya"
-                  className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md bg-[#FAF6F0]/85 text-[#1B130D] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
+                  className="absolute left-0 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
                 >
                   <ChevronLeft size={18} strokeWidth={1.6} />
                 </button>
                 <button
                   type="button"
-                  onClick={nextPhoto}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    nextPhoto();
+                  }}
                   aria-label="Foto berikutnya"
-                  className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md bg-[#FAF6F0]/85 text-[#1B130D] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
+                  className="absolute right-0 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
                 >
                   <ChevronRight size={18} strokeWidth={1.6} />
                 </button>
 
-                <span className="pointer-events-none absolute bottom-3 right-3 rounded-sm bg-[#1B130D]/70 px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#FAF6F0] backdrop-blur-sm">
-                  {safeIdx + 1} / {photoCount}
+                <span className="font-heading pointer-events-none absolute bottom-3 left-4 z-10 text-[15px] tabular-nums text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+                  {String(safeIdx + 1).padStart(2, '0')} / {String(photoCount).padStart(2, '0')}
                 </span>
               </>
             )}
           </div>
 
-          {/* Thumbnail Strip */}
+          {/* Strip foto: yang dipilih melebar dan menampilkan namanya */}
           {photoCount > 1 && (
             <div
-              className="mt-3 flex gap-2.5 overflow-x-auto pb-1"
+              className="no-scrollbar mt-2 flex h-16 gap-1.5 overflow-x-auto sm:h-20"
               role="tablist"
               aria-label="Pilih sudut foto produk"
             >
@@ -301,20 +475,26 @@ export default function ProductDetail() {
                     aria-selected={isActive}
                     aria-label={ph.label || `Foto ${idx + 1}`}
                     onClick={() => setActiveIdx(idx)}
-                    className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-[#EFECE6] transition sm:h-[72px] sm:w-[72px] ${
-                      isActive
-                        ? 'opacity-100 ring-1 ring-[#1B130D] ring-offset-2 ring-offset-[#FAF6F0]'
-                        : 'opacity-55 hover:opacity-100'
+                    style={{ flexGrow: isActive ? 3.2 : 1 }}
+                    className={`relative min-w-[56px] basis-0 overflow-hidden bg-[#EFECE6] transition-[flex-grow,opacity] duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isActive ? 'opacity-100' : 'opacity-55 hover:opacity-90'
                     }`}
                   >
                     <ResponsiveImage
                       src={ph.url}
-                      alt={ph.label}
-                      widths={[240, 360]}
-                      sizes="80px"
+                      alt=""
+                      widths={[240, 480]}
+                      sizes="240px"
                       defaultWidth={240}
                       className="h-full w-full object-cover"
                     />
+                    <span
+                      className={`absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/55 to-transparent px-2 pb-1.5 pt-4 text-left text-[11px] font-medium text-white transition-opacity duration-500 ${
+                        isActive ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    >
+                      {ph.label || `Foto ${idx + 1}`}
+                    </span>
                   </button>
                 );
               })}
@@ -322,229 +502,179 @@ export default function ProductDetail() {
           )}
         </div>
 
-        {/* KOLOM KANAN: DETAIL PRODUK MODERN TANPA KOTAK BERLEBIHAN */}
-        <div className="flex flex-col">
-          {/* Status & Meta */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {isCustomItem ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#6E3F22]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#6E3F22]" aria-hidden="true" />
-                Arsip Custom · Pre-Order ±2 bulan
-              </span>
-            ) : isReady ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-                Ready di Toko · Siap Antar
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#6E3F22]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#6E3F22]" aria-hidden="true" />
-                Pre-Order ±{product.productionTime || '2 bulan'}
-              </span>
-            )}
-
-            {!isCustomItem && avgRating && (
-              <>
-                <span aria-hidden="true" className="text-[#1B130D]/20">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1 font-medium text-[#1B130D]">
-                  <Star size={12} fill="currentColor" className="text-[#1B130D]" />
-                  {avgRating}
-                  <span className="font-normal text-[#1B130D]/50">({productReviews.length})</span>
-                </span>
-              </>
-            )}
-
-            {!isCustomItem && sold > 0 && (
-              <>
-                <span aria-hidden="true" className="text-[#1B130D]/20">
-                  ·
-                </span>
-                <span className="text-[#1B130D]/55">Terjual {sold}×</span>
-              </>
-            )}
-          </div>
-
-          {/* Judul + Tombol Favorit */}
-          <div className="mt-3 flex items-start justify-between gap-4">
-            <h1 className="text-2xl font-medium leading-[1.2] tracking-[-0.025em] text-[#1B130D] [text-wrap:balance] sm:text-[30px]">
-              {activeItem.name}
-            </h1>
+        {/* KANAN: PANEL INFO PUTIH, SEDIKIT MENIMPA SISI FOTO */}
+        <motion.aside
+          key={`info-${itemKey}`}
+          initial={reduceMotion ? false : 'hidden'}
+          animate="show"
+          variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.15 } } }}
+          className="relative z-10 bg-white p-6 shadow-[0_30px_60px_-34px_rgba(27,19,13,0.42)] sm:p-7 md:sticky md:top-24 md:-ml-12 md:mt-20 lg:-ml-16"
+        >
+          <motion.div variants={revealItem} className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-2xl font-medium tabular-nums tracking-[-0.015em] text-[#141414] sm:text-[28px]">
+                {isCustomItem
+                  ? customItem.price > 0
+                    ? `Estimasi ${formatRupiah(customItem.price)}`
+                    : 'Harga menyesuaikan ukuran'
+                  : formatRupiah(product.price)}
+              </p>
+              <p className="mt-1 text-xs text-[#141414]/55">{priceNote}</p>
+            </div>
             {!isCustomItem && !isOwner && (
               <button
                 type="button"
                 onClick={() => toggleWishlist(product)}
                 aria-pressed={liked}
                 aria-label={liked ? 'Hapus dari favorit' : 'Simpan ke favorit'}
-                className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#1B130D]/12 text-[#1B130D]/65 transition hover:border-[#1B130D] hover:text-[#1B130D]"
+                className="grid h-10 w-10 shrink-0 place-items-center border border-[#141414]/12 text-[#141414]/65 transition hover:border-[#141414] hover:text-[#141414] active:scale-90"
               >
-                <Heart
-                  size={17}
-                  strokeWidth={1.6}
-                  className={liked ? 'fill-red-500 text-red-500' : ''}
-                />
+                <Heart size={17} strokeWidth={1.6} className={liked ? 'fill-[#6E3F22] text-[#6E3F22]' : ''} />
               </button>
             )}
-          </div>
+          </motion.div>
 
-          {/* Harga */}
-          <div className="mt-4">
-            {isCustomItem ? (
-              <p className="text-xl font-medium tabular-nums tracking-[-0.015em] text-[#1B130D] sm:text-2xl">
-                {customItem.price > 0
-                  ? `Estimasi ${formatRupiah(customItem.price)}`
-                  : 'Harga menyesuaikan ukuran'}
-              </p>
+          {!isCustomItem && (avgRating || sold > 0) && (
+            <motion.p variants={revealItem} className="mt-3 flex items-center gap-2 text-xs text-[#141414]/55">
+              {avgRating && (
+                <span className="inline-flex items-center gap-1 font-medium text-[#141414]">
+                  <Star size={12} fill="currentColor" />
+                  {avgRating}
+                  <span className="font-normal text-[#141414]/50">({productReviews.length} ulasan)</span>
+                </span>
+              )}
+              {avgRating && sold > 0 && <span aria-hidden="true">·</span>}
+              {sold > 0 && <span>Terjual {sold}×</span>}
+            </motion.p>
+          )}
+
+          {/* Tombol aksi */}
+          <motion.div variants={revealItem} className="mt-6">
+            {isOwner ? (
+              <div className="border-y border-[#141414]/12 py-4">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6E3F22]">
+                  <Crown size={13} /> Mode Pratinjau Owner
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#141414]/60">
+                  Akun Owner hanya meninjau halaman produk dan tidak dapat mengajukan pemesanan.
+                </p>
+                <Link
+                  to={isCustomItem ? '/admin/products?tab=custom' : '/admin/products'}
+                  className="mt-4 flex h-11 w-full items-center justify-center bg-[#141414] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#6E3F22]"
+                >
+                  Kelola di Dashboard Owner
+                </Link>
+              </div>
+            ) : isCustomItem ? (
+              <>
+                {primaryButton('Pesan model serupa', () => setQuickOrderCustom(customItem))}
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/custom', { state: { fromPortfolio: customItem } })}
+                    className={linkClass}
+                  >
+                    Ubah ukuran
+                  </button>
+                  <a href={productWaLink} target="_blank" rel="noreferrer" className={`${linkClass} inline-flex items-center gap-0.5`}>
+                    WhatsApp <ArrowUpRight size={13} strokeWidth={1.6} />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openKoyoWith(`Saya mau tanya soal hasil custom ${customItem.name} (${customItem.size})`)
+                    }
+                    className={linkClass}
+                  >
+                    Diskusi dengan Koyo
+                  </button>
+                </div>
+              </>
             ) : (
-              <p className="text-xl font-medium tabular-nums tracking-[-0.015em] text-[#1B130D] sm:text-2xl">
-                {formatRupiah(product.price)}
-              </p>
+              <>
+                {primaryButton(isReady ? 'Pesan & antar sekarang' : 'Pesan ulang (pre-order)', () =>
+                  setShowOrder(true),
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <button
+                    type="button"
+                    onClick={() => openKoyoWith(`Mau pesan ${product.name}`, product)}
+                    className={linkClass}
+                  >
+                    Tanya Koyo
+                  </button>
+                  <a href={productWaLink} target="_blank" rel="noreferrer" className={`${linkClass} inline-flex items-center gap-0.5`}>
+                    WhatsApp owner <ArrowUpRight size={13} strokeWidth={1.6} />
+                  </a>
+                </div>
+              </>
             )}
-          </div>
+          </motion.div>
 
-          {/* Deskripsi Ringkas */}
-          {activeItem.description && (
-            <p className="mt-5 text-[14.5px] leading-[1.75] text-[#1B130D]/70">
-              {activeItem.description}
-            </p>
-          )}
-
-          {/* Tombol Aksi Utama (Clean, Tanpa Kotak Gelap Pembungkus) */}
-          {isOwner ? (
-            <div className="mt-7 border-y border-[#1B130D]/12 py-5">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6E3F22]">
-                <Crown size={13} /> Mode Pratinjau Owner
-              </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#1B130D]/60">
-                Akun Owner hanya meninjau halaman produk dan tidak dapat mengajukan pemesanan.
-              </p>
-              <Link
-                to={isCustomItem ? '/admin/products?tab=custom' : '/admin/products'}
-                className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-md bg-[#1B130D] px-5 text-xs font-medium uppercase tracking-[0.14em] text-[#FAF6F0] transition hover:bg-[#332419]"
-              >
-                Kelola di Dashboard Owner
-              </Link>
-            </div>
-          ) : isCustomItem ? (
-            <div className="mt-7 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => setQuickOrderCustom(customItem)}
-                className="flex h-12 w-full items-center justify-center rounded-md bg-[#1B130D] px-6 text-[13px] font-medium tracking-wide text-[#FAF6F0] transition hover:bg-[#332419]"
-              >
-                Pesan Model Serupa
-              </button>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate('/custom', { state: { fromPortfolio: customItem } })}
-                  className="flex h-11 items-center justify-center rounded-md border border-[#1B130D]/20 px-4 text-[13px] font-medium text-[#1B130D] transition hover:border-[#1B130D]"
-                >
-                  Ubah Ukuran
-                </button>
-                <a
-                  href={productWaLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex h-11 items-center justify-center gap-1 rounded-md border border-[#1B130D]/20 px-4 text-[13px] font-medium text-[#1B130D] transition hover:border-[#1B130D]"
-                >
-                  WhatsApp <ArrowUpRight size={14} strokeWidth={1.6} />
-                </a>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  openKoyoWith(
-                    `Saya mau tanya soal hasil custom ${customItem.name} (${customItem.size})`,
-                  )
-                }
-                className="pt-1 text-xs font-medium text-[#1B130D]/60 underline underline-offset-4 transition hover:text-[#1B130D]"
-              >
-                Diskusi spesifikasi dengan Koyo
-              </button>
-            </div>
-          ) : (
-            <div className="mt-7 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => setShowOrder(true)}
-                className="flex h-12 w-full items-center justify-center rounded-md bg-[#1B130D] px-6 text-[13px] font-medium tracking-wide text-[#FAF6F0] transition hover:bg-[#332419]"
-              >
-                {isReady ? 'Pesan & Antar Sekarang' : 'Pesan Ulang (Pre-Order)'}
-              </button>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => openKoyoWith(`Mau pesan ${product.name}`, product)}
-                  className="flex h-11 items-center justify-center rounded-md border border-[#1B130D]/20 px-4 text-[13px] font-medium text-[#1B130D] transition hover:border-[#1B130D]"
-                >
-                  Tanya Koyo
-                </button>
-                <a
-                  href={productWaLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex h-11 items-center justify-center gap-1 rounded-md border border-[#1B130D]/20 px-4 text-[13px] font-medium text-[#1B130D] transition hover:border-[#1B130D]"
-                >
-                  WhatsApp Owner <ArrowUpRight size={14} strokeWidth={1.6} />
-                </a>
-              </div>
-            </div>
-          )}
-
-          {/* Spesifikasi: Daftar Garis Tipis (Tanpa Kotak Bento) */}
-          <dl className="mt-8 divide-y divide-[#1B130D]/10 border-y border-[#1B130D]/12">
-            {specs.map(([label, value]) => (
-              <div
-                key={label}
-                className="flex items-baseline justify-between gap-6 py-3.5 text-[13.5px]"
-              >
-                <dt className="shrink-0 text-[#1B130D]/50">{label}</dt>
-                <dd className="text-right font-medium text-[#1B130D]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {/* Catatan Singkat Pre-Order */}
-          {!isReady && (
-            <p className="mt-4 text-xs leading-relaxed text-[#1B130D]/55">
-              {isCustomItem
-                ? 'Model ini pernah dikerjakan sebelumnya dan dapat dibuat ulang atau disesuaikan ukurannya di Studio Custom.'
-                : `Unit showroom sedang kosong — pesanan dibuatkan baru dengan estimasi pengerjaan ±${product.productionTime || '2 bulan'}.`}
-            </p>
-          )}
+          {/* Rincian yang bisa dibuka-tutup */}
+          <motion.div variants={revealItem} className="mt-6 border-t border-[#141414]/12">
+            {panels.map((panel) => {
+              const isOpen = openPanel === panel.id;
+              return (
+                <div key={panel.id} className="border-b border-[#141414]/12">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`panel-${panel.id}`}
+                    onClick={() => setOpenPanel(isOpen ? null : panel.id)}
+                    className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-[13.5px] font-medium text-[#141414] transition hover:text-[#6E3F22]"
+                  >
+                    {panel.title}
+                    <Plus
+                      size={16}
+                      strokeWidth={1.6}
+                      className={`shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        isOpen ? 'rotate-45' : ''
+                      }`}
+                    />
+                  </button>
+                  <div
+                    id={`panel-${panel.id}`}
+                    className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="pb-4">{panel.body}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </motion.div>
 
           {/* Feedback Pemesan untuk Karya Custom */}
           {isCustomItem && customFeedbackText && (
-            <div className="mt-6 border-l border-[#1B130D]/30 pl-4">
-              <div className="flex items-center justify-between gap-2 text-xs text-[#1B130D]/55">
-                <span className="font-medium text-[#1B130D]">
+            <motion.div variants={revealItem} className="mt-6 border-l-2 border-[#C69B3A] pl-4">
+              <div className="flex items-center justify-between gap-2 text-xs text-[#141414]/55">
+                <span className="font-medium text-[#141414]">
                   {customReviewerName || 'Pelanggan'}
                   {customItem.city ? ` · ${customItem.city}` : ''}
                 </span>
                 {customFeedbackRating && (
-                  <span className="flex gap-0.5 text-[#1B130D]">
+                  <span className="flex gap-0.5 text-[#141414]">
                     {[...Array(5)].map((_, k) => (
                       <Star
                         key={k}
                         size={11}
                         fill={k < customFeedbackRating ? 'currentColor' : 'none'}
-                        className={k < customFeedbackRating ? 'text-[#1B130D]' : 'text-[#1B130D]/20'}
+                        className={k < customFeedbackRating ? 'text-[#141414]' : 'text-[#141414]/20'}
                       />
                     ))}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#1B130D]/75">
+              <p className="font-heading mt-1.5 text-[15px] leading-relaxed text-[#141414]/80">
                 &ldquo;{customFeedbackText}&rdquo;
               </p>
-            </div>
+            </motion.div>
           )}
-        </div>
+        </motion.aside>
       </div>
 
       {/* ==================== ULASAN PEMBELI PRODUK INI ==================== */}

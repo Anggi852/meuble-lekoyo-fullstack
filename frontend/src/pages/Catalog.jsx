@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -12,9 +11,11 @@ import {
 import { useApp } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
 import CustomPortfolioCard from '../components/CustomPortfolioCard';
+import CustomStudioBanner from '../components/CustomStudioBanner';
 import OrderModal from '../components/OrderModal';
 import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
+import { getProductImages } from '../utils/image';
 
 const ITEMS_PER_PAGE = 12;
 const EASE = [0.22, 1, 0.36, 1];
@@ -443,6 +444,14 @@ export default function Catalog() {
 
   const totalShown = filteredProducts.length + filteredCustom.length;
 
+  // Foto untuk banner Mode Custom: karya custom pertama yang punya foto.
+  const bannerPhoto = useMemo(() => {
+    const item = publicCustomPortfolio.find((c) => getProductImages(c).length > 0 || c.image);
+    if (!item) return null;
+    const url = getProductImages(item)[0]?.url || item.image;
+    return url ? { url, name: item.name } : null;
+  }, [publicCustomPortfolio]);
+
   const openCustomWithPreset = (item) => {
     navigate('/custom', { state: { fromPortfolio: item } });
   };
@@ -771,38 +780,11 @@ export default function Catalog() {
         </div>
       )}
 
-      {/* Bagian Bawah: Ajakan Coba Mode Custom */}
-      <section className="relative mt-16 overflow-hidden rounded-2xl border border-[#C69B3A]/25 bg-[#1B130D] px-6 py-9 sm:px-10 sm:py-11">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#C69B3A]/15 blur-3xl"
-        />
-        <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="max-w-lg">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C69B3A]">
-              Studio Custom Jati
-            </span>
-            <h2 className="font-heading mt-2 text-2xl font-medium leading-tight text-[#F3EBDD] sm:text-[28px]">
-              Belum menemukan ukuran atau model yang pas?
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#F3EBDD]/65">
-              Pilih jenis furnitur, atur ukuran sesuai ruangan, dan lihat estimasi harganya langsung.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/custom')}
-            className="group inline-flex shrink-0 items-center gap-3 rounded-full bg-[#C69B3A] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1B130D] transition hover:bg-[#E6C97A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6C97A]"
-          >
-            <span>Coba Mode Custom</span>
-            <ArrowRight
-              size={14}
-              className="transition-transform duration-200 group-hover:translate-x-1"
-            />
-          </button>
-        </div>
-      </section>
+      {/* Bagian Bawah: Ajakan ke Mode Custom (foto karya jadi <-> gambar rancangan) */}
+      <CustomStudioBanner
+        photo={bannerPhoto}
+        onStart={() => navigate('/custom')}
+      />
 
       <AnimatePresence>
         {quickOrderCustom && !isOwner && (

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import ResponsiveImage from './ResponsiveImage';
 import { getProductImages } from '../utils/image';
 import useCardTilt from '../hooks/useCardTilt';
+import { isPlainClick, navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
 
 // Sama dengan kartu produk: foto memudar halus ke putih, tanpa garis batas tegas.
 const PHOTO_FADE =
@@ -14,6 +15,7 @@ const BODY_FADE = 'linear-gradient(to bottom, rgba(255,255,255,0) 0, #fff 20px)'
 
 export default function CustomPortfolioCard({ item, onUseAsBase }) {
   const tilt = useCardTilt();
+  const navigate = useNavigate();
   const photos = getProductImages(item);
   const [idx, setIdx] = useState(0);
   const safeIdx = Math.min(idx, Math.max(0, photos.length - 1));
@@ -40,6 +42,12 @@ export default function CustomPortfolioCard({ item, onUseAsBase }) {
     >
       <Link
         to={`/product/custom-${item.id}`}
+        onClick={(e) => {
+          if (!isPlainClick(e)) return;
+          e.preventDefault();
+          navigateWithTransition(navigate, `/product/custom-${item.id}`);
+        }}
+        style={productPhotoStyle('c', item.id)}
         className="relative block aspect-[4/5] w-full overflow-hidden bg-[#F1EEE8] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#6E3F22]"
       >
         <motion.div

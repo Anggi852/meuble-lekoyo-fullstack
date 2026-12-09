@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
 import { ArrowRight, Heart } from 'lucide-react';
 import ResponsiveImage from './ResponsiveImage';
@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/format';
 import { getProductImages } from '../utils/image';
 import useCardTilt from '../hooks/useCardTilt';
+import { isPlainClick, navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
 
 const MAX_PHOTOS = 4;
 const HOVER_DELAY_MS = 500; // kursor diam sebentar dulu sebelum foto mulai berganti
@@ -28,6 +29,7 @@ const STATUS_SHADE = 'radial-gradient(ellipse at top left, rgba(0,0,0,0.34) 0%, 
 export default function ProductCard({ product, reveal }) {
   const { wishlist, toggleWishlist, isOwner } = useApp();
   const tilt = useCardTilt();
+  const navigate = useNavigate();
   const { canHover, reduceMotion } = tilt;
 
   const isPreOrder = product.stockStatus === 'Terjual';
@@ -102,10 +104,17 @@ export default function ProductCard({ product, reveal }) {
 
       <Link
         to={`/product/${product.id}`}
+        onClick={(e) => {
+          // Foto kartu "terbang" menjadi foto utama di halaman detail.
+          if (!isPlainClick(e)) return;
+          e.preventDefault();
+          navigateWithTransition(navigate, `/product/${product.id}`);
+        }}
         className="flex flex-1 flex-col focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#6E3F22]"
       >
         <div
           className="relative aspect-[4/5] w-full overflow-hidden bg-[#F1EEE8]"
+          style={productPhotoStyle('p', product.id)}
           onMouseEnter={handleImageEnter}
           onMouseLeave={handleImageLeave}
         >
