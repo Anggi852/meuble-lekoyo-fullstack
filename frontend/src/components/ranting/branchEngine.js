@@ -137,16 +137,80 @@ export function widthAt(b, s) {
   return w;
 }
 
-function samplePath(pathEl, b) {
-  pathEl.setAttribute('d', b.d);
-  const L = pathEl.getTotalLength();
-  b.L = L;
+// Ubah path (perintah M, C, S absolut) menjadi daftar kurva Bezier kubik.
+function parseCubics(d) {
+  const tok = d.match(/[MCS]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+  const segs = [];
+  let i = 0;
+  let cur = { x: 0, y: 0 };
+  let lastC2 = null;
+  let cmd = '';
+  const num = () => parseFloat(tok[i++]);
+  while (i < tok.length) {
+    if (/[MCS]/i.test(tok[i])) cmd = tok[i++].toUpperCase();
+    if (cmd === 'M') {
+      cur = { x: num(), y: num() };
+      lastC2 = null;
+      cmd = 'L?';
+    } else if (cmd === 'C') {
+      const c1 = { x: num(), y: num() };
+      const c2 = { x: num(), y: num() };
+      const p3 = { x: num(), y: num() };
+      segs.push([cur, c1, c2, p3]);
+      lastC2 = c2;
+      cur = p3;
+    } else if (cmd === 'S') {
+      const c1 = lastC2 ? { x: 2 * cur.x - lastC2.x, y: 2 * cur.y - lastC2.y } : cur;
+      const c2 = { x: num(), y: num() };
+      const p3 = { x: num(), y: num() };
+      segs.push([cur, c1, c2, p3]);
+      lastC2 = c2;
+      cur = p3;
+    } else {
+      i += 1; // token tak dikenal: lewati
+    }
+  }
+  return segs;
+}
+
+const bez = (a, b, c, d, t) => {
+  const u = 1 - t;
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+};
+const bezD = (a, b, c, d, t) => {
+  const u = 1 - t;
+  return 3 * u * u * (b - a) + 6 * u * t * (c - b) + 3 * t * t * (d - c);
+};
+
+// Ambil titik merata (tiap ~1,1 satuan) sepanjang path dengan rumus Bezier: jauh lebih cepat
+// daripada getPointAtLength milik browser (yang lambat untuk path panjang).
+function samplePath(b) {
+  const segs = parseCubics(b.d);
+  const dense = [];
+  let acc = 0;
+  let prev = null;
+  segs.forEach(([p0, p1, p2, p3]) => {
+    const approx = Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y) + Math.hypot(p3.x - p2.x, p3.y - p2.y);
+    const n = Math.max(8, Math.ceil(approx / 0.6));
+    for (let k = prev ? 1 : 0; k <= n; k += 1) {
+      const t = k / n;
+      const x = bez(p0.x, p1.x, p2.x, p3.x, t);
+      const y = bez(p0.y, p1.y, p2.y, p3.y, t);
+      if (prev) acc += Math.hypot(x - prev.x, y - prev.y);
+      const a = Math.atan2(bezD(p0.y, p1.y, p2.y, p3.y, t), bezD(p0.x, p1.x, p2.x, p3.x, t));
+      prev = { x, y, a, s: acc };
+      dense.push(prev);
+    }
+  });
+  b.L = acc;
   b.pts = [];
-  for (let s = 0; s <= L; s += 1.1) {
-    const p = pathEl.getPointAtLength(s);
-    const q = pathEl.getPointAtLength(Math.min(L, s + 1.5));
-    const r = pathEl.getPointAtLength(Math.max(0, s - 1.5));
-    b.pts.push({ x: p.x, y: p.y, a: Math.atan2(q.y - r.y, q.x - r.x), s });
+  let j = 0;
+  for (let s = 0; s <= acc; s += 1.1) {
+    while (j < dense.length - 2 && dense[j + 1].s < s) j += 1;
+    const A = dense[j];
+    const Bp = dense[j + 1] || A;
+    const f = Bp.s > A.s ? (s - A.s) / (Bp.s - A.s) : 0;
+    b.pts.push({ x: A.x + (Bp.x - A.x) * f, y: A.y + (Bp.y - A.y) * f, a: A.a, s });
   }
   b.tip = b.pts[b.pts.length - 1];
 }
@@ -186,8 +250,11 @@ function reachTime(b, s) {
 }
 
 /** Hitung semua batang & cabang, urutan gambar, titik produk, dan waktu selesai tiap slide. */
+const sceneCache = new Map();
+
 export function buildScene(layout) {
-  const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  // Hasil disimpan: saat kembali ke Beranda tidak dihitung ulang.
+  if (sceneCache.has(layout)) return sceneCache.get(layout);
   const byId = {};
   const branches = [];
 
@@ -221,7 +288,7 @@ export function buildScene(layout) {
       b.t0 = born.t + 0.04;
       b.dur = Math.max(0.28, len / 170);
     }
-    samplePath(pathEl, b);
+    samplePath(b);
     if (b.stops) {
       // Potong batang per slide; tiap bagian menyambung tepat di ujung bagian sebelumnya.
       let from = 0;
@@ -281,7 +348,9 @@ export function buildScene(layout) {
     const r = reachTime(tr, pt.s);
     return { s: r.s, t: Math.max(0, r.t - 0.15) };
   };
-  return { branches, byId, drawOrder, products, slideEnd, appearAt };
+  const scene = { branches, byId, drawOrder, products, slideEnd, appearAt };
+  sceneCache.set(layout, scene);
+  return scene;
 }
 
 /** Gambar ranting & daun pada waktu tertentu. timeIn(s) = detik sejak slide s tiba (-1 = belum). */
