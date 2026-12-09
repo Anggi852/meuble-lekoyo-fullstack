@@ -1,10 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { CUSHION_COLORS, FINISHES, getKamarLayout } from '../data/custom';
+import {
+  createRng,
+  createShowroom,
+  createWarmEnvironment,
+  getQualityProfile,
+  hash2,
+} from './three/showroom';
 
 const SITTABLE_TYPES = new Set(['kursi', 'sofa', 'kamar', 'set_tamu', 'set_makan']);
+
+// Jenis furnitur yang wajarnya menempel ke dinding & yang cocok diberi karpet di showroom.
+const WALL_HUGGING_TYPES = new Set(['lemari', 'kitchen', 'buffet', 'cermin', 'kamar', 'sofa']);
+const WALL_HUGGING_KINDS = new Set(['rak', 'kabinet', 'dipan_tingkat']);
+const RUG_TYPES = new Set(['sofa', 'set_tamu', 'set_makan', 'meja', 'kursi', 'kamar']);
+
+// Anisotropi tekstur diisi sesuai kemampuan GPU saat renderer dibuat.
+let TEX_ANISO = 8;
 
 function getFinishObj(finishKey) {
   return FINISHES.find((f) => f.key === finishKey) || FINISHES[0];
@@ -172,68 +192,123 @@ function makeHollowCabinet({ w, h, d, wallT = 0.026, shelves = 1, dividers = 0, 
 /* ================================================================== */
 /* TEKSTUR PROSEDURAL HD (DI-CACHE, HANYA REBUILD SAAT GANTI WARNA)   */
 /* ================================================================== */
+function hexToRgb(hex) {
+  const h = String(hex || '#000000').replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0');
+  const num = parseInt(full.slice(0, 6), 16) || 0;
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+// Pola serat jati (cincin tumbuh, pori, guratan mineral) dihitung sekali per ukuran,
+// lalu tinggal diwarnai ulang setiap kali finishing berubah.
+const WOOD_FIELD_CACHE = new Map();
+
+function getWoodField(w, h) {
+  const key = `${w}x${h}`;
+  const cached = WOOD_FIELD_CACHE.get(key);
+  if (cached) return cached;
+
+  const rand = createRng(1103 + w * 7 + h);
+  const scale = w / 1024;
+  const gw = Math.ceil(w / 16) + 2;
+  const gh = Math.ceil(h / 16) + 2;
+  const makeGrid = () => {
+    const g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i += 1) g[i] = rand();
+    return g;
+  };
+  const warpGrid = makeGrid();
+  const toneGrid = makeGrid();
+  const streakGrid = makeGrid();
+  const sample = (g, x, y) => {
+    const xi = Math.max(0, Math.min(gw - 2, Math.floor(x)));
+    const yi = Math.max(0, Math.min(gh - 2, Math.floor(y)));
+    let fx = Math.max(0, Math.min(1, x - xi));
+    let fy = Math.max(0, Math.min(1, y - yi));
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = g[yi * gw + xi];
+    const b = g[yi * gw + xi + 1];
+    const c = g[(yi + 1) * gw + xi];
+    const d = g[(yi + 1) * gw + xi + 1];
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+
+  // Profil cincin tumbuh: kayu awal terang, kayu akhir menggelap tajam di batas cincin.
+  const RS = 4;
+  const ring = new Float32Array((h + 260) * RS);
+  let pos = 0;
+  while (pos < ring.length) {
+    const spacing = (8 + rand() * 12) * Math.max(scale, 0.5) * RS * (rand() < 0.12 ? 2.1 : 1);
+    const strength = 0.35 + rand() * 0.65;
+    const late = 0.22 + rand() * 0.2;
+    for (let k = 0; k < spacing && pos + k < ring.length; k += 1) {
+      const t = k / spacing;
+      ring[pos + k] =
+        (t < 1 - late ? (t / (1 - late)) * 0.22 : 0.22 + ((t - (1 - late)) / late) ** 1.6 * 0.78) * strength;
+    }
+    pos += Math.max(1, Math.floor(spacing));
+  }
+
+  const field = new Float32Array(w * h);
+  const tone = new Float32Array(w * h);
+  const sx = Math.max(scale, 0.25);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const warp =
+        (sample(warpGrid, x / 64, y / 24) - 0.5) * 90 * sx + Math.sin((x * 0.0045) / sx + y * 0.011) * 3 * sx;
+      const yy = y + warp + 120;
+      const ri = Math.max(0, yy * RS);
+      const r0 = Math.min(ring.length - 2, ri | 0);
+      const rf = ri - r0;
+      const r = ring[r0] * (1 - rf) + ring[r0 + 1] * rf;
+      const yi = yy | 0;
+      const seg = (10 + hash2(yi, 17) * 40) * sx;
+      const fib = hash2(Math.floor(x / seg), yi);
+      const fiber = fib > 0.72 ? (fib - 0.72) * 2.2 : 0;
+      const st = sample(streakGrid, x / 180, yy / 22);
+      const streak = st > 0.66 ? (st - 0.66) * 1.6 : 0;
+      const i = y * w + x;
+      field[i] = Math.min(1, r * 0.8 + fiber * 0.45 + streak);
+      tone[i] = sample(toneGrid, x / 220, y / 140) - 0.5;
+    }
+  }
+
+  const result = { field, tone };
+  WOOD_FIELD_CACHE.set(key, result);
+  return result;
+}
+
 function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, w, h);
-
-  if (bctx) {
-    bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, w, h);
-  }
-
-  const planks = 4;
-  const plankH = h / planks;
-  for (let p = 0; p < planks; p += 1) {
-    ctx.fillStyle = p % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)';
-    ctx.fillRect(0, p * plankH, w, plankH);
-  }
-
-  ctx.save();
-  if (bctx) bctx.save();
-  for (let y = 1; y < h; y += 3) {
-    const phase = y * 0.09 + Math.sin(y * 0.03) * 1.4;
-    const alpha = 0.09 + ((y * 13) % 7) * 0.025;
-    const lw = 0.7 + ((y * 7) % 4) * 0.38;
-
-    ctx.strokeStyle = grainHex;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 24) {
-      const wave = Math.sin(x * 0.02 + phase) * 3.2 + Math.cos(x * 0.05 - y * 0.015) * 1.1;
-      if (x === 0) ctx.moveTo(x, y + wave);
-      else ctx.lineTo(x, y + wave);
-    }
-    ctx.stroke();
-
-    if (bctx) {
-      bctx.strokeStyle = y % 6 === 0 ? '#5c5c5c' : '#969696';
-      bctx.globalAlpha = 0.35;
-      bctx.lineWidth = lw;
-      bctx.beginPath();
-      for (let x = 0; x <= w; x += 24) {
-        const wave = Math.sin(x * 0.02 + phase) * 3.2 + Math.cos(x * 0.05 - y * 0.015) * 1.1;
-        if (x === 0) bctx.moveTo(x, y + wave);
-        else bctx.lineTo(x, y + wave);
-      }
-      bctx.stroke();
+  const { field, tone } = getWoodField(w, h);
+  const [br, bg, bb] = hexToRgb(baseHex);
+  const [gr, gg, gb] = hexToRgb(grainHex);
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const bimg = bctx ? bctx.createImageData(w, h) : null;
+  const bd = bimg ? bimg.data : null;
+  for (let i = 0, n = w * h; i < n; i += 1) {
+    const f = field[i] * 0.92;
+    const t = 1 + tone[i] * 0.2;
+    const o = i * 4;
+    d[o] = (br + (gr - br) * f) * t;
+    d[o + 1] = (bg + (gg - bg) * f) * t;
+    d[o + 2] = (bb + (gb - bb) * f) * t;
+    d[o + 3] = 255;
+    if (bd) {
+      const v = 168 - field[i] * 110;
+      bd[o] = v;
+      bd[o + 1] = v;
+      bd[o + 2] = v;
+      bd[o + 3] = 255;
     }
   }
-
-  ctx.fillStyle = grainHex;
-  ctx.globalAlpha = 0.12;
-  for (let i = 0; i < 420; i += 1) {
-    const px = (i * 97) % w;
-    const py = (i * 53) % h;
-    const len = 6 + (i % 14);
-    ctx.fillRect(px, py, len, 1);
-  }
-  ctx.restore();
-  if (bctx) bctx.restore();
+  ctx.putImageData(img, 0, 0);
+  if (bctx) bctx.putImageData(bimg, 0, 0);
 }
 
 function createWoodTextureSet(baseHex, grainHex) {
-  const size = 512;
+  const size = 1024;
   const cCanvas = document.createElement('canvas');
   cCanvas.width = size;
   cCanvas.height = size;
@@ -247,32 +322,36 @@ function createWoodTextureSet(baseHex, grainHex) {
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
 
   const bumpMap = new THREE.CanvasTexture(bCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = TEX_ANISO;
 
   return { map, bumpMap };
 }
 
 function createCarvedPanelTextures(baseHex, grainHex) {
+  // Ukiran digambar di koordinat logis 512 lalu dirender 2x (1024 px) agar tajam.
   const size = 512;
+  const px = 1024;
   const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
+  colorCanvas.width = px;
+  colorCanvas.height = px;
   const ctx = colorCanvas.getContext('2d');
 
   const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
+  bumpCanvas.width = px;
+  bumpCanvas.height = px;
   const bctx = bumpCanvas.getContext('2d');
 
   const darkTone = shadeHex(baseHex, -46);
   const lightTone = shadeHex(baseHex, 34);
 
-  paintWoodHD(ctx, size, size, baseHex, grainHex, bctx);
+  paintWoodHD(ctx, px, px, baseHex, grainHex, bctx);
+  ctx.scale(px / size, px / size);
+  bctx.scale(px / size, px / size);
 
   const drawCarving = (targetCtx, strokeDark, strokeLight, fillLeaf, isBump) => {
     targetCtx.save();
@@ -361,29 +440,32 @@ function createCarvedPanelTextures(baseHex, grainHex) {
 
   const map = new THREE.CanvasTexture(colorCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = TEX_ANISO;
   return { map, bumpMap };
 }
 
 function createCarvedBorderTextures(baseHex, grainHex) {
   const w = 512;
   const h = 128;
+  const k = 2;
   const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = w;
-  colorCanvas.height = h;
+  colorCanvas.width = w * k;
+  colorCanvas.height = h * k;
   const ctx = colorCanvas.getContext('2d');
 
   const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = w;
-  bumpCanvas.height = h;
+  bumpCanvas.width = w * k;
+  bumpCanvas.height = h * k;
   const bctx = bumpCanvas.getContext('2d');
 
   const darkTone = shadeHex(baseHex, -46);
   const lightTone = shadeHex(baseHex, 34);
 
-  paintWoodHD(ctx, w, h, baseHex, grainHex, bctx);
+  paintWoodHD(ctx, w * k, h * k, baseHex, grainHex, bctx);
+  ctx.scale(k, k);
+  bctx.scale(k, k);
 
   const drawScroll = (targetCtx, strokeDark, strokeLight, fillLeaf) => {
     targetCtx.save();
@@ -447,9 +529,9 @@ function createCarvedBorderTextures(baseHex, grainHex) {
 
   const map = new THREE.CanvasTexture(colorCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = TEX_ANISO;
   return { map, bumpMap };
 }
 
@@ -521,7 +603,8 @@ function createRattanTexture() {
 }
 
 function createFabricTextures(baseHex) {
-  const size = 256;
+  // Kain jok anyaman polos 512 px: benang lusi/pakan, slub halus, dan relief untuk bump.
+  const size = 512;
   const cCanvas = document.createElement('canvas');
   cCanvas.width = size;
   cCanvas.height = size;
@@ -532,34 +615,43 @@ function createFabricTextures(baseHex) {
   bCanvas.height = size;
   const bctx = bCanvas.getContext('2d');
 
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, size, size);
-
-  for (let y = 0; y < size; y += 4) {
-    ctx.fillStyle = y % 8 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.045)';
-    ctx.fillRect(0, y, size, 2);
-    bctx.fillStyle = y % 8 === 0 ? '#a4a4a4' : '#646464';
-    bctx.fillRect(0, y, size, 2);
+  const [r, g, b] = hexToRgb(baseHex);
+  const img = ctx.createImageData(size, size);
+  const bimg = bctx.createImageData(size, size);
+  for (let y = 0; y < size; y += 1) {
+    const slubY = (hash2(y >> 2, 5) - 0.5) * 0.06;
+    for (let x = 0; x < size; x += 1) {
+      const warp = (((x >> 2) + (y >> 2)) & 1) === 0;
+      const prof = warp ? Math.sin((Math.PI * ((y & 3) + 0.5)) / 4) : Math.sin((Math.PI * ((x & 3) + 0.5)) / 4);
+      const slub = warp ? slubY : (hash2(x >> 2, 9) - 0.5) * 0.06;
+      const shade = 0.88 + prof * 0.15 + slub + (hash2(x >> 1, y >> 1) - 0.5) * 0.05;
+      const o = (y * size + x) * 4;
+      img.data[o] = r * shade;
+      img.data[o + 1] = g * shade;
+      img.data[o + 2] = b * shade;
+      img.data[o + 3] = 255;
+      const bv = 90 + prof * 130;
+      bimg.data[o] = bv;
+      bimg.data[o + 1] = bv;
+      bimg.data[o + 2] = bv;
+      bimg.data[o + 3] = 255;
+    }
   }
-  for (let x = 0; x < size; x += 4) {
-    ctx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
-    ctx.fillRect(x, 0, 2, size);
-    bctx.fillStyle = x % 8 === 0 ? '#989898' : '#6c6c6c';
-    bctx.fillRect(x, 0, 2, size);
-  }
+  ctx.putImageData(img, 0, 0);
+  bctx.putImageData(bimg, 0, 0);
 
   const map = new THREE.CanvasTexture(cCanvas);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(4, 4);
+  map.repeat.set(2, 2);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = TEX_ANISO;
 
   const bumpMap = new THREE.CanvasTexture(bCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(4, 4);
+  bumpMap.repeat.set(2, 2);
+  bumpMap.anisotropy = TEX_ANISO;
 
   return { map, bumpMap };
 }
@@ -1905,6 +1997,8 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       const wall = new THREE.Mesh(rBox(w + 0.9, wallH, 0.035, 0.008), mats.wall);
       wall.position.set(0, wallH / 2, -0.07);
       wall.receiveShadow = true;
+      // Disembunyikan: dinding showroom ditempatkan tepat di posisinya (tetap dihitung untuk bounding box).
+      wall.visible = false;
       group.add(wall);
 
       mirrorUnit.position.set(0, mirrorCenterY, 0);
@@ -3008,19 +3102,38 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   return root;
 }
 
+function isWallHugging({ type, kind } = {}) {
+  if (WALL_HUGGING_TYPES.has(type)) return true;
+  return type === 'lainnya' && WALL_HUGGING_KINDS.has(kind);
+}
+
+function wantsRug({ type, kind } = {}) {
+  if (RUG_TYPES.has(type)) return true;
+  return type === 'lainnya' && kind === 'kursi';
+}
+
+// Jarak kamera agar furnitur muat utuh, termasuk di layar tegak (HP / layar penuh potret).
+function idealRadiusFor(maxDim, camera) {
+  const vfov = (camera.fov * Math.PI) / 180;
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const fov = Math.min(vfov, hfov);
+  const margin = camera.aspect < 1 ? 1.18 : 1.42;
+  return Math.max(2.0, (maxDim / (2 * Math.tan(fov / 2))) * margin);
+}
+
 function syncPersonAndFraming(engine, personState, snapCamera = false) {
   const {
     personGroup,
+    furnitureGroup,
     subjectRoot,
     sharedMatsSet,
     mats,
     spots,
     camera,
-    scene,
     dirLight,
+    hemiLight,
     rimLight,
-    floor,
-    shadowOverlay,
+    showroom,
     orbit,
   } = engine;
 
@@ -3052,8 +3165,7 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
   box.getCenter(center);
 
   const maxDim = Math.max(size.x, size.y, size.z, 1.35);
-  const fovRad = (camera.fov * Math.PI) / 180;
-  const idealRadius = Math.max(2.0, (maxDim / (2 * Math.tan(fovRad / 2))) * 1.42);
+  const idealRadius = idealRadiusFor(maxDim, camera);
   const idealCenterY = Math.max(0.42, center.y);
 
   orbit.maxDim = maxDim;
@@ -3066,8 +3178,9 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
     orbit.hasFramed = true;
   }
 
-  const shadowBound = Math.max(2.0, maxDim * 1.15);
-  dirLight.position.set(center.x + maxDim * 1.8, maxDim * 2.6 + 1.2, center.z + maxDim * 1.9);
+  // Cahaya utama datang dari arah jendela (kiri depan), seperti sinar matahari sore di showroom.
+  const shadowBound = Math.max(2.0, maxDim * 1.2);
+  dirLight.position.set(center.x - maxDim * 1.7, maxDim * 1.5 + 1.2, center.z + maxDim * 1.6);
   dirLight.target.position.copy(center);
   dirLight.shadow.camera.left = -shadowBound;
   dirLight.shadow.camera.right = shadowBound;
@@ -3076,15 +3189,31 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
   dirLight.shadow.camera.far = maxDim * 8 + 6;
   dirLight.shadow.camera.updateProjectionMatrix();
 
-  rimLight.position.set(center.x - maxDim * 1.6, maxDim * 1.5, center.z - maxDim * 1.8);
+  rimLight.position.set(center.x + maxDim * 1.6, maxDim * 1.5, center.z - maxDim * 1.8);
 
-  if (scene.fog) {
-    scene.fog.near = maxDim * 2.8;
-    scene.fog.far = maxDim * 7.5;
-  }
-  floor.position.set(center.x, 0, center.z);
-  shadowOverlay.position.set(center.x, 0.003, center.z);
+  // Ruang showroom mengikuti ukuran furnitur (tidak ikut manekin agar dinding tidak melompat).
+  const furnitureBox = new THREE.Box3().setFromObject(furnitureGroup);
+  if (furnitureBox.isEmpty()) furnitureBox.copy(box);
+  const info = engine.sceneInfo || {};
+  const outdoor = info.kind === 'gazebo';
+  showroom.layout({
+    furnitureBox,
+    hugWall: isWallHugging(info),
+    withRug: wantsRug(info),
+    isOutdoor: outdoor,
+  });
+
+  // Di luar ruangan matahari lebih terik & langit memberi cahaya kebiruan.
+  dirLight.intensity = outdoor ? 3.4 : 2.6;
+  hemiLight.intensity = outdoor ? 0.45 : 0.25;
+  hemiLight.color.setHex(outdoor ? 0xdfeeff : 0xfff6ea);
+  hemiLight.groundColor.setHex(outdoor ? 0x6b7a4a : 0xb39878);
+  engine.scene.environmentIntensity = outdoor ? 0.35 : 0.55;
+
+  engine.invalidate?.(3);
 }
+
+const MIN_PIXEL_RATIO = 1;
 
 export default function Furniture3DPreview({
   type,
@@ -3095,6 +3224,7 @@ export default function Furniture3DPreview({
   initialHeight = 170,
 }) {
   const containerRef = useRef(null);
+  const overlayHostRef = useRef(null);
   const engineRef = useRef(null);
   const tooltipRef = useRef(null);
 
@@ -3106,6 +3236,7 @@ export default function Furniture3DPreview({
   const [showPerson, setShowPerson] = useState(true);
   const [pose, setPose] = useState(canSit ? 'sitting' : 'standing');
   const [personHeight, setPersonHeight] = useState(Number(initialHeight) || 170);
+  const [expanded, setExpanded] = useState(false);
 
   const effectivePose = canSit ? pose : 'standing';
   const personStateRef = useRef({ showPerson, effectivePose, personHeight });
@@ -3128,100 +3259,79 @@ export default function Furniture3DPreview({
     const el = containerRef.current;
     if (!el) return undefined;
 
-    const width = el.clientWidth || 420;
-    const height = el.clientHeight || 320;
-    const defaultBg = 0xe6dac8;
+    const quality = getQualityProfile();
+    const useComposer = quality.ambientOcclusion;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(defaultBg);
-    scene.fog = new THREE.Fog(defaultBg, 6, 18);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !useComposer,
+      powerPreference: 'high-performance',
+    });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.84;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 0.95;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    TEX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
+    const shadowSize = Math.min(quality.shadowMapSize, renderer.capabilities.maxTextureSize || 4096);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
-    scene.environment = envRT.texture;
+    const environment = createWarmEnvironment(renderer);
+    scene.environment = environment.texture;
+    scene.environmentIntensity = 0.55;
 
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.25, 65);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 80);
 
-    const hemiLight = new THREE.HemisphereLight(0xfff9f0, 0xbda98e, 0.32);
+    const hemiLight = new THREE.HemisphereLight(0xfff6ea, 0xb39878, 0.25);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff3df, 0.92);
+    const dirLight = new THREE.DirectionalLight(0xfff0dc, 2.6);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.mapSize.set(shadowSize, shadowSize);
     dirLight.shadow.camera.near = 0.5;
-    dirLight.shadow.bias = -0.0005;
-    dirLight.shadow.radius = 3.0;
+    dirLight.shadow.bias = -0.00025;
+    dirLight.shadow.normalBias = 0.018;
+    dirLight.shadow.radius = quality.low ? 3 : 4.5;
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xeef4ff, 0.22);
+    const rimLight = new THREE.DirectionalLight(0xe9efff, 0.35);
     scene.add(rimLight);
 
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 80),
-      new THREE.MeshStandardMaterial({
-        color: 0xd8cab4,
-        roughness: 0.96,
-        metalness: 0,
-        envMapIntensity: 0.22,
-      }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const shadowOverlay = new THREE.Mesh(
-      new THREE.PlaneGeometry(50, 50),
-      new THREE.ShadowMaterial({
-        opacity: 0.26,
-        color: 0x3a2818,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
-    );
-    shadowOverlay.rotation.x = -Math.PI / 2;
-    shadowOverlay.position.y = 0.003;
-    shadowOverlay.receiveShadow = true;
-    scene.add(shadowOverlay);
+    const showroom = createShowroom({ scene, anisotropy: TEX_ANISO, quality });
 
     const mirrorTex = createMirrorTexture();
     const rattanTex = createRattanTexture();
 
     const mats = {
-      wood: new THREE.MeshStandardMaterial({ bumpScale: 0.008 }),
-      woodLight: new THREE.MeshStandardMaterial({ bumpScale: 0.007 }),
-      dark: new THREE.MeshStandardMaterial({ bumpScale: 0.008 }),
-      carvedPanel: new THREE.MeshStandardMaterial({ bumpScale: 0.032 }),
-      carvedBorder: new THREE.MeshStandardMaterial({ bumpScale: 0.028 }),
+      wood: new THREE.MeshPhysicalMaterial({ bumpScale: 0.008 }),
+      woodLight: new THREE.MeshPhysicalMaterial({ bumpScale: 0.007 }),
+      dark: new THREE.MeshPhysicalMaterial({ bumpScale: 0.008 }),
+      carvedPanel: new THREE.MeshPhysicalMaterial({ bumpScale: 0.032 }),
+      carvedBorder: new THREE.MeshPhysicalMaterial({ bumpScale: 0.028 }),
       mirror: new THREE.MeshStandardMaterial({
         map: mirrorTex,
-        roughness: 0.05,
-        metalness: 0.42,
-        envMapIntensity: 1.45,
+        roughness: 0.04,
+        metalness: 0.55,
+        envMapIntensity: 1.5,
       }),
       rattan: new THREE.MeshStandardMaterial({
         map: rattanTex,
         roughness: 0.82,
         envMapIntensity: 0.45,
       }),
-      cushion: new THREE.MeshStandardMaterial({
+      cushion: new THREE.MeshPhysicalMaterial({
         bumpScale: 0.006,
-        roughness: 0.9,
+        roughness: 0.92,
         metalness: 0,
-        envMapIntensity: 0.35,
+        envMapIntensity: 0.4,
+        sheen: 1,
+        sheenRoughness: 0.55,
       }),
       gold: new THREE.MeshStandardMaterial({
         color: 0xd9b043,
@@ -3229,10 +3339,16 @@ export default function Furniture3DPreview({
         metalness: 0.85,
         envMapIntensity: 1.3,
       }),
-      marble: new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.18, metalness: 0.05 }),
-      splash: new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.85 }),
+      marble: new THREE.MeshPhysicalMaterial({
+        color: 0xf4efe6,
+        roughness: 0.16,
+        metalness: 0.02,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.12,
+      }),
+      splash: new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.6 }),
       stove: new THREE.MeshStandardMaterial({ color: 0x24211f, roughness: 0.2, metalness: 0.25 }),
-      faucet: new THREE.MeshStandardMaterial({ color: 0xc2beb8, metalness: 0.85, roughness: 0.18 }),
+      faucet: new THREE.MeshStandardMaterial({ color: 0xc2beb8, metalness: 0.9, roughness: 0.16 }),
       wall: new THREE.MeshStandardMaterial({ color: 0xefe7da, roughness: 0.94 }),
       mattress: new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.88 }),
       blanket: new THREE.MeshStandardMaterial({ color: 0x7e997c, roughness: 0.9 }),
@@ -3263,6 +3379,41 @@ export default function Furniture3DPreview({
     subjectRoot.add(personGroup);
     scene.add(subjectRoot);
 
+    // Pasca-proses (desktop): MSAA + ambient occlusion agar sudut & kaki furnitur menyatu dengan lantai.
+    let composer = null;
+    let gtaoPass = null;
+    if (useComposer) {
+      const target = new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        samples: quality.msaaSamples,
+      });
+      composer = new EffectComposer(renderer, target);
+      composer.addPass(new RenderPass(scene, camera));
+      gtaoPass = new GTAOPass(scene, camera, 1, 1);
+      gtaoPass.output = GTAOPass.OUTPUT.Default;
+      gtaoPass.blendIntensity = 0.9;
+      gtaoPass.updateGtaoMaterial({
+        radius: 0.32,
+        distanceExponent: 1.5,
+        thickness: 1.0,
+        scale: 1.0,
+        samples: 16,
+        distanceFallOff: 1.0,
+        screenSpaceRadius: false,
+      });
+      gtaoPass.updatePdMaterial({
+        lumaPhi: 10,
+        depthPhi: 2,
+        normalPhi: 3,
+        radius: 5,
+        radiusExponent: 1,
+        rings: 2,
+        samples: 16,
+      });
+      composer.addPass(gtaoPass);
+      composer.addPass(new OutputPass());
+    }
+
     const orbit = {
       targetTheta: 0.48,
       targetPhi: 1.25,
@@ -3276,20 +3427,29 @@ export default function Furniture3DPreview({
       hasFramed: false,
     };
 
+    // Render hanya saat ada perubahan (hemat baterai & GPU walau kualitas tinggi).
+    let dirtyFrames = 3;
+    const invalidate = (frames = 2) => {
+      dirtyFrames = Math.max(dirtyFrames, frames);
+    };
+
     const engine = {
       scene,
       camera,
       renderer,
       dirLight,
+      hemiLight,
       rimLight,
-      floor,
-      shadowOverlay,
+      showroom,
       subjectRoot,
       furnitureGroup,
       personGroup,
       mats,
       sharedMatsSet,
       orbit,
+      invalidate,
+      host: el,
+      sceneInfo: {},
       spots: { sitSpot: null, standSpot: null },
       interactives: [],
       dynamicTextures: {
@@ -3297,6 +3457,41 @@ export default function Furniture3DPreview({
         fabric: [],
       },
     };
+
+    const applySize = () => {
+      const host = engine.host || el;
+      const nw = Math.max(1, host.clientWidth || 420);
+      const nh = Math.max(1, host.clientHeight || 320);
+      const dpr = window.devicePixelRatio || 1;
+      let pr = Math.min(Math.max(dpr, 1) * quality.pixelBoost, quality.maxPixelRatio);
+      pr = Math.min(pr, Math.sqrt(quality.maxPixels / (nw * nh)));
+      pr = Math.max(pr, MIN_PIXEL_RATIO);
+      renderer.setPixelRatio(pr);
+      renderer.setSize(nw, nh, false);
+      const prevAspect = camera.aspect;
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      // Saat rasio layar berubah jelas (mis. buka layar penuh), sesuaikan ulang jarak kamera.
+      if (orbit.hasFramed && Math.abs(camera.aspect - prevAspect) / prevAspect > 0.08) {
+        orbit.targetRadius = idealRadiusFor(orbit.maxDim, camera);
+      }
+      if (composer) {
+        composer.setPixelRatio(pr);
+        composer.setSize(nw, nh);
+      }
+      invalidate(2);
+    };
+    engine.applySize = applySize;
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => applySize()) : null;
+    resizeObserver?.observe(el);
+    engine.observeHost = (host) => {
+      if (!resizeObserver) return;
+      resizeObserver.disconnect();
+      resizeObserver.observe(host);
+    };
+    applySize();
+
     engineRef.current = engine;
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -3342,10 +3537,11 @@ export default function Furniture3DPreview({
 
     const onPointerMove = (e) => {
       if (!dragging) {
+        if (e.target !== renderer.domElement) return;
         const hit = findInteractiveAt(e.clientX, e.clientY);
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
         const tip = tooltipRef.current;
-        if (tip) {
+        if (tip && engine.host === el) {
           if (hit) {
             const rect = renderer.domElement.getBoundingClientRect();
             const x = e.clientX - rect.left;
@@ -3393,29 +3589,29 @@ export default function Furniture3DPreview({
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
-
-    const onResize = () => {
-      if (!el) return;
-      const nw = el.clientWidth || 420;
-      const nh = el.clientHeight || 320;
-      camera.aspect = nw / nh;
-      camera.updateProjectionMatrix();
-      renderer.setSize(nw, nh);
-    };
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', applySize);
 
     let rafId = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
+
+      const moving =
+        Math.abs(orbit.targetTheta - orbit.curTheta) > 1e-4 ||
+        Math.abs(orbit.targetPhi - orbit.curPhi) > 1e-4 ||
+        Math.abs(orbit.targetRadius - orbit.curRadius) > 1e-4 ||
+        orbit.curCenter.distanceToSquared(orbit.targetCenter) > 1e-8;
+
       orbit.curTheta += (orbit.targetTheta - orbit.curTheta) * 0.16;
       orbit.curPhi += (orbit.targetPhi - orbit.curPhi) * 0.16;
       orbit.curRadius += (orbit.targetRadius - orbit.curRadius) * 0.16;
       orbit.curCenter.lerp(orbit.targetCenter, 0.16);
 
+      let animating = false;
       for (let i = 0; i < engine.interactives.length; i += 1) {
         const item = engine.interactives[i];
         const target = item.open ? 1 : 0;
         if (Math.abs(target - item.progress) > 0.001) {
+          animating = true;
           item.progress += (target - item.progress) * 0.14;
           if (item.kind === 'hinge') {
             item.obj.rotation.y = item.baseRotY + item.amount * item.progress;
@@ -3427,40 +3623,48 @@ export default function Furniture3DPreview({
         }
       }
 
+      if (!moving && !animating && dirtyFrames <= 0) return;
+      // Pratinjau yang sedang tersembunyi (mis. versi HP di layar desktop) tidak perlu dirender.
+      const host = engine.host || el;
+      if (!host.clientWidth || !host.clientHeight) return;
+      if (dirtyFrames > 0) dirtyFrames -= 1;
+
       camera.position.set(
         orbit.curCenter.x + orbit.curRadius * Math.sin(orbit.curPhi) * Math.sin(orbit.curTheta),
         orbit.curCenter.y + orbit.curRadius * Math.cos(orbit.curPhi),
         orbit.curCenter.z + orbit.curRadius * Math.sin(orbit.curPhi) * Math.cos(orbit.curTheta),
       );
       camera.lookAt(orbit.curCenter);
-      renderer.render(scene, camera);
+      showroom.updateVisibility(camera);
+
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
     };
     animate();
     return () => {
       cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointerleave', hideTooltip);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', applySize);
 
       clearGroup(furnitureGroup, sharedMatsSet);
       clearGroup(personGroup, sharedMatsSet);
-      floor.geometry.dispose();
-      floor.material.dispose();
-      shadowOverlay.geometry.dispose();
-      shadowOverlay.material.dispose();
 
       sharedMatsSet.forEach((m) => m.dispose());
       engine.dynamicTextures.wood.forEach((t) => t.dispose());
       engine.dynamicTextures.fabric.forEach((t) => t.dispose());
       mirrorTex.dispose();
       rattanTex.dispose();
-      envRT.dispose();
-      roomEnv.dispose();
-      pmremGenerator.dispose();
+      showroom.dispose();
+      environment.dispose();
+      gtaoPass?.dispose();
+      composer?.dispose();
       renderer.dispose();
+      dom.remove();
       engineRef.current = null;
     };
   }, []);
@@ -3480,48 +3684,25 @@ export default function Furniture3DPreview({
     const carvedBorder = createCarvedBorderTextures(fin.color, fin.grain);
 
     const oldWoodTextures = engine.dynamicTextures.wood;
-    const { mats, scene, floor } = engine;
+    const { mats } = engine;
 
-    mats.wood.map = woodSet.map;
-    mats.wood.bumpMap = woodSet.bumpMap;
-    mats.wood.roughness = isGlossy ? 0.2 : 0.56;
-    mats.wood.metalness = isGlossy ? 0.08 : 0.02;
-    mats.wood.envMapIntensity = isGlossy ? 1.15 : 0.65;
-    mats.wood.needsUpdate = true;
+    // Doff = minyak/melamin satin tipis, Glossy = lapisan pernis bening (clearcoat) yang memantulkan jendela.
+    const applyWood = (mat, set, { roughness, env }) => {
+      mat.map = set.map;
+      mat.bumpMap = set.bumpMap;
+      mat.roughness = roughness;
+      mat.metalness = 0;
+      mat.envMapIntensity = env;
+      mat.clearcoat = isGlossy ? 0.9 : 0.14;
+      mat.clearcoatRoughness = isGlossy ? 0.07 : 0.5;
+      mat.needsUpdate = true;
+    };
 
-    mats.woodLight.map = lightSet.map;
-    mats.woodLight.bumpMap = lightSet.bumpMap;
-    mats.woodLight.roughness = isGlossy ? 0.22 : 0.54;
-    mats.woodLight.metalness = isGlossy ? 0.06 : 0.02;
-    mats.woodLight.envMapIntensity = 0.7;
-    mats.woodLight.needsUpdate = true;
-
-    mats.dark.map = darkSet.map;
-    mats.dark.bumpMap = darkSet.bumpMap;
-    mats.dark.roughness = isGlossy ? 0.25 : 0.62;
-    mats.dark.metalness = 0.04;
-    mats.dark.envMapIntensity = 0.65;
-    mats.dark.needsUpdate = true;
-
-    mats.carvedPanel.map = carvedPanel.map;
-    mats.carvedPanel.bumpMap = carvedPanel.bumpMap;
-    mats.carvedPanel.roughness = isGlossy ? 0.26 : 0.56;
-    mats.carvedPanel.metalness = 0.04;
-    mats.carvedPanel.envMapIntensity = 0.75;
-    mats.carvedPanel.needsUpdate = true;
-
-    mats.carvedBorder.map = carvedBorder.map;
-    mats.carvedBorder.bumpMap = carvedBorder.bumpMap;
-    mats.carvedBorder.roughness = isGlossy ? 0.26 : 0.56;
-    mats.carvedBorder.metalness = 0.04;
-    mats.carvedBorder.envMapIntensity = 0.75;
-    mats.carvedBorder.needsUpdate = true;
-
-    const studioBg = finish === 'putih' ? 0xd9cbb6 : 0xe6dac8;
-    const floorColor = finish === 'putih' ? 0xc7b69f : 0xd8cab4;
-    scene.background.setHex(studioBg);
-    if (scene.fog) scene.fog.color.setHex(studioBg);
-    floor.material.color.setHex(floorColor);
+    applyWood(mats.wood, woodSet, { roughness: isGlossy ? 0.42 : 0.6, env: isGlossy ? 1.1 : 0.7 });
+    applyWood(mats.woodLight, lightSet, { roughness: isGlossy ? 0.44 : 0.58, env: 0.75 });
+    applyWood(mats.dark, darkSet, { roughness: isGlossy ? 0.46 : 0.64, env: 0.7 });
+    applyWood(mats.carvedPanel, carvedPanel, { roughness: isGlossy ? 0.46 : 0.6, env: 0.8 });
+    applyWood(mats.carvedBorder, carvedBorder, { roughness: isGlossy ? 0.46 : 0.6, env: 0.8 });
 
     engine.dynamicTextures.wood = [
       woodSet.map,
@@ -3536,6 +3717,7 @@ export default function Furniture3DPreview({
       carvedBorder.bumpMap,
     ];
     oldWoodTextures.forEach((t) => t.dispose());
+    engine.invalidate(2);
   }, [finish, sheen]);
 
   // 3. PERBARUI TEKSTUR KAIN JOK HANYA SAAT WARNA KAIN BERUBAH
@@ -3544,15 +3726,18 @@ export default function Furniture3DPreview({
     const engine = engineRef.current;
     if (!engine) return;
 
-    const fabricSet = createFabricTextures(getCushionHex(fabricKey));
+    const hex = getCushionHex(fabricKey);
+    const fabricSet = createFabricTextures(hex);
     const oldFabric = engine.dynamicTextures.fabric;
 
     engine.mats.cushion.map = fabricSet.map;
     engine.mats.cushion.bumpMap = fabricSet.bumpMap;
+    engine.mats.cushion.sheenColor.set(shadeHex(hex, 38));
     engine.mats.cushion.needsUpdate = true;
 
     engine.dynamicTextures.fabric = [fabricSet.map, fabricSet.bumpMap];
     oldFabric.forEach((t) => t.dispose());
+    engine.invalidate(2);
   }, [fabricKey]);
 
   // 4. PERBARUI GEOMETRI FURNITUR SAAT UKURAN / OPSI BERUBAH (MULUS 60 FPS)
@@ -3567,14 +3752,22 @@ export default function Furniture3DPreview({
       opts,
       mats: engine.mats,
     });
+    // Semua bagian padat saling membayangi (rak di bawah kabinet atas, pintu terbuka, dll).
+    group.traverse((obj) => {
+      if (obj.isMesh && !obj.material?.transparent) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
     engine.furnitureGroup.add(group);
-    
+
     const list = [];
     engine.furnitureGroup.traverse((obj) => {
       if (obj.userData?.interactive) list.push(obj.userData.interactive);
     });
     engine.interactives = list;
     engine.spots = { sitSpot, standSpot };
+    engine.sceneInfo = { type, kind: type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '' };
 
     syncPersonAndFraming(engine, personStateRef.current, false);
   }, [type, dims, opts]);
@@ -3586,9 +3779,33 @@ export default function Furniture3DPreview({
     syncPersonAndFraming(engine, { showPerson, effectivePose, personHeight }, false);
   }, [showPerson, effectivePose, personHeight]);
 
+  // 6. MODE LAYAR PENUH: kanvas yang sama dipindah ke lapisan penuh agar tampil besar & tajam.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return undefined;
+    const host = expanded ? overlayHostRef.current : containerRef.current;
+    if (!host) return undefined;
+    host.appendChild(engine.renderer.domElement);
+    engine.host = host;
+    engine.observeHost?.(host);
+    engine.applySize();
+
+    if (!expanded) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [expanded]);
+
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-3">
-      <div className="relative overflow-hidden rounded-xl border border-line/80">
+      <div className="relative overflow-hidden rounded-xl border border-line/80 bg-[#e2d6c4]">
         <div
           ref={containerRef}
           className="h-[290px] w-full cursor-grab touch-none select-none active:cursor-grabbing sm:h-[330px]"
@@ -3599,6 +3816,15 @@ export default function Furniture3DPreview({
           >
           Klik untuk membuka
           </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-label="Perbesar tampilan 3D"
+          title="Perbesar tampilan 3D"
+          className="absolute right-2.5 top-2.5 z-10 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-espresso shadow-soft backdrop-blur-sm transition hover:bg-white"
+        >
+          <Maximize2 size={15} />
+        </button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3663,6 +3889,32 @@ export default function Furniture3DPreview({
           />
         </div>
       )}
+
+      {expanded &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[300] flex flex-col bg-[#1b130d]/95 p-3 backdrop-blur-sm sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tampilan 3D layar penuh"
+          >
+            <div className="mb-3 flex items-center justify-between gap-3 text-cream">
+              <p className="text-sm text-cream/75">Geser untuk memutar, scroll untuk zoom</p>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-4 text-sm font-semibold text-cream transition hover:bg-white/20"
+              >
+                <Minimize2 size={15} /> Kecilkan
+              </button>
+            </div>
+            <div
+              ref={overlayHostRef}
+              className="min-h-0 flex-1 cursor-grab touch-none select-none overflow-hidden rounded-2xl active:cursor-grabbing"
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

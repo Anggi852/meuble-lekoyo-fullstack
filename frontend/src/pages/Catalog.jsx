@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
   ArrowRight,
   ChevronLeft,
@@ -17,6 +17,71 @@ import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
 
 const ITEMS_PER_PAGE = 12;
+const EASE = [0.22, 1, 0.36, 1];
+
+// Jumlah kolom grid per lebar layar (harus sama dengan kelas grid-cols di bawah).
+const PRODUCT_COLUMNS = [
+  [1024, 4],
+  [768, 3],
+  [0, 2],
+];
+const CUSTOM_COLUMNS = [
+  [1280, 4],
+  [1024, 3],
+  [640, 2],
+  [0, 1],
+];
+
+function readColumns(breakpoints) {
+  if (typeof window === 'undefined') return breakpoints[0][1];
+  const hit = breakpoints.find(([minWidth]) => window.innerWidth >= minWidth);
+  return hit ? hit[1] : 1;
+}
+
+function useColumns(breakpoints) {
+  const [columns, setColumns] = useState(() => readColumns(breakpoints));
+  useEffect(() => {
+    const onResize = () => setColumns(readColumns(breakpoints));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [breakpoints]);
+  return columns;
+}
+
+/**
+ * Efek morph saat scroll (mirip transisi Morph di PowerPoint): kartu membuka dari bingkai kecil
+ * di tengah menjadi kartu penuh, mengikuti gerak scroll (scroll ke atas = berjalan mundur).
+ * Kolom yang lebih kanan sedikit menyusul sehingga barisnya bergerak seperti gelombang.
+ * children berupa fungsi yang menerima progres muncul (0..1) untuk zoom foto di dalam kartu.
+ */
+function ScrollMorph({ column = 0, compact = false, disabled = false, children }) {
+  const ref = useRef(null);
+  const lag = column * 4;
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: [`start ${98 - lag}%`, `start ${72 - lag}%`],
+  });
+  const progress = useTransform(scrollYProgress, (p) => 1 - (1 - p) ** 3);
+  const insetY = compact ? 10 : 16;
+  const insetX = compact ? 8 : 14;
+  // Setelah tampil penuh, potongan dilepas supaya bayangan & efek miring saat hover tidak terpotong.
+  const clipPath = useTransform(progress, (e) =>
+    e > 0.995 ? 'none' : `inset(${((1 - e) * insetY).toFixed(2)}% ${((1 - e) * insetX).toFixed(2)}%)`,
+  );
+  const y = useTransform(progress, [0, 1], [compact ? 28 : 48, 0]);
+  const scale = useTransform(progress, [0, 1], [0.9, 1]);
+  const opacity = useTransform(progress, [0, 1], [0.15, 1]);
+
+  return (
+    <motion.div
+      ref={ref}
+      className="h-full"
+      style={disabled ? undefined : { clipPath, y, scale, opacity }}
+    >
+      {children(disabled ? undefined : progress)}
+    </motion.div>
+  );
+}
 
 function matchesCatalogProduct(productCategory, selectedCategory) {
   if (selectedCategory === 'Semua') return true;
@@ -181,7 +246,10 @@ export default function Catalog() {
   const [searchParams, setSearchParams] = useSearchParams();
   const topRef = useRef(null);
   const catScrollRef = useRef(null);
+  const catIndicatorRef = useRef(null);
   const reduceMotion = useReducedMotion();
+  const productColumns = useColumns(PRODUCT_COLUMNS);
+  const customColumns = useColumns(CUSTOM_COLUMNS);
 
   // Bar kategori menempel tepat di bawah navbar (tinggi navbar berbeda di HP, laptop, & mode owner).
   const [stickyTop, setStickyTop] = useState(64);
@@ -270,6 +338,34 @@ export default function Catalog() {
       setSearchParams({ category: cat });
     }
   };
+
+  // Garis penanda kategori aktif meluncur ke kategori yang dipilih (tidak muncul-hilang).
+  useLayoutEffect(() => {
+    const bar = catIndicatorRef.current;
+    const strip = catScrollRef.current;
+    if (!bar || !strip) return undefined;
+    const measure = () => {
+      const btn = strip.querySelector('[aria-pressed="true"]');
+      if (!btn) {
+        bar.style.opacity = '0';
+        return;
+      }
+      bar.style.opacity = '1';
+      bar.style.width = `${btn.offsetWidth - 24}px`;
+      bar.style.transform = `translateX(${btn.offsetLeft + 12}px)`;
+    };
+    measure();
+    // Posisi awal langsung ditempatkan; perpindahan berikutnya baru dianimasikan.
+    const raf = requestAnimationFrame(() => {
+      bar.dataset.ready = 'true';
+    });
+    document.fonts?.ready.then(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+    };
+  }, [category, categoryItems]);
 
   const scrollCategories = (dir) => {
     if (!catScrollRef.current) return;
@@ -418,8 +514,13 @@ export default function Catalog() {
             ref={catScrollRef}
             role="group"
             aria-label="Pilih kategori furnitur"
-            className="no-scrollbar flex flex-1 items-stretch gap-1 overflow-x-auto"
+            className="no-scrollbar relative flex flex-1 items-stretch gap-1 overflow-x-auto"
           >
+            <span
+              ref={catIndicatorRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#1B130D] opacity-0 data-[ready=true]:transition-[transform,width] data-[ready=true]:duration-500 data-[ready=true]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            />
             {categoryItems.map((item) => {
               const active = category.toLowerCase() === item.name.toLowerCase();
               return (
@@ -443,14 +544,12 @@ export default function Catalog() {
                   <span className="whitespace-nowrap text-[11px] font-medium tracking-wide">
                     {item.name}
                   </span>
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-3 bottom-0 h-[2px] transition-all duration-300 ${
-                      active
-                        ? 'bg-[#1B130D] opacity-100'
-                        : 'bg-[#1B130D]/25 opacity-0 group-hover:opacity-100'
-                    }`}
-                  />
+                  {!active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-3 bottom-0 h-[2px] bg-[#1B130D]/25 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -473,14 +572,14 @@ export default function Catalog() {
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="animate-pulse overflow-hidden rounded-xl border border-[#C69B3A]/15 bg-[#1B130D]"
+              className="animate-pulse overflow-hidden border border-[#141414]/[0.08] bg-white"
             >
-              <div className="aspect-[4/5] w-full bg-[#2A1E16]" />
+              <div className="aspect-[4/5] w-full bg-[#F1EEE8]" />
               <div className="px-4 pb-4 pt-3 sm:px-[18px] sm:pb-[18px]">
-                <div className="h-2.5 w-1/3 rounded bg-[#3A2A1E]" />
-                <div className="mt-2.5 h-3.5 w-4/5 rounded bg-[#2E2118]" />
-                <div className="mt-2 h-3.5 w-3/5 rounded bg-[#2E2118]" />
-                <div className="mt-5 h-4 w-2/5 rounded bg-[#3A2A1E]" />
+                <div className="h-2.5 w-1/3 bg-[#E8E2D8]" />
+                <div className="mt-2.5 h-3.5 w-4/5 bg-[#F1EEE8]" />
+                <div className="mt-2 h-3.5 w-3/5 bg-[#F1EEE8]" />
+                <div className="mt-5 h-4 w-2/5 bg-[#E8E2D8]" />
               </div>
             </div>
           ))}
@@ -516,22 +615,39 @@ export default function Catalog() {
         <div className="mt-8 space-y-14">
           {paginatedProducts.length > 0 && (
             <section>
-              {/* Kartu muncul bertahap setiap ganti kategori, urutan, atau halaman */}
-              <div
-                key={`${category}|${sort}|${currentPage}`}
-                className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5"
-              >
-                {paginatedProducts.map((product, idx) => (
-                  <motion.div
-                    key={product.id}
-                    className="h-full"
-                    initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: Math.min(idx, 11) * 0.05, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <ProductCard product={product} />
-                  </motion.div>
-                ))}
+              {/* Morph saat ganti kategori / cari / urutkan: kartu yang tetap tampil meluncur ke
+                  posisi barunya, yang keluar mengecil, dan kartu baru tumbuh masuk. */}
+              <div className="relative grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+                <AnimatePresence mode="popLayout">
+                  {paginatedProducts.map((product, idx) => (
+                    <motion.div
+                      key={product.id}
+                      layout={reduceMotion ? false : 'position'}
+                      className="h-full"
+                      initial={reduceMotion ? false : { opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        reduceMotion
+                          ? { opacity: 0, transition: { duration: 0 } }
+                          : { opacity: 0, scale: 0.6, transition: { duration: 0.35, ease: EASE } }
+                      }
+                      transition={{
+                        duration: 0.5,
+                        delay: Math.min(idx, 11) * 0.04,
+                        ease: EASE,
+                        layout: { duration: 0.65, ease: EASE },
+                      }}
+                    >
+                      <ScrollMorph
+                        column={idx % productColumns}
+                        compact={productColumns < 3}
+                        disabled={reduceMotion}
+                      >
+                        {(reveal) => <ProductCard product={product} reveal={reveal} />}
+                      </ScrollMorph>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
 
               {/* Pagination 12 Produk per Halaman (4-4-4) */}
@@ -630,13 +746,21 @@ export default function Catalog() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                      {group.items.map((item) => (
-                        <CustomPortfolioCard
+                      {group.items.map((item, idx) => (
+                        <ScrollMorph
                           key={item.id}
-                          item={item}
-                          onUseAsBase={openCustomWithPreset}
-                          onQuickOrder={(it) => setQuickOrderCustom(it)}
-                        />
+                          column={idx % customColumns}
+                          compact={customColumns < 3}
+                          disabled={reduceMotion}
+                        >
+                          {() => (
+                            <CustomPortfolioCard
+                              item={item}
+                              onUseAsBase={openCustomWithPreset}
+                              onQuickOrder={(it) => setQuickOrderCustom(it)}
+                            />
+                          )}
+                        </ScrollMorph>
                       ))}
                     </div>
                   </div>
