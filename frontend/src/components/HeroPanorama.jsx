@@ -410,6 +410,11 @@ export default function HeroPanorama({ products = [] }) {
       const panView = panViewportRef.current;
       if (!wrapper || !sticky || !panView) return;
 
+      // Sudah masuk ke bagian berikutnya (mis. slide "Kenapa memilih Le'Koyo"): jangan tarik balik.
+      if (wrapper.getBoundingClientRect().bottom < window.innerHeight * 0.8) return;
+      // Bagian slide di bawah baru saja mengunci/melepas halaman: jangan ikut menarik (mencegah saling lempar).
+      if (Date.now() < (window.__lkSnapPauseUntil || 0)) return;
+
       const scrollable = Math.max(1, wrapper.offsetHeight - sticky.clientHeight);
       const progress = -wrapper.getBoundingClientRect().top / scrollable;
       if (progress <= 0.002 || progress >= 0.998) return;

@@ -1,63 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useMotionTemplate,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import ResponsiveImage from './ResponsiveImage';
 import { useApp } from '../context/AppContext';
 import { useMatchMedia } from '../hooks/useCardTilt';
 import { getProductImages } from '../utils/image';
 import { isPlainClick, navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
-
-const EASE = [0.22, 1, 0.36, 1];
+import { ASSETS, LAYOUTS, buildScene, drawScene } from './ranting/branchEngine';
 
 const REASONS = [
   {
     id: 'tahan-rayap',
     title: 'Tahan rayap',
-    text: 'Kayu jati diberi lapisan anti-rayap di setiap sambungan, jadi furnitur tetap utuh bertahun-tahun.',
+    text: 'Lapisan anti-rayap di setiap sambungan.',
     src: '/videos/01-tahan-rayap.mp4',
   },
   {
     id: 'garansi-seumur-hidup',
     title: 'Garansi seumur hidup',
-    text: 'Ada sambungan yang longgar atau retak? Kami perbaiki, selama furniturnya masih Anda pakai.',
+    text: 'Ada yang longgar atau retak? Kami perbaiki.',
     src: '/videos/02-garansi-seumur-hidup.mp4',
   },
   {
     id: 'jati-asli-jepara',
     title: 'Jati asli Jepara',
-    text: 'Kayu jati padat, bukan papan partikel. Kokoh dipakai sehari-hari, dari generasi ke generasi.',
+    text: 'Kayu jati padat, bukan papan partikel.',
     src: '/videos/03-jati-asli-jepara.mp4',
   },
 ];
 
-/*
- * Alur scroll (0 → 1) di laptop:
- *   pembuka (judul besar) → alasan 1 → alasan 2 → alasan 3 → penutup (orbit produk + ajakan).
- * KEYS = titik progres scroll; tiap pasangan nilai di bawah = "tahan" lalu "berubah bentuk".
- */
-const KEYS = [0, 0.1, 0.18, 0.36, 0.44, 0.6, 0.68, 0.82, 0.9, 1];
-// Posisi & ukuran kartu (persen dari panggung) per tahap: pembuka, 1, 2, 3, penutup.
-const CARD = {
-  left: [60, 50, 56, 46, 63],
-  top: [80, 12, 6, 14, 35],
-  width: [12, 40, 32, 46, 14],
-  height: [16, 76, 88, 72, 30],
-};
-const BG = ['#FAF6EE', '#F6EFE3', '#EEF0EA', '#F3E8DA', '#FAF6EE'];
-const stretch = (stages) => [0, 0, 1, 1, 2, 2, 3, 3, 4, 4].map((i) => stages[i]);
-const reasonAt = (p) => (p < 0.4 ? 0 : p < 0.64 ? 1 : 2);
+const SLIDE_COUNT = 3;
+const CAMERA_MS = 1100; // lama "kamera" turun ke slide berikutnya
+const GESTURE_GAP_MS = 180; // jeda antar-gerakan scroll (menyaring sisa inersia trackpad)
+const PRODUCT_SLOTS = 4;
 
-const ORBIT_COUNT = 6;
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 function shortPrice(n) {
   const v = Number(n) || 0;
@@ -65,15 +43,8 @@ function shortPrice(n) {
   return `Rp ${Math.round(v / 1e3)} rb`;
 }
 
-function safePlay(video) {
-  if (!video) return;
-  video.muted = true;
-  const p = video.play();
-  if (p && typeof p.catch === 'function') p.catch(() => {});
-}
-
-// Produk paling laku (lalu yang Ready) untuk penutup; ikut berubah otomatis mengikuti katalog.
-function useShowcaseProducts() {
+// Produk paling laku (lalu yang Ready); ikut berubah otomatis mengikuti katalog.
+function useShowcaseProducts(count) {
   const { products, soldOf } = useApp();
   return useMemo(() => {
     const list = (Array.isArray(products) ? products : [])
@@ -87,8 +58,8 @@ function useShowcaseProducts() {
       }))
       .filter((p) => p.url);
     list.sort((a, b) => b.sold - a.sold || Number(b.ready) - Number(a.ready));
-    return list.slice(0, ORBIT_COUNT);
-  }, [products, soldOf]);
+    return list.slice(0, count);
+  }, [products, soldOf, count]);
 }
 
 function CatalogButton({ navigate }) {
@@ -96,364 +67,569 @@ function CatalogButton({ navigate }) {
     <Link
       to="/catalog"
       onClick={(e) => {
-        // Pindah ke katalog dengan transisi halaman yang halus.
         if (!isPlainClick(e)) return;
         e.preventDefault();
         navigateWithTransition(navigate, '/catalog');
       }}
-      className="group relative mt-6 inline-flex items-center gap-3 overflow-hidden bg-[#141414] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6E3F22]"
+      className="group relative inline-flex items-center gap-3 overflow-hidden bg-[#141414] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6E3F22]"
     >
       <span
         aria-hidden="true"
         className="absolute inset-0 -translate-x-full bg-[#6E3F22] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 motion-reduce:transition-none"
       />
-      <span className="relative">Lihat koleksi furnitur</span>
+      <span className="relative">Lihat koleksi</span>
       <ArrowRight size={14} className="relative transition-transform duration-300 group-hover:translate-x-1" />
     </Link>
   );
 }
 
-function ProductThumb({ product, navigate, className = '', style }) {
+function ProductThumb({ product, navigate, width }) {
   return (
     <button
       type="button"
       onClick={() => navigateWithTransition(navigate, `/product/${product.id}`)}
-      className={`group/thumb text-left ${className}`}
-      style={style}
       aria-label={`Lihat ${product.name}`}
+      className="group/hang block text-left"
+      style={{ width }}
     >
       <span
-        className="block aspect-[4/5] overflow-hidden bg-[#EFE7D8] shadow-[0_18px_30px_-20px_rgba(0,0,0,0.55)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/thumb:-translate-y-1.5"
+        className="block aspect-[4/5] overflow-hidden border-[3px] border-white bg-[#EFE7D8] shadow-[0_14px_24px_-14px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover/hang:-translate-y-1 group-hover/hang:scale-[1.04]"
         style={productPhotoStyle('p', product.id)}
       >
         <ResponsiveImage
           src={product.url}
           alt=""
           widths={[240, 400]}
-          sizes="140px"
+          sizes="120px"
           defaultWidth={240}
           className="h-full w-full object-cover"
         />
       </span>
-      <span className="mt-1.5 block truncate text-[11px] leading-snug text-[#141414]">
-        {product.name} · <span className="text-[#6E3F22]">{shortPrice(product.price)}</span>
-      </span>
+      <span className="mt-1 block truncate text-center text-[11px] leading-snug text-[#141414]">{product.name}</span>
+      <span className="block text-center text-[11px] text-[#6E3F22]">{shortPrice(product.price)}</span>
     </button>
   );
 }
 
-/** Foto produk berputar mengelilingi kartu tengah; berhenti halus saat disentuh kursor. */
-function ProductOrbit({ items, running, navigate }) {
-  const wrapRef = useRef(null);
-  const itemRefs = useRef([]);
-  const state = useRef({ angle: 0, speed: 1, target: 1 });
+/* ==================== 3 SLIDE PENUH DENGAN RANTING ASLI ==================== */
+function BranchDeck({ products }) {
+  const navigate = useNavigate();
+  const isMobile = useMatchMedia('(max-width: 767px)');
+  const layout = isMobile ? LAYOUTS.mobile : LAYOUTS.desktop;
+  const { w: FW, h: FH } = layout.frame;
+  const scene = useMemo(() => buildScene(layout), [layout]);
 
+  const sectionRef = useRef(null);
+  const canvasRef = useRef(null);
+  const stageRef = useRef(null);
+  const hintRef = useRef(null);
+  const videoRefs = useRef([]);
+  const assetsRef = useRef({ bark: null, leaves: [] });
+  const [slide, setSlide] = useState(0);
+  const [inView, setInView] = useState(false);
+  const ctrl = useRef({
+    slide: 0,
+    arrived: [null, null, null],
+    cam: 0,
+    camFrom: 0,
+    camTo: 0,
+    camStart: 0,
+    busyUntil: 0,
+    lastEvent: 0,
+    snapping: false,
+    touchY: null,
+    S: 1,
+    OX: 0,
+    OY: 0,
+    dpr: 1,
+  });
+
+  // Gambar kulit kayu & daun asli.
   useEffect(() => {
-    if (!running || items.length === 0) return undefined;
+    const bark = new Image();
+    bark.src = ASSETS.bark;
+    const leaves = ASSETS.leaves.map((l) => {
+      const img = new Image();
+      img.src = l.src;
+      return img;
+    });
+    assetsRef.current = { bark, leaves };
+  }, []);
+
+  // Saat ganti susunan (laptop <-> HP), mulai ulang dari slide 1.
+  useEffect(() => {
+    const c = ctrl.current;
+    c.arrived = [null, null, null];
+    c.cam = 0;
+    c.camFrom = 0;
+    c.camTo = 0;
+    c.slide = 0;
+  }, [scene]);
+
+  const goTo = useCallback(
+    (n) => {
+      const c = ctrl.current;
+      const now = performance.now();
+      c.camFrom = c.cam;
+      c.camTo = n * FH;
+      c.camStart = now;
+      c.slide = n;
+      // Melompat ke slide bawah (mis. masuk dari bawah): bagian batang sebelumnya langsung utuh.
+      for (let k = 0; k < n; k += 1) if (c.arrived[k] == null) c.arrived[k] = now - 60000;
+      if (c.arrived[n] == null) c.arrived[n] = now + 300;
+      // Slide terkunci sampai ranting, daun, dan isinya selesai muncul.
+      c.busyUntil = now + Math.max(CAMERA_MS + 100, c.arrived[n] - now + scene.slideEnd[n] * 1000);
+      setSlide(n);
+    },
+    [FH, scene],
+  );
+
+  // Ukuran kanvas & skala panggung (konten digeser ke bawah header yang menempel).
+  useEffect(() => {
+    const section = sectionRef.current;
+    const canvas = canvasRef.current;
+    if (!section || !canvas) return undefined;
+    const c = ctrl.current;
+    const measure = () => {
+      const w = section.clientWidth;
+      const h = section.clientHeight;
+      const headerH = document.querySelector('header')?.getBoundingClientRect().height || 0;
+      const availH = Math.max(200, h - headerH);
+      c.S = Math.min(w / FW, availH / FH);
+      c.OX = (w - FW * c.S) / 2;
+      c.OY = headerH + (availH - FH * c.S) / 2;
+      c.dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * c.dpr);
+      canvas.height = Math.round(h * c.dpr);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(section);
+    return () => ro.disconnect();
+  }, [FW, FH]);
+
+  // Gambar ranting setiap frame selama bagian ini terlihat.
+  useEffect(() => {
+    if (!inView) return undefined;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!ctx) return undefined;
+    const c = ctrl.current;
+    const overlays = stageRef.current ? [...stageRef.current.querySelectorAll('[data-s]')] : [];
     let raf = 0;
-    let last = performance.now();
     const frame = (now) => {
-      const s = state.current;
-      const dt = Math.min(50, now - last);
-      last = now;
-      s.speed += (s.target - s.speed) * 0.06;
-      s.angle += s.speed * dt * 0.00032;
-      const wrap = wrapRef.current;
-      if (wrap) {
-        const W = wrap.clientWidth;
-        const H = wrap.clientHeight;
-        const rx = W * 0.44;
-        const ry = H * 0.27;
-        itemRefs.current.forEach((el, i) => {
-          if (!el) return;
-          const a = s.angle + (i * Math.PI * 2) / items.length;
-          const x = Math.cos(a);
-          const z = Math.sin(a); // -1 = belakang, 1 = depan
-          const scale = 0.72 + 0.28 * ((z + 1) / 2);
-          el.style.transform = `translate(${(W / 2 + x * rx - el.offsetWidth / 2).toFixed(1)}px, ${(
-            H / 2 + z * ry - el.offsetHeight / 2
-          ).toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${(x * -5).toFixed(1)}deg)`;
-          el.style.zIndex = String(z > 0 ? 30 + Math.round(z * 10) : 10 + Math.round((z + 1) * 5));
-          el.style.opacity = (0.55 + 0.45 * ((z + 1) / 2)).toFixed(2);
-          el.style.filter = z < -0.3 ? `blur(${((-z - 0.3) * 1.6).toFixed(1)}px)` : 'none';
-        });
+      const cp = Math.min(1, (now - c.camStart) / CAMERA_MS);
+      c.cam = c.camFrom + (c.camTo - c.camFrom) * easeInOut(cp);
+      const timeIn = (s) => (c.arrived[s] == null ? -1 : (now - c.arrived[s]) / 1000);
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(c.S * c.dpr, 0, 0, c.S * c.dpr, c.OX * c.dpr, (c.OY - c.cam * c.S) * c.dpr);
+      ctx.imageSmoothingQuality = 'high';
+      drawScene(ctx, scene, assetsRef.current, now, timeIn);
+
+      if (stageRef.current) {
+        stageRef.current.style.transform = `translate(${c.OX}px, ${c.OY - c.cam * c.S}px) scale(${c.S})`;
       }
+      overlays.forEach((el) => {
+        if (timeIn(+el.dataset.s) >= +el.dataset.t) el.classList.add('is-on');
+      });
+      if (hintRef.current) hintRef.current.style.opacity = now < c.busyUntil || c.arrived[0] == null ? '0' : '1';
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [running, items.length]);
+  }, [inView, scene]);
 
-  return (
-    <div
-      ref={wrapRef}
-      className="absolute inset-0"
-      onMouseEnter={() => {
-        state.current.target = 0;
-      }}
-      onMouseLeave={() => {
-        state.current.target = 1;
-      }}
-    >
-      {items.map((p, i) => (
-        <div
-          key={p.id}
-          ref={(el) => {
-            itemRefs.current[i] = el;
-          }}
-          className="absolute left-0 top-0 w-[100px] will-change-transform lg:w-[112px]"
-        >
-          <ProductThumb product={p} navigate={navigate} className="w-full" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ==================== LAPTOP: PANGGUNG YANG BERUBAH SAAT DI-SCROLL ==================== */
-function ScrollStage({ products }) {
-  const navigate = useNavigate();
-  const sectionRef = useRef(null);
-  const videoRefs = useRef([]);
-  const [active, setActive] = useState(0);
-  const [ended, setEnded] = useState(false);
-  const inView = useInView(sectionRef, { margin: '200px 0px' });
-
-  const { scrollYProgress: p } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] });
-
-  useMotionValueEvent(p, 'change', (v) => {
-    const idx = reasonAt(v);
-    setActive((prev) => (prev === idx ? prev : idx));
-    const end = v > 0.86;
-    setEnded((prev) => (prev === end ? prev : end));
-  });
-
-  // Hanya video alasan yang sedang tampil yang diputar.
+  // Video hanya diputar saat slide 2 tampil.
   useEffect(() => {
-    videoRefs.current.forEach((v, i) => {
+    videoRefs.current.forEach((v) => {
       if (!v) return;
-      if (inView && i === active) safePlay(v);
-      else v.pause();
+      if (inView && slide === 1) {
+        v.muted = true;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } else {
+        v.pause();
+      }
     });
-  }, [active, inView]);
+  }, [slide, inView]);
 
-  const cardLeft = useTransform(p, KEYS, stretch(CARD.left));
-  const cardTop = useTransform(p, KEYS, stretch(CARD.top));
-  const cardW = useTransform(p, KEYS, stretch(CARD.width));
-  const cardH = useTransform(p, KEYS, stretch(CARD.height));
-  const cardLeftPct = useMotionTemplate`${cardLeft}%`;
-  const cardTopPct = useMotionTemplate`${cardTop}%`;
-  const cardWPct = useMotionTemplate`${cardW}%`;
-  const cardHPct = useMotionTemplate`${cardH}%`;
-  const cardOpacity = useTransform(p, [0, 0.1, 0.16], [0, 0, 1]);
-  const bg = useTransform(p, KEYS, stretch(BG));
+  // Kunci scroll: selama bagian ini belum tuntas, SCROLL HALAMAN DIMATIKAN (overflow hidden), jadi browser
+  // tidak bisa menggulir sedikit pun dan tidak ada tarik-menarik. Setiap usaha scroll (roda, touchpad, jari,
+  // tombol) = pindah satu slide. Turun keluar hanya setelah slide 3 selesai; naik keluar hanya setelah slide 1.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+    const c = ctrl.current;
+    const root = document.documentElement;
+    c.locked = false;
+    c.exitDir = 0;
+    c.lastStep = 0;
+    c.lastY = window.scrollY;
+    c.prevTop = section.getBoundingClientRect().top;
 
-  const introOpacity = useTransform(p, [0, 0.08, 0.15], [1, 1, 0]);
-  const introScale = useTransform(p, [0, 0.08, 0.16], [1, 1, 0.55]);
-  const introY = useTransform(p, [0, 0.08, 0.16], [0, 0, -120]);
-  const labelOpacity = useTransform(p, [0.12, 0.18, 0.84, 0.9], [0, 1, 1, 0]);
-  const storyOpacity = useTransform(p, [0.14, 0.2, 0.82, 0.88], [0, 1, 1, 0]);
-  const storyX = useTransform(p, [0.82, 0.88], [0, -30]);
-  const bar1 = useTransform(p, [0.18, 0.4], [0, 1]);
-  const bar2 = useTransform(p, [0.44, 0.64], [0, 1]);
-  const bar3 = useTransform(p, [0.68, 0.82], [0, 1]);
-  const endOpacity = useTransform(p, [0.86, 0.94], [0, 1]);
-  const endY = useTransform(p, [0.86, 0.94], [24, 0]);
-  const orbitScale = useTransform(p, [0.86, 0.95], [0.8, 1]);
-  const tagOpacity = useTransform(p, [0.82, 0.88], [1, 0]);
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: [0] });
+    io.observe(section);
+
+    const sectionTop = () => section.getBoundingClientRect().top + window.scrollY;
+    const finished = () => performance.now() >= c.busyUntil && c.arrived[c.slide] != null;
+    const canLeave = (dir) => finished() && (dir > 0 ? c.slide === SLIDE_COUNT - 1 : c.slide === 0);
+    const step = (dir) => {
+      const now = performance.now();
+      if (!finished() || (now - c.lastStep < 450 && dir === c.lastStepDir)) return;
+      const next = c.slide + dir;
+      if (next < 0 || next >= SLIDE_COUNT) return;
+      c.lastStep = now;
+      c.lastStepDir = dir;
+      goTo(next);
+    };
+    // Halaman sedang di-zoom (cubit dua jari di HP): jangan ikut campur, biarkan pengguna menggeser bebas.
+    const zoomedIn = () => (window.visualViewport?.scale || 1) > 1.02;
+
+    // Scroll saat slide masih bergerak tidak dibuang: diingat, lalu dijalankan begitu slide selesai.
+    // Perintah yang sudah terlalu lama (> 2,5 detik) diabaikan, supaya slide tidak bergerak sendiri.
+    let pendingTimer = 0;
+    const act = (dir, nudge) => {
+      if (canLeave(dir)) leave(dir, nudge);
+      else step(dir);
+    };
+    const remember = (dir, nudge) => {
+      c.pending = { dir, nudge, at: performance.now() };
+      window.clearTimeout(pendingTimer);
+      pendingTimer = window.setTimeout(function flush() {
+        const p = c.pending;
+        if (!p || !c.locked) return;
+        if (!finished()) {
+          pendingTimer = window.setTimeout(flush, Math.max(30, c.busyUntil - performance.now() + 20));
+          return;
+        }
+        c.pending = null;
+        if (performance.now() - p.at < 2500) act(p.dir, p.nudge);
+      }, Math.max(30, c.busyUntil - performance.now() + 20));
+    };
+
+    // Beri tahu panorama di atas agar tidak "menarik" halaman sesaat (mencegah saling lempar).
+    const pauseOtherSnaps = (ms) => {
+      window.__lkSnapPauseUntil = Date.now() + ms;
+    };
+    const lockIn = (dir) => {
+      c.locked = true;
+      c.exitDir = 0;
+      pauseOtherSnaps(1200);
+      root.style.overflow = 'hidden';
+      window.scrollTo({ top: sectionTop(), behavior: 'instant' });
+      c.prevTop = 0;
+      goTo(dir > 0 ? 0 : SLIDE_COUNT - 1); // dari atas mulai slide 1, dari bawah mulai slide 3
+    };
+    const leave = (dir, nudge = 0) => {
+      c.locked = false;
+      c.exitDir = dir;
+      root.style.overflow = '';
+      pauseOtherSnaps(1500);
+      if (nudge) window.scrollBy({ top: nudge, behavior: 'instant' });
+    };
+
+    // Masuk lewat scroll biasa (jari/touchpad/scrollbar): berhenti tepat saat tepi atas bagian ini
+    // melewati tepi atas layar. Tidak ada tarikan otomatis sebelum itu.
+    const onScroll = () => {
+      const y = window.scrollY;
+      const moveDir = y > c.lastY ? 1 : y < c.lastY ? -1 : 0;
+      c.lastY = y;
+      const r = section.getBoundingClientRect();
+      const prevTop = c.prevTop ?? r.top;
+      c.prevTop = r.top;
+      if (c.locked) {
+        if (Math.abs(r.top) > 2) window.scrollTo({ top: sectionTop(), behavior: 'instant' });
+        return;
+      }
+      const vh = window.innerHeight;
+      if (c.exitDir && (r.top > vh * 0.95 || r.bottom < vh * 0.05)) c.exitDir = 0;
+      if (c.exitDir && moveDir === c.exitDir) return;
+      if (zoomedIn()) return;
+      if (moveDir > 0 && prevTop > 0 && r.top <= 0) lockIn(1);
+      else if (moveDir < 0 && prevTop < 0 && r.top >= 0) lockIn(-1);
+    };
+
+    const onWheel = (e) => {
+      // Cubit dua jari di touchpad / Ctrl + scroll = zoom browser: jangan ditahan dan jangan dihitung slide.
+      if (e.ctrlKey || zoomedIn()) return;
+      if (Math.abs(e.deltaY) < 2) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const now = performance.now();
+      const isNew = now - c.lastEvent > GESTURE_GAP_MS;
+      c.lastEvent = now;
+      if (!c.locked) {
+        // Roda mouse: kalau gerakan ini akan melewati tepi atas bagian ini, berhenti PAS di tepinya (tanpa kebablasan).
+        const top = section.getBoundingClientRect().top;
+        const crossesDown = dir > 0 && top > 0 && top - e.deltaY <= 0 && !(c.exitDir === 1);
+        const crossesUp = dir < 0 && top < 0 && top - e.deltaY >= 0 && !(c.exitDir === -1);
+        if (crossesDown || crossesUp) {
+          e.preventDefault();
+          lockIn(dir);
+        }
+        return;
+      }
+      e.preventDefault();
+      // Gerakan "baru": jeda sebentar, balik arah, atau putaran yang makin kencang.
+      const abs = Math.abs(e.deltaY);
+      const fresh = isNew || dir !== c.lastDir || abs > (c.lastAbs || 0) * 1.5;
+      c.lastAbs = abs;
+      c.lastDir = dir;
+      if (!finished()) {
+        if (fresh) remember(dir, e.deltaY); // diingat, dijalankan begitu slide selesai
+        return;
+      }
+      // Scroll yang terus berjalan tetap dihitung begitu slide selesai (tidak perlu berhenti dulu);
+      // hanya sisa dorongan touchpad tepat setelah pindah slide yang disaring.
+      if (!fresh && now - c.lastStep < 900) return;
+      if (canLeave(dir)) {
+        leave(dir, e.deltaY);
+        return;
+      }
+      step(dir);
+    };
+
+    const onKey = (e) => {
+      if (!c.locked) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
+      const down = ['ArrowDown', 'PageDown', ' ', 'End'].includes(e.key);
+      const up = ['ArrowUp', 'PageUp', 'Home'].includes(e.key);
+      if (!down && !up) return;
+      e.preventDefault();
+      const dir = down ? 1 : -1;
+      if (!finished()) remember(dir, dir * 120);
+      else act(dir, dir * 120);
+    };
+
+    // Sentuhan dua jari (cubit untuk zoom) tidak ditahan dan tidak dianggap usapan slide.
+    const onTouchStart = (e) => {
+      if (e.touches.length > 1) c.multiTouch = true;
+      c.touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    const onTouchMove = (e) => {
+      if (e.touches.length > 1 || c.multiTouch || zoomedIn()) return;
+      if (c.locked) e.preventDefault();
+    };
+    const onTouchEnd = (e) => {
+      if (e.touches.length === 0) {
+        const wasMulti = c.multiTouch;
+        c.multiTouch = false;
+        if (wasMulti) {
+          c.touchY = null;
+          return;
+        }
+      }
+      if (c.touchY == null) return;
+      const dy = c.touchY - (e.changedTouches[0]?.clientY ?? c.touchY);
+      c.touchY = null;
+      if (!c.locked || zoomedIn() || Math.abs(dy) < 40) return;
+      const dir = dy > 0 ? 1 : -1;
+      const nudge = dir * Math.min(240, Math.abs(dy));
+      if (!finished()) remember(dir, nudge);
+      else act(dir, nudge);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => {
+      io.disconnect();
+      window.clearTimeout(pendingTimer);
+      if (c.locked) root.style.overflow = '';
+      c.locked = false;
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [goTo]);
 
   return (
-    <motion.section
+    <section
       ref={sectionRef}
       aria-label="Kenapa memilih Le'Koyo"
-      style={{ backgroundColor: bg }}
-      className="relative h-[460vh] text-[#141414]"
+      aria-roledescription="slide"
+      className="relative h-[100svh] min-h-[560px] overflow-hidden bg-[#FAF6EE] text-[#141414]"
     >
-      <div className="sticky top-0 h-screen overflow-hidden">
-        <div className="relative mx-auto h-full max-w-6xl px-8 pb-10 pt-28">
-          <div className="relative h-full">
-            {/* Pembuka: judul besar di tengah */}
-            <motion.div
-              style={{ opacity: introOpacity, scale: introScale, y: introY }}
-              className="pointer-events-none absolute inset-x-0 top-[30%] text-center"
-            >
-              <h2 className="font-heading text-5xl font-medium tracking-[-0.01em] lg:text-6xl">
-                Kenapa memilih Le&apos;Koyo?
-              </h2>
-              <p className="mt-4 text-[15px] text-[#141414]/60">Tiga alasan furnitur jati kami awet dipakai.</p>
-            </motion.div>
+      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
 
-            {/* Label kecil yang menempel setelah judul mengecil */}
-            <motion.p
-              style={{ opacity: labelOpacity }}
-              className="font-heading absolute left-0 top-0 text-lg text-[#141414]"
-            >
-              Kenapa memilih Le&apos;Koyo?
-            </motion.p>
-
-            {/* Cerita: angka besar, judul alasan, kalimat, garis progres */}
-            <motion.div
-              style={{ opacity: storyOpacity, x: storyX }}
-              className="absolute left-0 top-1/2 w-[38%] -translate-y-1/2"
-            >
-              <div className="font-heading h-[88px] overflow-hidden text-[88px] leading-none text-[#C69B3A]">
-                <motion.div animate={{ y: -88 * active }} transition={{ duration: 0.6, ease: EASE }}>
-                  {REASONS.map((r, i) => (
-                    <span key={r.id} className="block h-[88px]">
-                      {i + 1}
-                    </span>
-                  ))}
-                </motion.div>
-              </div>
-              <div className="relative mt-4 h-[150px]">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={active}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.45, ease: EASE }}
-                  >
-                    <h3 className="font-heading text-[34px] font-medium leading-tight">{REASONS[active].title}</h3>
-                    <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#141414]/65">{REASONS[active].text}</p>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-              <div className="mt-6 flex max-w-sm gap-2" aria-hidden="true">
-                {[bar1, bar2, bar3].map((bar, i) => (
-                  <span key={i} className="relative h-[2px] flex-1 bg-[#141414]/12">
-                    <motion.span style={{ scaleX: bar }} className="absolute inset-0 origin-left bg-[#141414]" />
-                  </span>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* Kartu video yang berubah bentuk */}
-            <motion.div
-              style={{ left: cardLeftPct, top: cardTopPct, width: cardWPct, height: cardHPct, opacity: cardOpacity }}
-              className="absolute z-20 overflow-hidden bg-[#EFE7D8] shadow-[0_40px_70px_-40px_rgba(27,19,13,0.6)]"
-            >
-              {REASONS.map((r, i) => (
-                <video
-                  key={r.id}
-                  ref={(el) => {
-                    videoRefs.current[i] = el;
-                  }}
-                  src={r.src}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  aria-hidden="true"
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-                    i === active ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
-              ))}
-              <motion.span
-                style={{ opacity: tagOpacity }}
-                className="absolute bottom-0 left-0 bg-[#141414]/70 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
-              >
-                {active + 1} · {REASONS[active].title}
-              </motion.span>
-            </motion.div>
-
-            {/* Penutup: ajakan + produk yang berputar mengelilingi kartu */}
-            <motion.div
-              style={{ opacity: endOpacity, y: endY }}
-              className={`absolute left-0 top-1/2 w-[34%] -translate-y-1/2 ${ended ? '' : 'pointer-events-none'}`}
-            >
-              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#A6741D]">
-                Koleksi showroom
-              </span>
-              <h3 className="font-heading mt-2 text-[34px] font-medium leading-tight">
-                Tertarik melihat karya jati lainnya?
-              </h3>
-              <p className="mt-3 text-[15px] leading-relaxed text-[#141414]/65">
-                Arahkan kursor untuk menghentikan putaran, klik foto untuk melihat produknya.
-              </p>
-              <CatalogButton navigate={navigate} />
-            </motion.div>
-
-            <motion.div
-              style={{ opacity: endOpacity, scale: orbitScale }}
-              className={`absolute bottom-0 left-[40%] right-0 top-0 z-30 ${ended ? '' : 'pointer-events-none'}`}
-            >
-              <ProductOrbit items={products} running={ended && inView} navigate={navigate} />
-            </motion.div>
-          </div>
+      {/* Panggung setinggi 3 slide; "kamera" menggesernya ke atas satu slide setiap kali pindah */}
+      <div
+        ref={stageRef}
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ width: FW, height: FH * SLIDE_COUNT }}
+      >
+        {/* Slide 1 */}
+        <div data-s="0" data-t="0.5" className="lk-el absolute inset-x-0 px-6 text-center" style={{ top: layout.title.top }}>
+          <h2 className="font-heading text-[clamp(40px,6vw,62px)] font-medium leading-[1.05] max-md:text-[38px]">
+            Kenapa memilih Le&apos;Koyo?
+          </h2>
+          <p className="mt-3 text-base text-[#141414]/60 max-md:text-sm">Tiga alasan furnitur jati kami awet dipakai.</p>
         </div>
-      </div>
-    </motion.section>
-  );
-}
 
-/* ==================== HP / KURANGI ANIMASI: TERSUSUN BIASA ==================== */
-function SimpleStack({ products, animate }) {
-  const navigate = useNavigate();
-  const reveal = animate
-    ? {
-        initial: { opacity: 0, y: 36, clipPath: 'inset(8% 6%)' },
-        whileInView: { opacity: 1, y: 0, clipPath: 'inset(0% 0%)' },
-        viewport: { once: true, amount: 0.25 },
-        transition: { duration: 0.8, ease: EASE },
-      }
-    : {};
-
-  return (
-    <section aria-label="Kenapa memilih Le'Koyo" className="bg-[#FAF6EE] px-5 py-20 text-[#141414] sm:px-8">
-      <div className="mx-auto max-w-3xl">
-        <h2 className="font-heading text-center text-[34px] font-medium leading-tight sm:text-5xl">
-          Kenapa memilih Le&apos;Koyo?
-        </h2>
-        <p className="mt-3 text-center text-sm text-[#141414]/60">Tiga alasan furnitur jati kami awet dipakai.</p>
-
-        <div className="mt-12 space-y-14">
-          {REASONS.map((r, i) => (
-            <motion.article key={r.id} {...reveal}>
+        {/* Slide 2: tiga video besar selang-seling, muncul saat batang sampai di belakangnya */}
+        {layout.videos.map((v, i) => {
+          const a = scene.appearAt(v);
+          return (
+            <div
+              key={REASONS[i].id}
+              data-s={a.s}
+              data-t={a.t.toFixed(2)}
+              className="lk-el group absolute z-[3] hover:z-30"
+              style={{ left: v.left, top: v.top, width: v.size, height: v.size }}
+            >
+              {/* Zoom sementara saat kursor di atas video (hanya perangkat dengan mouse); kembali saat kursor pergi */}
+              <div className="h-full w-full overflow-hidden bg-[#EFE7D8] shadow-[0_30px_50px_-30px_rgba(27,19,13,0.6)] transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.35] [@media(hover:hover)]:group-hover:shadow-[0_40px_80px_-30px_rgba(27,19,13,0.7)] motion-reduce:transition-none">
               <video
-                src={r.src}
-                autoPlay
+                ref={(el) => {
+                  videoRefs.current[i] = el;
+                }}
+                src={REASONS[i].src}
                 muted
                 loop
                 playsInline
                 preload="metadata"
-                aria-hidden="true"
-                className="aspect-square w-full bg-[#EFE7D8] object-cover shadow-[0_30px_50px_-34px_rgba(27,19,13,0.5)]"
+                aria-label={REASONS[i].title}
+                className="h-full w-full object-cover"
               />
-              <div className="mt-5 flex items-baseline gap-4">
-                <span className="font-heading text-5xl leading-none text-[#C69B3A]">{i + 1}</span>
-                <div>
-                  <h3 className="font-heading text-2xl font-medium">{r.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#141414]/65">{r.text}</p>
-                </div>
               </div>
-            </motion.article>
+            </div>
+          );
+        })}
+        {layout.labels.map((l, i) => {
+          const a = scene.appearAt(layout.videos[i]);
+          return (
+            <h3
+              key={`label-${REASONS[i].id}`}
+              data-s={a.s}
+              data-t={(a.t + 0.1).toFixed(2)}
+              className="lk-el font-heading absolute text-[28px] font-medium leading-tight text-[#141414] md:whitespace-nowrap max-md:text-[18px]"
+              style={{ left: l.left, top: l.top, width: l.width, textAlign: l.align || 'left' }}
+            >
+              <span className="text-[#C69B3A]">{i + 1}</span> {REASONS[i].title}
+            </h3>
+          );
+        })}
+
+        {/* Slide 3: ajakan + produk tergantung di ranting */}
+        <div
+          data-s="2"
+          data-t="0.4"
+          className="lk-el absolute"
+          style={{ left: layout.cta.left, top: layout.cta.top, width: layout.cta.width }}
+        >
+          <h3 className="font-heading text-[40px] font-medium leading-[1.1] max-md:text-[30px]">
+            Tertarik melihat karya jati lainnya?
+          </h3>
+          <p className="mb-5 mt-3 text-[15px] text-[#141414]/65 max-md:text-sm">
+            Petik dari ranting, atau lihat seluruh koleksi.
+          </p>
+          <CatalogButton navigate={navigate} />
+        </div>
+        {scene.products.map((spot) => {
+          const p = products[spot.slot];
+          if (!p) return null;
+          return (
+            <div
+              key={`prod-${spot.slot}`}
+              data-s={spot.s}
+              data-t={spot.t.toFixed(2)}
+              className="lk-pr absolute z-[4]"
+              style={{ left: spot.x, top: spot.y, marginLeft: -layout.productWidth / 2 }}
+            >
+              <span aria-hidden="true" className="mx-auto block h-5 w-px bg-[#5B4030]" />
+              <ProductThumb product={p} navigate={navigate} width={layout.productWidth} />
+            </div>
+          );
+        })}
+      </div>
+
+      <p
+        ref={hintRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-6 left-6 z-10 text-[11px] uppercase tracking-[0.18em] text-[#141414]/45 opacity-0 transition-opacity duration-500"
+      >
+        Gulir untuk lanjut
+      </p>
+
+      {/* Penanda slide; bisa diklik untuk pindah langsung */}
+      <div className="absolute bottom-5 right-6 z-10 flex items-center gap-2">
+        {[0, 1, 2].map((i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => {
+              if (performance.now() >= ctrl.current.busyUntil && i !== slide) goTo(i);
+            }}
+            aria-label={`Slide ${i + 1}`}
+            aria-current={slide === i ? 'step' : undefined}
+            className="grid h-6 place-items-center"
+          >
+            <span
+              className={`block h-[2px] transition-all duration-500 ${
+                slide === i ? 'w-8 bg-[#141414]' : 'w-4 bg-[#141414]/25 hover:bg-[#141414]/50'
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ==================== "KURANGI ANIMASI": TIGA BAGIAN BERURUTAN, TANPA MENAHAN SCROLL ==================== */
+function StaticSections({ products }) {
+  const navigate = useNavigate();
+  return (
+    <section aria-label="Kenapa memilih Le'Koyo" className="bg-[#FAF6EE] px-6 py-20 text-[#141414] md:px-10">
+      <div className="mx-auto max-w-6xl">
+        <h2 className="font-heading text-center text-[clamp(36px,5vw,64px)] font-medium leading-tight">
+          Kenapa memilih Le&apos;Koyo?
+        </h2>
+        <div className="mt-12 grid gap-10 md:grid-cols-3">
+          {REASONS.map((r, i) => (
+            <article key={r.id}>
+              <video
+                src={r.src}
+                muted
+                loop
+                playsInline
+                controls
+                preload="metadata"
+                className="aspect-square w-full bg-[#EFE7D8] object-cover"
+              />
+              <span className="font-heading mt-4 block text-4xl text-[#C69B3A]">{i + 1}</span>
+              <h3 className="font-heading text-2xl font-medium">{r.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-[#141414]/60">{r.text}</p>
+            </article>
           ))}
         </div>
-
-        <motion.div {...reveal} className="mt-16">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#A6741D]">Koleksi showroom</span>
-          <h3 className="font-heading mt-2 text-[28px] font-medium leading-tight">Tertarik melihat karya jati lainnya?</h3>
-          {products.length > 0 && (
-            <div className="no-scrollbar -mx-5 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8">
-              {products.map((p) => (
-                <ProductThumb key={p.id} product={p} navigate={navigate} className="w-[132px] shrink-0 snap-start" />
-              ))}
-            </div>
-          )}
+        <div className="mt-16">
+          <h3 className="font-heading text-[clamp(30px,3vw,44px)] font-medium leading-tight">
+            Tertarik melihat karya jati lainnya?
+          </h3>
+          <p className="mb-5 mt-3 text-[#141414]/65">Petik dari ranting, atau lihat seluruh koleksi.</p>
+          <div className="mb-8 flex flex-wrap gap-4">
+            {products.map((p) => (
+              <ProductThumb key={p.id} product={p} navigate={navigate} width={110} />
+            ))}
+          </div>
           <CatalogButton navigate={navigate} />
-        </motion.div>
+        </div>
       </div>
     </section>
   );
 }
 
 export default function WhyLeKoyo() {
-  const products = useShowcaseProducts();
+  const products = useShowcaseProducts(PRODUCT_SLOTS);
   const reduceMotion = useReducedMotion();
-  const isDesktop = useMatchMedia('(min-width: 768px)');
-
-  if (isDesktop && !reduceMotion) return <ScrollStage products={products} />;
-  return <SimpleStack products={products} animate={!reduceMotion} />;
+  if (reduceMotion) return <StaticSections products={products} />;
+  return <BranchDeck products={products} />;
 }
