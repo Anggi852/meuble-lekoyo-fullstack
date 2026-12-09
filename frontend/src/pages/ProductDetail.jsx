@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
@@ -19,13 +20,11 @@ import CustomPortfolioCard from '../components/CustomPortfolioCard';
 import ResponsiveImage from '../components/ResponsiveImage';
 import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/format';
+import flyToWishlist from '../utils/flyToWishlist';
 import { getProductImages } from '../utils/image';
 import { WA_BASE } from '../services/whatsapp';
-import { useMatchMedia } from '../hooks/useCardTilt';
-import { isPlainClick, navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
+import { navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
 
-const LENS_SIZE = 150; // px, diameter kaca pembesar
-const LENS_ZOOM = 2.4;
 
 function normalizeCat(cat) {
   const c = String(cat || '').trim().toLowerCase();
@@ -44,6 +43,7 @@ export default function ProductDetail() {
     testimonials,
     wishlist,
     toggleWishlist,
+    user,
     trackView,
     soldOf,
     openKoyoWith,
@@ -64,11 +64,8 @@ export default function ProductDetail() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [openPanel, setOpenPanel] = useState('story');
-  const photoBoxRef = useRef(null);
-  const lensRef = useRef(null);
+  const [heartFlying, setHeartFlying] = useState(false);
   const reduceMotion = useReducedMotion();
-  const canHover = useMatchMedia('(hover: hover) and (pointer: fine)');
-  const lensEnabled = canHover && !reduceMotion;
   const itemKey = activeItem ? `${isCustomItem ? 'c' : 'p'}-${activeItem.id}` : null;
 
   useEffect(() => {
@@ -133,6 +130,28 @@ export default function ProductDetail() {
   const nextPhoto = () => setActiveIdx((i) => (i + 1) % photoCount);
 
   const liked = !isCustomItem && wishlist.some((i) => i.id === product.id);
+  const shownLiked = liked || heartFlying;
+
+  // Simpan ke favorit: hati terbang ke ikon Favorit di navbar, lalu jumlah favorit bertambah.
+  const handleFavorite = (e) => {
+    if (heartFlying) return;
+    // Belum login / sudah tersimpan: langsung (tanpa hati terbang), pesan login tetap muncul.
+    if (liked || !user?.email) {
+      toggleWishlist(product);
+      return;
+    }
+    setHeartFlying(true);
+    flyToWishlist(e.currentTarget, () => {
+      toggleWishlist(product);
+      setHeartFlying(false);
+    });
+  };
+
+  // Kembali ke halaman sebelumnya (filter & posisi katalog tetap); bila dibuka langsung, ke katalog.
+  const goBack = () => {
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigateWithTransition(navigate, '/catalog');
+  };
   const sold = !isCustomItem ? soldOf(product.id).total : 0;
   const isPreOrder = !isCustomItem && product.stockStatus === 'Terjual';
   const isReady = !isCustomItem && !isPreOrder;
@@ -225,28 +244,6 @@ export default function ProductDetail() {
       ? 'Tunai atau sistem tabung · antar area Jambi'
       : `Dibuatkan baru ±${product.productionTime || '2 bulan'} · tunai atau sistem tabung`;
 
-  // Kaca pembesar: lingkaran yang memperbesar bagian foto di bawah kursor (lihat detail ukiran).
-  const moveLens = (e) => {
-    const box = photoBoxRef.current;
-    const lens = lensRef.current;
-    const img = box?.querySelector('img');
-    if (!lensEnabled || !box || !lens || !img?.naturalWidth) return;
-    const r = box.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    // Ukuran foto seperti tampil (object-cover), lalu diperbesar.
-    const cover = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
-    const shownW = img.naturalWidth * cover;
-    const shownH = img.naturalHeight * cover;
-    const offX = (r.width - shownW) / 2;
-    const offY = (r.height - shownH) / 2;
-    const half = LENS_SIZE / 2;
-    lens.style.transform = `translate(${x - half}px, ${y - half}px)`;
-    lens.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
-    lens.style.backgroundSize = `${shownW * LENS_ZOOM}px ${shownH * LENS_ZOOM}px`;
-    lens.style.backgroundPosition = `${-((x - offX) * LENS_ZOOM - half)}px ${-((y - offY) * LENS_ZOOM - half)}px`;
-  };
-
   const revealItem = {
     hidden: { opacity: 0, y: 14 },
     show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
@@ -323,59 +320,28 @@ export default function ProductDetail() {
           {statusLabel}
         </p>
 
-        <nav
-          aria-label="Navigasi halaman"
-          className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-[#141414]/45"
+        {/* Tombol kembali (menggantikan jejak "Katalog / kategori") */}
+        <button
+          type="button"
+          onClick={goBack}
+          className="group order-first inline-flex items-center gap-2 text-[13px] font-medium text-[#141414]/70 transition hover:text-[#141414]"
         >
-          <Link
-            to="/catalog"
-            onClick={(e) => {
-              if (!isPlainClick(e)) return;
-              e.preventDefault();
-              navigateWithTransition(navigate, '/catalog');
-            }}
-            className="transition hover:text-[#141414]"
-          >
-            Katalog
-          </Link>
-          {activeItem.category && (
-            <>
-              <span aria-hidden="true">/</span>
-              <Link
-                to={`/catalog?category=${encodeURIComponent(activeItem.category)}`}
-                className="text-[#141414]/75 transition hover:text-[#141414]"
-              >
-                {activeItem.category}
-              </Link>
-            </>
-          )}
-        </nav>
+          <span className="grid h-8 w-8 place-items-center border border-[#141414]/15 transition-colors duration-300 group-hover:border-[#141414] group-hover:bg-[#141414] group-hover:text-white">
+            <ArrowLeft size={15} strokeWidth={1.7} className="transition-transform duration-300 group-hover:-translate-x-0.5" />
+          </span>
+          Kembali
+        </button>
       </div>
 
-      {/* Judul besar; baris terakhirnya sedikit menimpa tepi atas foto */}
-      <motion.h1
-        key={`title-${itemKey}`}
-        initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="font-heading relative z-10 mt-4 max-w-3xl text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-[#141414] [text-wrap:balance] sm:text-[44px] md:-mb-6 lg:-mb-7 lg:text-[54px]"
-      >
-        {activeItem.name}
-      </motion.h1>
-
-      {/* ==================== GALERI + PANEL INFO BERTUMPUK ==================== */}
-      <div className="mt-6 grid items-start gap-6 md:mt-0 md:grid-cols-[1.25fr_0.9fr] md:gap-0">
+      {/* ==================== GALERI + INFO PRODUK ==================== */}
+      <div className="mt-5 grid items-start gap-8 md:grid-cols-[1.12fr_0.88fr] lg:gap-14">
         {/* KIRI: GALERI */}
         <div>
           <div
-            ref={photoBoxRef}
             data-vt-target
             style={productPhotoStyle(photoKind, activeItem.id)}
-            onMouseMove={moveLens}
             onClick={() => setZoomOpen(true)}
-            className={`group relative aspect-[4/4.3] w-full overflow-hidden bg-[#EFECE6] ${
-              lensEnabled ? 'cursor-none' : 'cursor-zoom-in'
-            }`}
+            className="group relative aspect-[4/4.3] w-full cursor-zoom-in overflow-hidden bg-[#EFECE6]"
           >
             <AnimatePresence initial={false}>
               <motion.div
@@ -393,26 +359,10 @@ export default function ProductDetail() {
                   sizes="(max-width: 767px) 94vw, 58vw"
                   defaultWidth={1080}
                   priority
-                  className="h-full w-full object-cover object-center"
+                  className="h-full w-full object-cover object-center transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
               </motion.div>
             </AnimatePresence>
-
-            {/* Kaca pembesar (hanya mouse) */}
-            {lensEnabled && (
-              <div
-                ref={lensRef}
-                aria-hidden="true"
-                style={{ width: LENS_SIZE, height: LENS_SIZE }}
-                className="pointer-events-none absolute left-0 top-0 z-20 rounded-full bg-no-repeat opacity-0 shadow-[0_14px_34px_rgba(0,0,0,0.35)] ring-2 ring-white transition-opacity duration-300 group-hover:opacity-100"
-              />
-            )}
-
-            {lensEnabled && (
-              <span className="pointer-events-none absolute bottom-3 right-4 z-10 text-[11px] font-medium tracking-wide text-white transition-opacity duration-300 [text-shadow:0_1px_3px_rgba(0,0,0,0.6)] group-hover:opacity-0">
-                Arahkan untuk lihat detail ukiran
-              </span>
-            )}
 
             <button
               type="button"
@@ -502,15 +452,22 @@ export default function ProductDetail() {
           )}
         </div>
 
-        {/* KANAN: PANEL INFO PUTIH, SEDIKIT MENIMPA SISI FOTO */}
+        {/* KANAN: INFO PRODUK */}
         <motion.aside
           key={`info-${itemKey}`}
           initial={reduceMotion ? false : 'hidden'}
           animate="show"
           variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.15 } } }}
-          className="relative z-10 bg-white p-6 shadow-[0_30px_60px_-34px_rgba(27,19,13,0.42)] sm:p-7 md:sticky md:top-24 md:-ml-12 md:mt-20 lg:-ml-16"
+          className="md:sticky md:top-24"
         >
-          <motion.div variants={revealItem} className="flex items-start justify-between gap-4">
+          <motion.h1
+            variants={revealItem}
+            className="font-heading text-[30px] font-medium leading-[1.12] tracking-[-0.01em] text-[#141414] [text-wrap:balance] sm:text-[36px]"
+          >
+            {activeItem.name}
+          </motion.h1>
+
+          <motion.div variants={revealItem} className="mt-5 flex items-start justify-between gap-4 border-t border-[#141414]/12 pt-5">
             <div>
               <p className="text-2xl font-medium tabular-nums tracking-[-0.015em] text-[#141414] sm:text-[28px]">
                 {isCustomItem
@@ -524,12 +481,25 @@ export default function ProductDetail() {
             {!isCustomItem && !isOwner && (
               <button
                 type="button"
-                onClick={() => toggleWishlist(product)}
-                aria-pressed={liked}
-                aria-label={liked ? 'Hapus dari favorit' : 'Simpan ke favorit'}
-                className="grid h-10 w-10 shrink-0 place-items-center border border-[#141414]/12 text-[#141414]/65 transition hover:border-[#141414] hover:text-[#141414] active:scale-90"
+                onClick={handleFavorite}
+                aria-pressed={shownLiked}
+                aria-label={shownLiked ? 'Hapus dari favorit' : 'Simpan ke favorit'}
+                className={`inline-flex h-10 shrink-0 items-center gap-2 border px-3.5 text-xs font-medium transition-colors duration-300 ${
+                  shownLiked
+                    ? 'border-[#6E3F22]/40 bg-[#6E3F22]/[0.06] text-[#6E3F22]'
+                    : 'border-[#141414]/15 text-[#141414]/75 hover:border-[#141414] hover:text-[#141414]'
+                }`}
               >
-                <Heart size={17} strokeWidth={1.6} className={liked ? 'fill-[#6E3F22] text-[#6E3F22]' : ''} />
+                <motion.span
+                  key={shownLiked ? 'on' : 'off'}
+                  initial={reduceMotion || !shownLiked ? false : { scale: 0.4 }}
+                  animate={{ scale: [null, 1.35, 1] }}
+                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                  className="grid place-items-center"
+                >
+                  <Heart size={16} strokeWidth={1.7} className={shownLiked ? 'fill-[#6E3F22]' : ''} />
+                </motion.span>
+                {shownLiked ? 'Tersimpan' : 'Favorit'}
               </button>
             )}
           </motion.div>

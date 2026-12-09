@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { ArrowRight, Heart } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import ResponsiveImage from './ResponsiveImage';
-import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/format';
 import { getProductImages } from '../utils/image';
 import useCardTilt from '../hooks/useCardTilt';
@@ -27,13 +26,11 @@ const STATUS_SHADE = 'radial-gradient(ellipse at top left, rgba(0,0,0,0.34) 0%, 
  *   Opsional, dari katalog: 0 = kartu baru mulai muncul saat scroll, 1 = sudah tampil penuh.
  */
 export default function ProductCard({ product, reveal }) {
-  const { wishlist, toggleWishlist, isOwner } = useApp();
   const tilt = useCardTilt();
   const navigate = useNavigate();
   const { canHover, reduceMotion } = tilt;
 
   const isPreOrder = product.stockStatus === 'Terjual';
-  const isWishlisted = wishlist.some((item) => item.id === product.id);
   const photos = getProductImages(product).slice(0, MAX_PHOTOS);
   if (photos.length === 0 && product.image) photos.push({ url: product.image, label: 'Tampak Depan' });
   const count = photos.length;
@@ -88,19 +85,6 @@ export default function ProductCard({ product, reveal }) {
       style={tilt.cardStyle}
       className="group relative flex h-full flex-col overflow-hidden border border-[#141414]/[0.08] bg-white shadow-[0_1px_2px_rgba(20,20,20,0.04)] transition-shadow duration-500 ease-out hover:shadow-[0_30px_60px_-30px_rgba(27,19,13,0.45)]"
     >
-      {!isOwner && (
-        <button
-          type="button"
-          onClick={() => toggleWishlist(product)}
-          className={`absolute right-0 top-0 z-20 grid h-10 w-10 place-items-center bg-white/85 text-[#141414] backdrop-blur-md transition duration-300 hover:bg-white hover:text-[#6E3F22] active:scale-90 ${
-            isWishlisted || !canHover ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
-          }`}
-          aria-label={isWishlisted ? 'Hapus dari favorit' : 'Simpan ke favorit'}
-          aria-pressed={isWishlisted}
-        >
-          <Heart size={16} strokeWidth={1.7} className={isWishlisted ? 'fill-[#6E3F22] text-[#6E3F22]' : ''} />
-        </button>
-      )}
 
       <Link
         to={`/product/${product.id}`}
