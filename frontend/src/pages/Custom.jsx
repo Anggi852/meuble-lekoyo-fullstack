@@ -449,7 +449,8 @@ export default function Custom() {
   };
   
   return (
-    <div className="section">
+    // viewTransitionName: kotak video di banner katalog "morph" membesar menjadi halaman ini.
+    <div className="section" style={{ viewTransitionName: 'lk-studio' }}>
       {/* Header Studio Custom — Bersih, fokus merancang */}
       <div className="flex flex-col justify-between gap-4 border-b border-gold/25 pb-6 md:flex-row md:items-end">
         <div>

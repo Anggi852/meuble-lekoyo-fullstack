@@ -198,3 +198,18 @@ details > summary::-webkit-details-marker { display: none; }
     animation: none !important;
   }
 }
+
+/* ===== Animasi "morph": kotak video banner katalog membesar menjadi halaman Custom ===== */
+::view-transition-group(lk-studio) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(lk-studio) {
+  animation: lk-vt-out 0.3s ease both;
+}
+::view-transition-new(lk-studio) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation: lk-vt-in 0.45s 0.2s ease both;
+}

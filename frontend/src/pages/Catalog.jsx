@@ -15,7 +15,7 @@ import CustomStudioBanner from '../components/CustomStudioBanner';
 import OrderModal from '../components/OrderModal';
 import { categories as defaultCatalogCategories } from '../data/products';
 import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
-import { getProductImages } from '../utils/image';
+import { navigateWithTransition } from '../utils/viewTransition';
 
 const ITEMS_PER_PAGE = 12;
 const EASE = [0.22, 1, 0.36, 1];
@@ -444,13 +444,6 @@ export default function Catalog() {
 
   const totalShown = filteredProducts.length + filteredCustom.length;
 
-  // Foto untuk banner Mode Custom: karya custom pertama yang punya foto.
-  const bannerPhoto = useMemo(() => {
-    const item = publicCustomPortfolio.find((c) => getProductImages(c).length > 0 || c.image);
-    if (!item) return null;
-    const url = getProductImages(item)[0]?.url || item.image;
-    return url ? { url, name: item.name } : null;
-  }, [publicCustomPortfolio]);
 
   const openCustomWithPreset = (item) => {
     navigate('/custom', { state: { fromPortfolio: item } });
@@ -780,11 +773,8 @@ export default function Catalog() {
         </div>
       )}
 
-      {/* Bagian Bawah: Ajakan ke Mode Custom (foto karya jadi <-> gambar rancangan) */}
-      <CustomStudioBanner
-        photo={bannerPhoto}
-        onStart={() => navigate('/custom')}
-      />
+      {/* Bagian Bawah: Ajakan ke Mode Custom; kotak videonya "morph" menjadi halaman Custom */}
+      <CustomStudioBanner onStart={() => navigateWithTransition(navigate, '/custom')} />
 
       <AnimatePresence>
         {quickOrderCustom && !isOwner && (
