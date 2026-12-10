@@ -27,7 +27,7 @@ export default function ShopStamp({ kind, date, delay = 1 }) {
     <motion.div
       role="img"
       aria-label={`Cap ${word.toLowerCase()}`}
-      className="pointer-events-none absolute bottom-3 right-3 z-[2] size-[5.75rem] rounded-full bg-[#FAF6F0]/75 backdrop-blur-[2px]"
+      className="pointer-events-none absolute bottom-4 right-4 z-[2] size-[6.25rem] rounded-full bg-[#FAF6F0]/75 backdrop-blur-[2px]"
       style={{ color: INK[kind] }}
       initial={reduce ? false : { scale: 1.55, opacity: 0, rotate: -18 }}
       animate={{ scale: 1, opacity: 0.92, rotate: -10 }}

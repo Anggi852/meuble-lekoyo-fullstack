@@ -53,13 +53,6 @@ export function buyerStatus({ displayStatus, isLocked, paySummary, readyStock, h
   return readyStock ? { label: 'Disiapkan', tone: 'progress' } : { label: 'Lunas, antre dikerjakan', tone: 'progress' };
 }
 
-/** Seberapa banyak foto sudah berwarna (0..1) menurut tahap: tiap tahap yang dilalui menambah seperempat. */
-export const progressLevel = (current, stepCount) => {
-  if (current < 0) return 0;
-  if (current >= stepCount) return 1;
-  return current / stepCount;
-};
-
 /** Batas pelunasan tunai (Date) atau null bila tidak berlaku. */
 export function cashDeadlineOf(order, paySummary, isLocked) {
   if (isTabungOrder(order) || !isLocked || !order.priceAgreedAt || paySummary.isPaidOff) return null;

@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Calculator, Check, Hammer, Inbox, Package, Truck, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Copy, Package } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -36,6 +37,31 @@ export function StatusPill({ label, tone = 'progress', pulse = false }) {
   );
 }
 
+/** Kode pesanan tampil sebagai kode (huruf monospace dalam kotak), klik untuk menyalin. */
+export function OrderCode({ code, copied = false, onCopy, small = false }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onCopy?.(code);
+      }}
+      title="Salin kode pesanan"
+      aria-label={`Salin kode pesanan ${code}`}
+      className={`group/code inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#DDD3C5] bg-[#FAF6F0] font-mono font-semibold uppercase tracking-[0.08em] text-[#1B130D] transition-colors duration-300 hover:border-[#C8B9A6] hover:bg-[#F3ECE2] ${
+        small ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'
+      }`}
+    >
+      {code}
+      {copied ? (
+        <Check size={small ? 11 : 13} className="text-[#4A7255]" aria-hidden="true" />
+      ) : (
+        <Copy size={small ? 11 : 13} className="text-[#1B130D]/35 transition-colors group-hover/code:text-[#1B130D]" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
 // Dipakai baris ringkas (pesanan selesai / dibatalkan).
 export function StatusDot({ status }) {
   const tone = status === 'Selesai' ? 'done' : status === 'Dibatalkan' ? 'cancel' : 'progress';
@@ -61,26 +87,31 @@ export function OrderThumb({ src, alt, className = '' }) {
   );
 }
 
+/** Foto yang memudar masuk begitu selesai dimuat (tidak muncul tiba-tiba bila koneksi lambat). */
+export function FadeImg({ src, alt, className = '' }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      ref={(el) => {
+        if (el && el.complete && el.naturalWidth > 0 && !loaded) setLoaded(true);
+      }}
+      onLoad={() => setLoaded(true)}
+      className={`${className} transition-opacity duration-700 ease-out ${loaded ? 'opacity-100' : 'opacity-0'}`}
+    />
+  );
+}
+
 const shortDate = (v) => {
   const d = v ? new Date(v) : null;
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '';
 };
 
-// Ikon simpul aktif per tahap. "Selesai" yang masih berjalan (barang stok sedang disiapkan) = truk pengantaran.
-const STEP_ICON = { Masuk: Inbox, 'Cek harga': Calculator, Lunas: Wallet, Dikerjakan: Hammer, Selesai: Truck };
-
-// Garis ukur mistar kayu: tick kecil 4px, tick mayor 7px.
-const TICKS = {
-  backgroundImage:
-    'repeating-linear-gradient(90deg, #1B130D 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, #1B130D 0 1px, transparent 1px 7px)',
-  backgroundSize: '100% 7px, 100% 4px',
-  backgroundRepeat: 'no-repeat',
-};
-
 /**
- * Meteran tahap ala mistar tukang kayu. Simpul ada tepat di tengah kolom label (track mulai 12,5% dan
- * berakhir 87,5% dari lebar), jadi titik, garis, dan label selalu sejajar.
- * Tahap yang sudah lewat = titik espresso kecil; tahap aktif = lingkaran berikon.
+ * Progres bersegmen: satu bilah per tahap. Tahap yang sudah lewat terisi penuh (espresso),
+ * tahap yang sedang berjalan terisi sebagian (cokelat jati), sisanya kosong. Label rata kiri di bawah bilahnya.
  * `current` = indeks tahap berjalan; steps.length = semua selesai; -1 = dibatalkan.
  */
 export function OrderStepper({ steps, current }) {
@@ -88,61 +119,43 @@ export function OrderStepper({ steps, current }) {
   const last = steps.length - 1;
   const cancelled = current < 0;
   const allDone = current > last;
-  const activeIdx = cancelled ? -1 : Math.min(current, last);
-  const fillPct = cancelled ? 0 : (activeIdx / last) * 100;
+  const cols = { gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` };
+  const stateOf = (i) => ({
+    done: !cancelled && (allDone || i < current),
+    active: !cancelled && !allDone && i === current,
+  });
 
   return (
     <div>
-      <div className="relative mx-[12.5%] h-8" aria-hidden="true">
-        <span className="absolute inset-x-0 top-[calc(50%-1px)] h-[2px] rounded-full bg-[#E4DACB]" />
-        <span className="absolute inset-x-0 top-[calc(50%+4px)] h-[7px] opacity-30" style={TICKS} />
-        <motion.span
-          className="absolute left-0 top-[calc(50%-1px)] h-[2px] rounded-full bg-[#1B130D]"
-          initial={reduce ? false : { width: '0%' }}
-          animate={{ width: `${fillPct}%` }}
-          transition={{ duration: reduce ? 0 : 0.65, ease: EASE, delay: reduce ? 0 : 0.15 }}
-        />
+      <div className="grid gap-1.5" style={cols} aria-hidden="true">
         {steps.map((s, i) => {
-          const done = !cancelled && i < activeIdx;
-          const active = !cancelled && i === activeIdx;
-          const Icon = allDone ? Check : STEP_ICON[s.label] || Check;
+          const { done, active } = stateOf(i);
+          const fill = done ? 100 : active ? 42 : 0;
           return (
-            <span
-              key={s.label}
-              className="absolute top-1/2 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center"
-              style={{ left: `${(i / last) * 100}%` }}
-            >
-              {active ? (
-                <motion.span
-                  key={`${s.label}-${allDone ? 'done' : 'on'}`}
-                  className="grid size-8 place-items-center rounded-full bg-[#1B130D] text-[#FAF6F0] ring-4 ring-[#C69B3A]/20"
-                  initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 22, delay: reduce ? 0 : 0.55 }}
-                >
-                  <Icon className="size-3.5" strokeWidth={2.2} />
-                </motion.span>
-              ) : (
-                <span className={`size-2.5 rounded-full transition-colors duration-500 ${done ? 'bg-[#1B130D]' : 'bg-[#D9CFC2]'}`} />
-              )}
+            <span key={s.label} className="relative h-[5px] overflow-hidden rounded-full bg-[#E9DFD1]">
+              <motion.span
+                className={`absolute inset-y-0 left-0 rounded-full ${active ? 'bg-[#6E3F22]' : 'bg-[#1B130D]'}`}
+                initial={reduce ? false : { width: '0%' }}
+                animate={{ width: `${fill}%` }}
+                transition={{ duration: reduce ? 0 : 0.6, ease: EASE, delay: reduce ? 0 : 0.35 + i * 0.14 }}
+              />
             </span>
           );
         })}
       </div>
-      <ol className="mt-1.5 grid grid-cols-4 text-center" aria-label="Tahap pesanan">
+      <ol className="mt-2.5 grid gap-1.5" style={cols} aria-label="Tahap pesanan">
         {steps.map((s, i) => {
-          const done = !cancelled && i < activeIdx;
-          const active = !cancelled && i === activeIdx;
+          const { done, active } = stateOf(i);
           return (
             <li
               key={s.label}
-              aria-current={active && !allDone ? 'step' : undefined}
-              className={`min-w-0 truncate px-1 text-[12px] sm:text-[13px] ${
-                active ? 'font-semibold text-[#1B130D]' : done ? 'text-[#1B130D]' : 'text-[#1B130D]/40'
+              aria-current={active ? 'step' : undefined}
+              className={`min-w-0 text-[12.5px] leading-tight sm:text-[13px] ${
+                active ? 'font-semibold text-[#1B130D]' : done ? 'text-[#1B130D]/75' : 'text-[#1B130D]/35'
               }`}
             >
-              {s.label}
-              <span className="block h-4 text-[11px] font-normal text-[#1B130D]/45">
+              <span className="block truncate">{s.label}</span>
+              <span className="mt-0.5 block h-4 text-[11.5px] font-normal tabular-nums text-[#1B130D]/45">
                 {(done || active) && s.date ? shortDate(s.date) : ''}
               </span>
             </li>
@@ -181,14 +194,15 @@ export function DeadlineRing({ daysLeft, total = 7 }) {
 }
 
 /** Baris ringkas untuk pesanan yang sudah selesai / dibatalkan. */
-export function CompactOrderRow({ order, thumb, payLabel, price, status, onOpen }) {
+export function CompactOrderRow({ order, thumb, payLabel, price, status, onOpen, copied = false, onCopy }) {
   return (
     <div className="flex items-center gap-4 border-b border-[#1B130D]/10 py-4 sm:gap-6">
       <OrderThumb src={thumb} alt={order.product} className="h-[3.25rem] w-[3.25rem]" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium text-[#1B130D]">
-          {order.orderCode || `#${order.id}`} · {order.product}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <OrderCode code={order.orderCode || `#${order.id}`} copied={copied} onCopy={onCopy} small />
+          <p className="min-w-0 truncate text-[15px] font-medium text-[#1B130D]">{order.product}</p>
+        </div>
         <p className="mt-0.5 truncate text-[13px] text-[#1B130D]/60 sm:hidden">
           {payLabel}
           {price ? ` · ${formatRupiah(price)}` : ''}

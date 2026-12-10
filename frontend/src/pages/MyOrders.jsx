@@ -32,10 +32,10 @@ import { extractApiError } from '../services/api';
 import { WA_BASE } from '../services/whatsapp';
 import { formatRupiah } from '../utils/format';
 import { compressImageFile, getProductImages } from '../utils/image';
-import { CompactOrderRow, DeadlineRing, OrderStepper, StatusPill } from '../components/orders/OrderParts';
+import { CompactOrderRow, DeadlineRing, FadeImg, OrderCode, OrderStepper, StatusPill } from '../components/orders/OrderParts';
 import CustomDesignVisual from '../components/orders/CustomDesignVisual';
-import ProgressVisual from '../components/orders/ProgressVisual';
 import ShopStamp from '../components/orders/ShopStamp';
+import { ClipRevealText } from '../components/about/primitives';
 import {
   buildSteps,
   buyerStatus,
@@ -43,7 +43,6 @@ import {
   hasCustomVisual,
   isReadyStock,
   lastVerifiedDate,
-  progressLevel,
   sketchOf,
   statusKeyOf,
 } from '../components/orders/orderSteps';
@@ -112,6 +111,7 @@ export default function MyOrders() {
   const [uploadingProof, setUploadingProof] = useState(false);
   const [submittingPay, setSubmittingPay] = useState(false);
   const [copiedAcc, setCopiedAcc] = useState('');
+  const [copiedCode, setCopiedCode] = useState('');
 
   const [receiptOrder, setReceiptOrder] = useState(null);
 
@@ -232,6 +232,17 @@ export default function MyOrders() {
       toast.error(err.message || 'Gagal memproses gambar bukti pembayaran.');
     } finally {
       setUploadingProof(false);
+    }
+  };
+
+  const handleCopyOrderCode = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      toast.success(`Kode pesanan ${code} disalin.`);
+      setTimeout(() => setCopiedCode((cur) => (cur === code ? '' : cur)), 1800);
+    } catch {
+      toast.error(`Kode tidak bisa disalin otomatis. Kode pesanan Anda: ${code}`);
     }
   };
 
@@ -705,16 +716,12 @@ export default function MyOrders() {
     const noteShownAbove = next.key === 'kerja';
     const custom = order.custom || null;
     const title = (typeof custom?.title === 'string' && custom.title) || order.product;
-    const subParts = custom
-      ? [custom.size, custom.finish, `${order.quantity || 1} unit`, order.payment].filter((x) => typeof x === 'string' && x)
-      : [`${order.quantity || 1} unit`, `Pembayaran ${order.payment || '—'}`];
     const showCustomVisual = Boolean(custom) && !(isDone && order.finishedPhotos?.[0]?.url) && hasCustomVisual(custom);
     const visual = showCustomVisual ? (
       <CustomDesignVisual custom={custom} alt={title} />
     ) : photo ? (
-      <img src={photo} alt={order.product} loading="lazy" className="h-full w-full object-cover" />
+      <FadeImg src={photo} alt={order.product} className="h-full w-full object-cover" />
     ) : null;
-    const level = progressLevel(current, steps.length);
     const stampKind = isCancelled ? null : isDone ? 'selesai' : paySummary.isPaidOff ? 'lunas' : null;
     const priceText = hasFinalPrice ? formatRupiah(order.finalPrice) : estPrice > 0 ? `Est. ${formatRupiah(estPrice)}` : '';
 
@@ -725,64 +732,72 @@ export default function MyOrders() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
       >
-        <article className="group/card grid gap-5 rounded-[1.75rem] border border-[#E8DFD2] bg-[#F2ECE3]/85 p-3 transition-[transform,box-shadow,border-color] duration-300 sm:p-4 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-[#D7C9B7] [@media(hover:hover)]:hover:shadow-[0_12px_32px_-12px_rgba(27,19,13,0.10)]">
-          {/* Satu gambar: foto hasil jadi bila selesai; custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog.
-              Bagian berwarna naik sesuai tahap pesanan, sisanya monokrom hangat. */}
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-[#E8DFD2] md:sticky md:top-24 md:aspect-auto md:h-[21rem] md:self-start">
+        <article className="group/card overflow-hidden rounded-[1.75rem] border border-[#E8DFD2] bg-[#FFFCF7] transition-[transform,box-shadow,border-color] duration-300 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-[#D7C9B7] [@media(hover:hover)]:hover:shadow-[0_22px_48px_-26px_rgba(27,19,13,0.22)]">
+          {/* Satu gambar penuh warna yang menempel ke tepi kartu: foto hasil jadi bila selesai;
+              custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog. Dibuka dari bawah saat muncul. */}
+          <div className="relative aspect-[4/3] overflow-hidden bg-[#EFE7DB] md:aspect-auto md:min-h-[23rem]">
             {visual ? (
               <motion.div
-                key={stampKind || 'polos'}
                 className="absolute inset-0"
-                animate={stampKind && !reduceMotion ? { scale: [1, 0.992, 1] } : undefined}
-                transition={{ delay: 1.05, duration: 0.3, ease: 'easeOut' }}
+                initial={reduceMotion ? false : { clipPath: 'inset(100% 0% 0% 0%)' }}
+                animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
               >
-                <div className="absolute inset-0 transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.025]">
-                  <ProgressVisual level={level} crisp={showCustomVisual && !sketchSent}>
-                    {visual}
-                  </ProgressVisual>
-                </div>
+                <motion.div
+                  key={stampKind || 'polos'}
+                  className="absolute inset-0"
+                  animate={stampKind && !reduceMotion ? { scale: [1, 0.992, 1] } : undefined}
+                  transition={{ delay: 1.3, duration: 0.3, ease: 'easeOut' }}
+                >
+                  <motion.div
+                    className="absolute inset-0"
+                    initial={reduceMotion ? false : { scale: 1.08 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
+                  >
+                    <div className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.03]">
+                      {visual}
+                    </div>
+                  </motion.div>
+                </motion.div>
               </motion.div>
             ) : (
               <div className="absolute inset-0 grid place-items-center text-[#6E3F22]/50">
                 <Package size={34} strokeWidth={1.3} />
               </div>
             )}
-            {stampKind && <ShopStamp kind={stampKind} date={stampKind === 'lunas' ? lastVerifiedDate(paySummary) : null} />}
-            <span className="absolute left-3 top-3 z-[3] rounded-full bg-[#1B130D]/55 px-3 py-1 text-[12px] text-[#FAF6F0] backdrop-blur-md">
+            {stampKind && <ShopStamp kind={stampKind} date={stampKind === 'lunas' ? lastVerifiedDate(paySummary) : null} delay={1.2} />}
+            <span className="absolute left-4 top-4 z-[3] rounded-full bg-[#FAF6F0]/90 px-3 py-1 text-[12px] font-medium text-[#1B130D] ring-1 ring-[#1B130D]/10 backdrop-blur-md">
               {custom ? (sketchSent ? 'Custom · Sketsa Anda' : 'Custom · Rancangan Anda') : typeBadge}
             </span>
           </div>
 
-          <div className="flex min-w-0 flex-col px-1 pb-1 sm:px-0 sm:py-2 sm:pr-3">
+          <div className="flex min-w-0 flex-col p-5 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-[13px] text-[#1B130D]/55">
-                {order.orderCode || `#${order.id}`}
-                {order.createdAt && <> · {fmtDate(order.createdAt)}</>}
-              </p>
+              <OrderCode code={order.orderCode || `#${order.id}`} copied={copiedCode === (order.orderCode || `#${order.id}`)} onCopy={handleCopyOrderCode} />
               <StatusPill label={status.label} tone={status.tone} pulse={isNew} />
             </div>
 
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-              <div className="min-w-0">
-                <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[#1B130D] sm:text-[22px]">{title}</h2>
-                <p className="mt-1 text-[13.5px] text-[#1B130D]/60">{subParts.join(' · ')}</p>
-              </div>
+            <h2 className="mt-4 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em] text-[#1B130D] sm:text-[28px]">
+              <ClipRevealText lines={[title]} mode="mount" delay={0.25} />
+            </h2>
+            <div className="mt-2">
               <motion.p
                 key={priceText || 'menyusul'}
                 initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-                className={priceText ? 'text-[18px] font-semibold tabular-nums text-[#1B130D] sm:text-[20px]' : 'text-[13.5px] text-[#6B5E52]'}
+                className={priceText ? 'text-[20px] font-semibold tabular-nums tracking-[-0.01em] text-[#1B130D] sm:text-[22px]' : 'text-[14px] text-[#6B5E52]'}
               >
                 {priceText || 'Harga menyusul'}
               </motion.p>
             </div>
 
-            <div className="mt-6">
+            <div className="mt-7">
               <OrderStepper steps={steps} current={current} />
             </div>
 
-            <div className="mt-5 border-t border-[#1B130D]/10 pt-5">
+            <div className="mt-6 rounded-2xl bg-[#F5EEE4] p-4 sm:p-5">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={next.key}
@@ -798,7 +813,7 @@ export default function MyOrders() {
             </div>
 
             <div className="mt-auto pt-5">
-              <div className="flex items-center justify-between gap-3 border-t border-[#1B130D]/10 pt-4">
+              <div className="flex items-center justify-between gap-3">
                 {collapsible ? (
                   <button type="button" onClick={() => toggleOpen(order.id)} className="text-[13px] text-[#1B130D]/60 hover:text-[#1B130D]">
                     Tutup
@@ -1046,6 +1061,8 @@ export default function MyOrders() {
                     price={Number(order.finalPrice) || 0}
                     status={normalizeStatus(order)}
                     onOpen={() => toggleOpen(order.id)}
+                    copied={copiedCode === (order.orderCode || `#${order.id}`)}
+                    onCopy={handleCopyOrderCode}
                   />
                 ),
               )}
