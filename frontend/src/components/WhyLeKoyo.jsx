@@ -316,6 +316,7 @@ function BranchDeck({ products }) {
     const lockIn = (dir) => {
       c.locked = true;
       c.exitDir = 0;
+      c.gestureUsed = true; // gerakan yang membawa masuk sudah "terpakai": tidak ikut menggeser slide
       pauseOtherSnaps(1200);
       root.style.overflow = 'hidden';
       window.scrollTo({ top: sectionTop(), behavior: 'instant' });
@@ -357,8 +358,28 @@ function BranchDeck({ products }) {
       if (Math.abs(e.deltaY) < 2) return;
       const dir = e.deltaY > 0 ? 1 : -1;
       const now = performance.now();
+      const abs = Math.abs(e.deltaY);
+      // Satu gerakan scroll = satu slide. Gerakan baru dimulai bila: ada jeda, arah berbalik,
+      // atau dorongan baru di ujung inersia touchpad yang sudah melambat.
       const isNew = now - c.lastEvent > GESTURE_GAP_MS;
+      const reversed = !isNew && dir !== c.lastDir;
+      const tailKick =
+        !isNew &&
+        !reversed &&
+        now - (c.gestureStart || 0) > 500 &&
+        (c.lastAbs || 0) < (c.gesturePeak || 0) * 0.3 &&
+        abs > (c.lastAbs || 0) * 3 &&
+        abs >= 25;
+      const fresh = isNew || reversed || tailKick;
+      if (fresh) {
+        c.gestureStart = now;
+        c.gesturePeak = 0;
+        c.gestureUsed = false;
+      }
+      c.gesturePeak = Math.max(c.gesturePeak || 0, abs);
       c.lastEvent = now;
+      c.lastAbs = abs;
+      c.lastDir = dir;
       if (!c.locked) {
         // Roda mouse: kalau gerakan ini akan melewati tepi atas bagian ini, berhenti PAS di tepinya (tanpa kebablasan).
         const top = section.getBoundingClientRect().top;
@@ -371,23 +392,14 @@ function BranchDeck({ products }) {
         return;
       }
       e.preventDefault();
-      // Gerakan "baru": jeda sebentar, balik arah, atau putaran yang makin kencang.
-      const abs = Math.abs(e.deltaY);
-      const fresh = isNew || dir !== c.lastDir || abs > (c.lastAbs || 0) * 1.5;
-      c.lastAbs = abs;
-      c.lastDir = dir;
+      // Sisa gerakan yang sudah dipakai (termasuk inersia touchpad) tidak menggeser slide lagi.
+      if (c.gestureUsed) return;
+      c.gestureUsed = true;
       if (!finished()) {
-        if (fresh) remember(dir, e.deltaY); // diingat, dijalankan begitu slide selesai
+        remember(dir, e.deltaY); // scroll baru saat slide masih bergerak: dijalankan begitu slide selesai
         return;
       }
-      // Scroll yang terus berjalan tetap dihitung begitu slide selesai (tidak perlu berhenti dulu);
-      // hanya sisa dorongan touchpad tepat setelah pindah slide yang disaring.
-      if (!fresh && now - c.lastStep < 900) return;
-      if (canLeave(dir)) {
-        leave(dir, e.deltaY);
-        return;
-      }
-      step(dir);
+      act(dir, e.deltaY);
     };
 
     const onKey = (e) => {
