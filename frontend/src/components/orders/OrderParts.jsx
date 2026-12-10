@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Copy, Hammer, Package, Pencil, Truck, Wallet } from 'lucide-react';
+import WoodRuler from '../WoodRuler';
 import { formatRupiah } from '../../utils/format';
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -110,90 +111,25 @@ const shortDate = (v) => {
 };
 
 // Alat di ujung meteran sesuai tahap yang sedang berjalan.
-const STEP_TOOL = { 'Cek harga': Pencil, Lunas: Wallet, Dikerjakan: Hammer, Selesai: Truck };
-const TOOL_MOTION = { 'Cek harga': 'lk-tool-pencil', Dikerjakan: 'lk-tool-hammer' };
-
-// Garis ukur mistar: tick kecil tiap 7px, tick mayor tiap 35px.
-const RULER = {
-  background:
-    'repeating-linear-gradient(90deg, rgba(27,19,13,.22) 0 1px, transparent 1px 7px) left bottom / 100% 45% no-repeat,' +
-    ' repeating-linear-gradient(90deg, rgba(27,19,13,.3) 0 1px, transparent 1px 35px) left bottom / 100% 75% no-repeat, #ECE2D3',
+const STEP_TOOL = {
+  'Cek harga': { icon: Pencil, motion: 'pencil' },
+  Lunas: { icon: Wallet },
+  Dikerjakan: { icon: Hammer, motion: 'hammer' },
+  Selesai: { icon: Truck },
 };
 
 /**
- * Meteran tahap ala tukang kayu: bilah berisi kayu jati berpernis yang memanjang sampai tahap berjalan,
- * dengan alat kerja di ujungnya (pensil saat cek harga, dompet saat menunggu bayar, palu saat dikerjakan,
- * truk saat barang disiapkan, centang saat selesai). Penanda tahap tepat di tengah kolom labelnya.
+ * Meteran tahap pesanan (pensil saat cek harga, dompet saat menunggu bayar, palu saat dikerjakan,
+ * truk saat barang disiapkan, centang saat selesai), dengan tanggal di bawah tahap yang sudah tercatat.
  * `current` = indeks tahap berjalan; steps.length = semua selesai; -1 = dibatalkan.
  */
 export function OrderStepper({ steps, current }) {
-  const reduce = useReducedMotion();
   const last = steps.length - 1;
-  const cancelled = current < 0;
-  const allDone = current > last;
-  const activeIdx = cancelled ? -1 : Math.min(current, last);
-  const at = cancelled ? 0 : (activeIdx / last) * 100;
-  const activeLabel = activeIdx >= 0 ? steps[activeIdx].label : '';
-  const Tool = allDone ? Check : STEP_TOOL[activeLabel] || Check;
-  const motionClass = allDone ? '' : TOOL_MOTION[activeLabel] || '';
-  const move = { duration: reduce ? 0 : 1.5, ease: EASE, delay: reduce ? 0 : 0.2 };
-
-  return (
-    <div>
-      <div className="relative px-[12.5%]" aria-hidden="true">
-        <div className="relative h-3 rounded-md" style={RULER}>
-          <motion.div
-            className="lk-wood-fill absolute inset-y-0 left-0 overflow-hidden rounded-md"
-            initial={reduce ? false : { width: '0%' }}
-            animate={{ width: `${at}%` }}
-            transition={move}
-          />
-          {steps.map((s, i) => (
-            <span
-              key={s.label}
-              className={`absolute -top-1 -ml-px h-5 w-[2px] rounded-full transition-colors duration-500 ${
-                !cancelled && i <= activeIdx ? 'bg-[#1B130D]' : 'bg-[#1B130D]/20'
-              }`}
-              style={{ left: `${(i / last) * 100}%` }}
-            />
-          ))}
-          {!cancelled && (
-            <motion.div
-              className={`lk-tool-head absolute top-1/2 z-[2] -ml-[19px] -mt-[19px] grid size-[38px] place-items-center rounded-full bg-[#1B130D] text-[#FAF6F0] shadow-[0_0_0_4px_#FFFCF7,0_8px_18px_-8px_rgba(27,19,13,0.6)] ${
-                allDone ? 'is-done' : ''
-              }`}
-              initial={reduce ? false : { left: '0%' }}
-              animate={{ left: `${at}%` }}
-              transition={move}
-            >
-              <Tool className={`size-[17px] ${motionClass}`} strokeWidth={2} />
-            </motion.div>
-          )}
-        </div>
-      </div>
-      <ol className="mt-4 grid grid-cols-4 text-center" aria-label="Tahap pesanan">
-        {steps.map((s, i) => {
-          const done = !cancelled && (allDone || i < activeIdx);
-          const active = !cancelled && !allDone && i === activeIdx;
-          const lastDone = allDone && i === last;
-          return (
-            <li
-              key={s.label}
-              aria-current={active ? 'step' : undefined}
-              className={`min-w-0 truncate px-1 text-[12.5px] sm:text-[13px] ${
-                active || lastDone ? 'font-semibold text-[#1B130D]' : done ? 'text-[#1B130D]' : 'text-[#1B130D]/40'
-              }`}
-            >
-              {s.label}
-              <span className="block h-4 text-[11px] font-normal tabular-nums text-[#1B130D]/45">
-                {(done || active) && s.date ? shortDate(s.date) : ''}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
+  const items = steps.map((s, i) => {
+    const reached = current >= 0 && (current > last || i <= current);
+    return { label: s.label, ...(STEP_TOOL[s.label] || {}), sub: reached && s.date ? shortDate(s.date) : '' };
+  });
+  return <WoodRuler items={items} current={current} ariaLabel="Tahap pesanan" />;
 }
 
 /** Cincin sisa hari pelunasan tunai (dari batas 7 hari). */

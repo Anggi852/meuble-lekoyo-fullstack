@@ -7,18 +7,23 @@ import * as yup from 'yup';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Armchair,
   ArrowLeft,
   ArrowRight,
   Check,
+  ClipboardList,
   Crown,
   ImagePlus,
   MapPin,
+  Pencil,
   RotateCcw,
+  Ruler,
   Upload,
   X,
   Calculator
 } from 'lucide-react';
 import LogoLoader from '../components/LogoLoader';
+import WoodRuler from '../components/WoodRuler';
 import FurniturePreview from '../components/FurniturePreview';
 import CategoryIcon from '../components/CategoryIcon';
 import { useApp } from '../context/AppContext';
@@ -90,6 +95,8 @@ const STEPS = [
   { short: 'Detail Desain', label: 'Detail desain', title: 'Detail desain' },
   { short: 'Pesanan', label: 'Data pesanan', title: 'Data pemesanan & pengiriman' },
 ];
+// Alat di ujung meteran langkah: pilih jenis, ukur, gambar detail, isi data pesanan.
+const STEP_ICONS = [Armchair, Ruler, Pencil, ClipboardList];
 // Ikon untuk jenis yang namanya tidak dikenali komponen ikon kategori.
 const TYPE_ICON = { mimbar: 'Meja' };
 
@@ -1097,7 +1104,7 @@ export default function Custom() {
       onSubmit={handleSubmit(onSubmit, onInvalid)}
       onKeyDown={onFormKeyDown}
       noValidate
-      className="grid bg-[#FBF8F3] lg:h-[max(var(--studio-h),620px)] lg:grid-cols-[minmax(0,1fr)_clamp(400px,26vw,480px)]"
+      className="grid bg-[#FBF8F3] lg:h-[max(var(--studio-h),620px)] lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]"
       style={{ '--studio-h': `calc(100dvh - ${headerH}px)` }}
     >
       {/* KIRI: PANGGUNG PRATINJAU */}
@@ -1212,53 +1219,16 @@ export default function Custom() {
       {/* KANAN: PANEL LANGKAH */}
       <section ref={stepPanelRef} className="flex min-h-0 flex-col border-t border-[#1B130D]/10 bg-[#FBF8F3] lg:border-l lg:border-t-0">
         <div data-step-scroll className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-7 sm:px-8">
-          {/* Penunjuk langkah: selesai = cokelat bercentang, aktif = hitam, berikutnya = lingkaran garis */}
-          <ol className="flex items-start" aria-label="Langkah merancang">
-            {STEPS.map((s, i) => {
-              const done = i < step;
-              const current = i === step;
-              const isLastStep = i === STEPS.length - 1;
-              return (
-                <li key={s.short} className={isLastStep ? 'shrink-0' : 'min-w-0 flex-1'}>
-                  <div className="flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => goStep(i)}
-                      aria-current={current ? 'step' : undefined}
-                      aria-label={`Langkah ${i + 1}: ${s.short}`}
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-[13px] font-medium tabular-nums transition-colors duration-300 ${
-                        done
-                          ? 'border-[#9A7448] bg-[#9A7448] text-white hover:bg-[#87653D]'
-                          : current
-                            ? 'border-[#1B130D] bg-[#1B130D] text-white'
-                            : 'border-[#1B130D]/20 bg-white text-[#1B130D]/55 hover:border-[#1B130D]/45'
-                      }`}
-                    >
-                      {done ? <Check size={15} strokeWidth={2.4} /> : i + 1}
-                    </button>
-                    {!isLastStep && (
-                      <span className="relative mx-2 h-[2px] flex-1 overflow-hidden bg-[#1B130D]/12" aria-hidden="true">
-                        <span
-                          className={`absolute inset-y-0 left-0 transition-all duration-500 ease-out ${done ? 'bg-[#9A7448]' : 'bg-[#1B130D]'}`}
-                          style={{ width: done ? '100%' : current ? '55%' : '0%' }}
-                        />
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => goStep(i)}
-                    tabIndex={-1}
-                    className={`mt-2 block max-w-[5.5rem] pr-2 text-left text-[12px] leading-tight transition-colors ${
-                      done ? 'text-[#9A7448]' : current ? 'font-semibold text-[#1B130D]' : 'text-[#1B130D]/50'
-                    }`}
-                  >
-                    {s.short}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          {/* Penunjuk langkah: meteran kayu yang sama dengan halaman Pesanan Saya; label bisa diklik untuk pindah langkah */}
+          <div className="pt-3">
+            <WoodRuler
+              items={STEPS.map((s, i) => ({ label: s.short, icon: STEP_ICONS[i], motion: i === 2 ? 'pencil' : undefined }))}
+              current={step}
+              onSelect={goStep}
+              ringColor="#FBF8F3"
+              ariaLabel="Langkah merancang"
+            />
+          </div>
 
           <h2 className="font-heading mt-8 text-[26px] font-medium tracking-tight text-[#1B130D]">{STEPS[step].title}</h2>
 

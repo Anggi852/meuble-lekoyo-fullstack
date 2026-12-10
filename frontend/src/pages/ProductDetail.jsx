@@ -9,6 +9,7 @@ import {
   Crown,
   Heart,
   Maximize2,
+  Minus,
   Plus,
   Star,
   X,
@@ -197,33 +198,6 @@ export default function ProductDetail() {
     )
     .slice(0, 4);
 
-  const specs = isCustomItem
-    ? [
-        ['Dimensi', customItem.size || 'Sesuai permintaan'],
-        ['Finishing', customItem.finish || 'Natural Jati'],
-        ['Bahan', 'Kayu Jati Solid Asli'],
-        ['Estimasi Pembuatan', '±2 bulan (Pre-Order)'],
-        ['Pembayaran', 'Tunai atau sistem tabung'],
-        [
-          'Referensi Pesanan',
-          [customItem.city, customItem.year].filter(Boolean).join(' · ') || 'Jambi',
-        ],
-      ]
-    : isReady
-      ? [
-          ['Bahan', product.material || 'Kayu Jati Solid'],
-          ['Pengiriman', 'Antar langsung area Jambi & kirim luar daerah'],
-          ['Pembayaran', 'Tunai atau sistem tabung'],
-          ['Garansi', 'Perbaikan gratis selama masa garansi'],
-        ]
-      : [
-          ['Estimasi Pembuatan', `±${product.productionTime || '2 bulan'} (dibuatkan baru)`],
-          ['Bahan', product.material || 'Kayu Jati Solid'],
-          ['Pengiriman', 'Area Jambi & pengiriman ke luar daerah'],
-          ['Pembayaran', 'Tunai atau sistem tabung'],
-          ['Garansi', 'Perbaikan gratis selama masa garansi'],
-        ];
-
   const productWaLink = isCustomItem
     ? `${WA_BASE}?text=${encodeURIComponent(
         `Halo Pak Nanang, saya tertarik memesan model serupa karya custom:\n\n*Model:* ${customItem.name}\n*Jenis:* ${customItem.category}\n*Ukuran referensi:* ${customItem.size}\n*Finishing:* ${customItem.finish}\n\nMohon info estimasi harga dan jadwal pembuatannya (±2 bulan). Terima kasih.`,
@@ -233,6 +207,10 @@ export default function ProductDetail() {
       )}`;
 
   const photoKind = isCustomItem ? 'c' : 'p';
+  // "Set Kursi Teras Jati (2 Kursi + 1 Meja)" -> judul utama + keterangan dalam kurung di baris kedua
+  const titleMatch = String(activeItem.name || '').match(/^(.*?)\s*(\([^()]*\))\s*$/);
+  const titleMain = titleMatch && titleMatch[1] ? titleMatch[1] : activeItem.name;
+  const titleNote = titleMatch && titleMatch[1] ? titleMatch[2] : '';
   const statusLabel = isCustomItem
     ? 'Arsip custom · pre-order ±2 bulan'
     : isReady
@@ -254,94 +232,51 @@ export default function ProductDetail() {
       id: 'story',
       title: isCustomItem ? 'Cerita karya ini' : 'Cerita produk',
       body: (
-        <p className="text-[14px] leading-[1.75] text-[#141414]/70">{activeItem.description}</p>
-      ),
-    },
-    {
-      id: 'specs',
-      title: 'Bahan, pengiriman, dan garansi',
-      body: (
-        <>
-          <dl className="divide-y divide-[#141414]/8">
-            {specs.map(([label, value]) => (
-              <div key={label} className="flex items-baseline justify-between gap-6 py-2.5 text-[13px]">
-                <dt className="shrink-0 text-[#141414]/50">{label}</dt>
-                <dd className="text-right font-medium text-[#141414]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {!isReady && (
-            <p className="mt-3 text-xs leading-relaxed text-[#141414]/55">
-              {isCustomItem
-                ? 'Model ini pernah dikerjakan sebelumnya dan dapat dibuat ulang atau disesuaikan ukurannya di Studio Custom.'
-                : `Unit showroom sedang kosong — pesanan dibuatkan baru dengan estimasi pengerjaan ±${product.productionTime || '2 bulan'}.`}
-            </p>
-          )}
-        </>
+        <p className="text-[15px] leading-[1.7] text-[#1B130D]/80">{activeItem.description}</p>
       ),
     },
   ].filter(Boolean);
 
   const linkClass =
-    'bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 text-[13px] font-medium text-[#141414] transition-[background-size,color] duration-500 hover:bg-[length:100%_1px] hover:text-[#6E3F22]';
+    'bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 text-[14px] font-medium text-[#1B130D] transition-[background-size,color] duration-500 hover:bg-[length:100%_1px] hover:text-[#6E3F22]';
+  const dot = <span aria-hidden="true" className="text-[#1B130D]/35">·</span>;
 
   const primaryButton = (label, onClick) => (
     <button
       type="button"
       onClick={onClick}
-      className="group relative flex h-12 w-full items-center justify-between overflow-hidden bg-[#141414] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6E3F22]"
+      className="group relative flex h-12 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-lg bg-[#1B130D] px-5 text-[15px] font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6E3F22]"
     >
       <span
         aria-hidden="true"
         className="absolute inset-0 -translate-x-full bg-[#6E3F22] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 motion-reduce:transition-none"
       />
-      <span className="relative">{label}</span>
-      <ArrowRight size={15} className="relative transition-transform duration-300 group-hover:translate-x-1" />
+      <span className="relative truncate">{label}</span>
+      <ArrowRight size={16} className="relative shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
     </button>
   );
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
-      {/* Baris atas: status stok + jejak lokasi */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p
-          className={`inline-flex items-center gap-2 text-xs font-medium ${
-            isReady ? 'text-emerald-700' : 'text-[#6E3F22]'
-          }`}
-        >
-          <span className="relative flex h-2 w-2" aria-hidden="true">
-            {isReady && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
-            )}
-            <span
-              className={`relative inline-flex h-2 w-2 rounded-full ${isReady ? 'bg-emerald-500' : 'bg-[#6E3F22]'}`}
-            />
-          </span>
-          {statusLabel}
-        </p>
-
-        {/* Tombol kembali (menggantikan jejak "Katalog / kategori") */}
-        <button
-          type="button"
-          onClick={goBack}
-          className="group order-first inline-flex items-center gap-2 text-[13px] font-medium text-[#141414]/70 transition hover:text-[#141414]"
-        >
-          <span className="grid h-8 w-8 place-items-center border border-[#141414]/15 transition-colors duration-300 group-hover:border-[#141414] group-hover:bg-[#141414] group-hover:text-white">
-            <ArrowLeft size={15} strokeWidth={1.7} className="transition-transform duration-300 group-hover:-translate-x-0.5" />
-          </span>
-          Kembali
-        </button>
-      </div>
+      {/* Kembali ke halaman sebelumnya (posisi & filter katalog tetap) */}
+      <button
+        type="button"
+        onClick={goBack}
+        className="group inline-flex items-center gap-2 text-[14px] font-medium text-[#1B130D] transition-colors hover:text-[#6E3F22]"
+      >
+        <ArrowLeft size={17} strokeWidth={1.8} className="transition-transform duration-300 group-hover:-translate-x-1" />
+        Kembali
+      </button>
 
       {/* ==================== GALERI + INFO PRODUK ==================== */}
-      <div className="mt-5 grid items-start gap-8 md:grid-cols-[1.12fr_0.88fr] lg:gap-14">
-        {/* KIRI: GALERI */}
-        <div>
+      <div className="mt-6 grid items-start gap-8 md:grid-cols-[1.08fr_1fr] lg:gap-12">
+        {/* KIRI: GALERI (min-w-0: deretan thumbnail menggulir, tidak melebarkan kolom di HP) */}
+        <div className="min-w-0">
           <div
             data-vt-target
             style={productPhotoStyle(photoKind, activeItem.id)}
             onClick={() => setZoomOpen(true)}
-            className="group relative aspect-[4/4.3] w-full cursor-zoom-in overflow-hidden bg-[#EFECE6]"
+            className="group relative aspect-[5/4] w-full cursor-zoom-in overflow-hidden rounded-2xl bg-[#EFECE6]"
           >
             <AnimatePresence initial={false}>
               <motion.div
@@ -356,25 +291,13 @@ export default function ProductDetail() {
                   src={activePhoto.url}
                   alt={`${activeItem.name} — ${activePhoto.label}`}
                   widths={[480, 768, 1080, 1440]}
-                  sizes="(max-width: 767px) 94vw, 58vw"
+                  sizes="(max-width: 767px) 94vw, 56vw"
                   defaultWidth={1080}
                   priority
                   className="h-full w-full object-cover object-center transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
               </motion.div>
             </AnimatePresence>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setZoomOpen(true);
-              }}
-              aria-label="Perbesar foto"
-              className="absolute bottom-0 right-0 z-30 grid h-10 w-10 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-            >
-              <Maximize2 size={15} strokeWidth={1.6} />
-            </button>
 
             {photoCount > 1 && (
               <>
@@ -385,9 +308,9 @@ export default function ProductDetail() {
                     prevPhoto();
                   }}
                   aria-label="Foto sebelumnya"
-                  className="absolute left-0 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
+                  className="absolute left-4 top-1/2 z-30 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#1B130D] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
-                  <ChevronLeft size={18} strokeWidth={1.6} />
+                  <ChevronLeft size={18} strokeWidth={1.7} />
                 </button>
                 <button
                   type="button"
@@ -396,25 +319,32 @@ export default function ProductDetail() {
                     nextPhoto();
                   }}
                   aria-label="Foto berikutnya"
-                  className="absolute right-0 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center bg-white/85 text-[#141414] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100"
+                  className="absolute right-4 top-1/2 z-30 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-[#1B130D] backdrop-blur-sm transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
-                  <ChevronRight size={18} strokeWidth={1.6} />
+                  <ChevronRight size={18} strokeWidth={1.7} />
                 </button>
-
-                <span className="font-heading pointer-events-none absolute bottom-3 left-4 z-10 text-[15px] tabular-nums text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+                <span className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-full bg-[#1B130D]/45 px-3 py-1 text-[13px] tabular-nums text-white backdrop-blur-md">
                   {String(safeIdx + 1).padStart(2, '0')} / {String(photoCount).padStart(2, '0')}
                 </span>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setZoomOpen(true);
+              }}
+              aria-label="Perbesar foto"
+              className="absolute bottom-4 right-4 z-30 grid size-9 place-items-center rounded-full bg-[#1B130D]/45 text-white backdrop-blur-md transition hover:bg-[#1B130D]/70"
+            >
+              <Maximize2 size={15} strokeWidth={1.7} />
+            </button>
           </div>
 
-          {/* Strip foto: yang dipilih melebar dan menampilkan namanya */}
+          {/* Pilihan sudut foto */}
           {photoCount > 1 && (
-            <div
-              className="no-scrollbar mt-2 flex h-16 gap-1.5 overflow-x-auto sm:h-20"
-              role="tablist"
-              aria-label="Pilih sudut foto produk"
-            >
+            <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto p-0.5" role="tablist" aria-label="Pilih sudut foto produk">
               {photos.map((ph, idx) => {
                 const isActive = idx === safeIdx;
                 return (
@@ -425,26 +355,11 @@ export default function ProductDetail() {
                     aria-selected={isActive}
                     aria-label={ph.label || `Foto ${idx + 1}`}
                     onClick={() => setActiveIdx(idx)}
-                    style={{ flexGrow: isActive ? 3.2 : 1 }}
-                    className={`relative min-w-[56px] basis-0 overflow-hidden bg-[#EFECE6] transition-[flex-grow,opacity] duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isActive ? 'opacity-100' : 'opacity-55 hover:opacity-90'
+                    className={`relative h-[5.5rem] w-[7.5rem] shrink-0 overflow-hidden rounded-xl bg-[#EFECE6] transition duration-300 sm:h-[6.5rem] sm:w-[8.5rem] ${
+                      isActive ? 'ring-2 ring-[#1B130D]' : 'opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <ResponsiveImage
-                      src={ph.url}
-                      alt=""
-                      widths={[240, 480]}
-                      sizes="240px"
-                      defaultWidth={240}
-                      className="h-full w-full object-cover"
-                    />
-                    <span
-                      className={`absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/55 to-transparent px-2 pb-1.5 pt-4 text-left text-[11px] font-medium text-white transition-opacity duration-500 ${
-                        isActive ? 'opacity-100' : 'opacity-0'
-                      }`}
-                    >
-                      {ph.label || `Foto ${idx + 1}`}
-                    </span>
+                    <ResponsiveImage src={ph.url} alt="" widths={[240, 480]} sizes="140px" defaultWidth={240} className="h-full w-full object-cover" />
                   </button>
                 );
               })}
@@ -452,196 +367,192 @@ export default function ProductDetail() {
           )}
         </div>
 
-        {/* KANAN: INFO PRODUK */}
+        {/* KANAN: PANEL INFO PRODUK */}
         <motion.aside
           key={`info-${itemKey}`}
           initial={reduceMotion ? false : 'hidden'}
           animate="show"
           variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.15 } } }}
-          className="md:sticky md:top-24"
+          className="min-w-0 rounded-2xl border border-[#E8DFD2] bg-[#F4EEE6]/70 p-6 sm:p-7 md:sticky md:top-24"
         >
+          <motion.p
+            variants={revealItem}
+            className={`inline-flex items-center gap-2 text-[13px] font-medium ${isReady ? 'text-emerald-800' : 'text-[#6E3F22]'}`}
+          >
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              {isReady && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+              )}
+              <span className={`relative inline-flex h-2 w-2 rounded-full ${isReady ? 'bg-emerald-500' : 'bg-[#6E3F22]'}`} />
+            </span>
+            {statusLabel}
+          </motion.p>
+
           <motion.h1
             variants={revealItem}
-            className="font-heading text-[30px] font-medium leading-[1.12] tracking-[-0.01em] text-[#141414] [text-wrap:balance] sm:text-[36px]"
+            className="mt-4 text-[30px] font-medium leading-[1.12] tracking-[-0.015em] text-[#1B130D] [text-wrap:balance] sm:text-[36px]"
           >
-            {activeItem.name}
+            {titleMain}
+            {titleNote && (
+              <span className="mt-1.5 block text-[20px] font-normal tracking-[-0.01em] text-[#1B130D]/55 sm:text-[22px]">{titleNote}</span>
+            )}
           </motion.h1>
 
-          <motion.div variants={revealItem} className="mt-5 flex items-start justify-between gap-4 border-t border-[#141414]/12 pt-5">
-            <div>
-              <p className="text-2xl font-medium tabular-nums tracking-[-0.015em] text-[#141414] sm:text-[28px]">
-                {isCustomItem
-                  ? customItem.price > 0
-                    ? `Estimasi ${formatRupiah(customItem.price)}`
-                    : 'Harga menyesuaikan ukuran'
-                  : formatRupiah(product.price)}
+          <motion.div variants={revealItem} className="mt-6 border-t border-[#1B130D]/12 pt-6">
+            <p className="text-[28px] font-semibold tabular-nums tracking-[-0.015em] text-[#1B130D] sm:text-[30px]">
+              {isCustomItem
+                ? customItem.price > 0
+                  ? `Estimasi ${formatRupiah(customItem.price)}`
+                  : 'Harga menyesuaikan ukuran'
+                : formatRupiah(product.price)}
+            </p>
+            <p className="mt-1 text-[12.5px] text-[#1B130D]/55">{priceNote}</p>
+            {!isCustomItem && (avgRating || sold > 0) && (
+              <p className="mt-2 flex items-center gap-2 text-[12.5px] text-[#1B130D]/55">
+                {avgRating && (
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1B130D]">
+                    <Star size={12} fill="currentColor" />
+                    {avgRating}
+                    <span className="font-normal text-[#1B130D]/50">({productReviews.length} ulasan)</span>
+                  </span>
+                )}
+                {avgRating && sold > 0 && <span aria-hidden="true">·</span>}
+                {sold > 0 && <span>Terjual {sold}×</span>}
               </p>
-              <p className="mt-1 text-xs text-[#141414]/55">{priceNote}</p>
-            </div>
-            {!isCustomItem && !isOwner && (
-              <button
-                type="button"
-                onClick={handleFavorite}
-                aria-pressed={shownLiked}
-                aria-label={shownLiked ? 'Hapus dari favorit' : 'Simpan ke favorit'}
-                className={`inline-flex h-10 shrink-0 items-center gap-2 border px-3.5 text-xs font-medium transition-colors duration-300 ${
-                  shownLiked
-                    ? 'border-[#6E3F22]/40 bg-[#6E3F22]/[0.06] text-[#6E3F22]'
-                    : 'border-[#141414]/15 text-[#141414]/75 hover:border-[#141414] hover:text-[#141414]'
-                }`}
-              >
-                <motion.span
-                  key={shownLiked ? 'on' : 'off'}
-                  initial={reduceMotion || !shownLiked ? false : { scale: 0.4 }}
-                  animate={{ scale: [null, 1.35, 1] }}
-                  transition={{ duration: 0.45, ease: 'easeOut' }}
-                  className="grid place-items-center"
-                >
-                  <Heart size={16} strokeWidth={1.7} className={shownLiked ? 'fill-[#6E3F22]' : ''} />
-                </motion.span>
-                {shownLiked ? 'Tersimpan' : 'Favorit'}
-              </button>
             )}
           </motion.div>
-
-          {!isCustomItem && (avgRating || sold > 0) && (
-            <motion.p variants={revealItem} className="mt-3 flex items-center gap-2 text-xs text-[#141414]/55">
-              {avgRating && (
-                <span className="inline-flex items-center gap-1 font-medium text-[#141414]">
-                  <Star size={12} fill="currentColor" />
-                  {avgRating}
-                  <span className="font-normal text-[#141414]/50">({productReviews.length} ulasan)</span>
-                </span>
-              )}
-              {avgRating && sold > 0 && <span aria-hidden="true">·</span>}
-              {sold > 0 && <span>Terjual {sold}×</span>}
-            </motion.p>
-          )}
 
           {/* Tombol aksi */}
           <motion.div variants={revealItem} className="mt-6">
             {isOwner ? (
-              <div className="border-y border-[#141414]/12 py-4">
+              <div className="rounded-lg border border-[#1B130D]/12 bg-white/50 p-4">
                 <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6E3F22]">
                   <Crown size={13} /> Mode Pratinjau Owner
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#141414]/60">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#1B130D]/60">
                   Akun Owner hanya meninjau halaman produk dan tidak dapat mengajukan pemesanan.
                 </p>
                 <Link
                   to={isCustomItem ? '/admin/products?tab=custom' : '/admin/products'}
-                  className="mt-4 flex h-11 w-full items-center justify-center bg-[#141414] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#6E3F22]"
+                  className="mt-4 flex h-11 w-full items-center justify-center rounded-lg bg-[#1B130D] px-5 text-[14px] font-medium text-white transition hover:bg-[#6E3F22]"
                 >
                   Kelola di Dashboard Owner
                 </Link>
               </div>
             ) : isCustomItem ? (
               <>
-                {primaryButton('Pesan model serupa', () => setQuickOrderCustom(customItem))}
-                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/custom', { state: { fromPortfolio: customItem } })}
-                    className={linkClass}
-                  >
+                <div className="flex gap-3">{primaryButton('Pesan Model Serupa', () => setQuickOrderCustom(customItem))}</div>
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <button type="button" onClick={() => navigate('/custom', { state: { fromPortfolio: customItem } })} className={linkClass}>
                     Ubah ukuran
                   </button>
+                  {dot}
                   <a href={productWaLink} target="_blank" rel="noreferrer" className={`${linkClass} inline-flex items-center gap-0.5`}>
-                    WhatsApp <ArrowUpRight size={13} strokeWidth={1.6} />
+                    WhatsApp owner <ArrowUpRight size={14} strokeWidth={1.7} />
                   </a>
+                  {dot}
                   <button
                     type="button"
-                    onClick={() =>
-                      openKoyoWith(`Saya mau tanya soal hasil custom ${customItem.name} (${customItem.size})`)
-                    }
+                    onClick={() => openKoyoWith(`Saya mau tanya soal hasil custom ${customItem.name} (${customItem.size})`)}
                     className={linkClass}
                   >
-                    Diskusi dengan Koyo
+                    Tanya Koyo
                   </button>
                 </div>
               </>
             ) : (
               <>
-                {primaryButton(isReady ? 'Pesan & antar sekarang' : 'Pesan ulang (pre-order)', () =>
-                  setShowOrder(true),
-                )}
-                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="flex gap-3">
+                  {primaryButton(isReady ? 'Pesan & Antar Sekarang' : 'Pesan Ulang (Pre-Order)', () => setShowOrder(true))}
                   <button
                     type="button"
-                    onClick={() => openKoyoWith(`Mau pesan ${product.name}`, product)}
-                    className={linkClass}
+                    onClick={handleFavorite}
+                    aria-pressed={shownLiked}
+                    aria-label={shownLiked ? 'Hapus dari favorit' : 'Simpan ke favorit'}
+                    title={shownLiked ? 'Tersimpan di favorit' : 'Simpan ke favorit'}
+                    className={`grid size-12 shrink-0 place-items-center rounded-lg border transition-colors duration-300 ${
+                      shownLiked
+                        ? 'border-[#6E3F22]/45 bg-[#6E3F22]/[0.07] text-[#6E3F22]'
+                        : 'border-[#1B130D]/80 text-[#1B130D] hover:bg-[#1B130D] hover:text-white'
+                    }`}
                   >
+                    <motion.span
+                      key={shownLiked ? 'on' : 'off'}
+                      initial={reduceMotion || !shownLiked ? false : { scale: 0.4 }}
+                      animate={{ scale: [null, 1.35, 1] }}
+                      transition={{ duration: 0.45, ease: 'easeOut' }}
+                      className="grid place-items-center"
+                    >
+                      <Heart size={18} strokeWidth={1.8} className={shownLiked ? 'fill-[#6E3F22]' : ''} />
+                    </motion.span>
+                  </button>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <button type="button" onClick={() => openKoyoWith(`Mau pesan ${product.name}`, product)} className={linkClass}>
                     Tanya Koyo
                   </button>
+                  {dot}
                   <a href={productWaLink} target="_blank" rel="noreferrer" className={`${linkClass} inline-flex items-center gap-0.5`}>
-                    WhatsApp owner <ArrowUpRight size={13} strokeWidth={1.6} />
+                    WhatsApp owner <ArrowUpRight size={14} strokeWidth={1.7} />
                   </a>
                 </div>
               </>
             )}
           </motion.div>
 
-          {/* Rincian yang bisa dibuka-tutup */}
-          <motion.div variants={revealItem} className="mt-6 border-t border-[#141414]/12">
-            {panels.map((panel) => {
-              const isOpen = openPanel === panel.id;
-              return (
-                <div key={panel.id} className="border-b border-[#141414]/12">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={`panel-${panel.id}`}
-                    onClick={() => setOpenPanel(isOpen ? null : panel.id)}
-                    className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-[13.5px] font-medium text-[#141414] transition hover:text-[#6E3F22]"
-                  >
-                    {panel.title}
-                    <Plus
-                      size={16}
-                      strokeWidth={1.6}
-                      className={`shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isOpen ? 'rotate-45' : ''
-                      }`}
-                    />
-                  </button>
-                  <div
-                    id={`panel-${panel.id}`}
-                    className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                    }`}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="pb-4">{panel.body}</div>
+          {/* Cerita produk (buka-tutup) */}
+          {panels.length > 0 && (
+            <motion.div variants={revealItem} className="mt-6 border-t border-[#1B130D]/12">
+              {panels.map((panel) => {
+                const isOpen = openPanel === panel.id;
+                return (
+                  <div key={panel.id}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={`panel-${panel.id}`}
+                      onClick={() => setOpenPanel(isOpen ? null : panel.id)}
+                      className="flex w-full items-center justify-between gap-4 py-4 text-left text-[15px] font-medium text-[#1B130D] transition hover:text-[#6E3F22]"
+                    >
+                      {panel.title}
+                      {isOpen ? <Minus size={17} strokeWidth={1.7} className="shrink-0" /> : <Plus size={17} strokeWidth={1.7} className="shrink-0" />}
+                    </button>
+                    <div
+                      id={`panel-${panel.id}`}
+                      className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="pb-2">{panel.body}</div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </motion.div>
+                );
+              })}
+            </motion.div>
+          )}
 
-          {/* Feedback Pemesan untuk Karya Custom */}
+          {/* Feedback pemesan untuk karya custom */}
           {isCustomItem && customFeedbackText && (
             <motion.div variants={revealItem} className="mt-6 border-l-2 border-[#C69B3A] pl-4">
-              <div className="flex items-center justify-between gap-2 text-xs text-[#141414]/55">
-                <span className="font-medium text-[#141414]">
+              <div className="flex items-center justify-between gap-2 text-xs text-[#1B130D]/55">
+                <span className="font-medium text-[#1B130D]">
                   {customReviewerName || 'Pelanggan'}
                   {customItem.city ? ` · ${customItem.city}` : ''}
                 </span>
                 {customFeedbackRating && (
-                  <span className="flex gap-0.5 text-[#141414]">
+                  <span className="flex gap-0.5 text-[#1B130D]">
                     {[...Array(5)].map((_, k) => (
                       <Star
                         key={k}
                         size={11}
                         fill={k < customFeedbackRating ? 'currentColor' : 'none'}
-                        className={k < customFeedbackRating ? 'text-[#141414]' : 'text-[#141414]/20'}
+                        className={k < customFeedbackRating ? 'text-[#1B130D]' : 'text-[#1B130D]/20'}
                       />
                     ))}
                   </span>
                 )}
               </div>
-              <p className="font-heading mt-1.5 text-[15px] leading-relaxed text-[#141414]/80">
-                &ldquo;{customFeedbackText}&rdquo;
-              </p>
+              <p className="font-heading mt-1.5 text-[15px] leading-relaxed text-[#1B130D]/80">&ldquo;{customFeedbackText}&rdquo;</p>
             </motion.div>
           )}
         </motion.aside>

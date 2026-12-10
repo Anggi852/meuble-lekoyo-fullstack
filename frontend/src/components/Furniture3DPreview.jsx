@@ -2631,6 +2631,22 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       header.castShadow = true;
       group.add(header);
 
+      // Lis penahan di sisi luar kusen (tiang, ambang atas, ambang bawah) menutup celah daun pintu,
+      // jadi halaman di luar tidak terlihat sebagai garis saat pintu tertutup. Daun membuka ke dalam ruangan.
+      const stopZ = -0.026;
+      const stopD = 0.036;
+      const innerW = w - kusenT * 2;
+      [
+        [-(w / 2 - kusenT - 0.0125), (h - kusenT) / 2, 0.025, h - kusenT],
+        [w / 2 - kusenT - 0.0125, (h - kusenT) / 2, 0.025, h - kusenT],
+        [0, h - kusenT - 0.0125, innerW, 0.025],
+        [0, 0.0125, innerW, 0.025],
+      ].forEach(([x, y, sw, sh]) => {
+        const stop = new THREE.Mesh(rBox(sw, sh, stopD, 0.004), mats.dark);
+        stop.position.set(x, y, stopZ);
+        group.add(stop);
+      });
+
       const leafW = (w - kusenT * 2) / leaves;
       const leafH = h - kusenT - 0.02;
       for (let i = 0; i < leaves; i += 1) {
@@ -2661,6 +2677,14 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         botPanel.position.set(offsetX, h * 0.24 - (leafH / 2 + 0.01), 0.025);
         hingeG.add(botPanel);
 
+        // Sisi luar daun memakai motif & gagang yang sama dengan sisi dalam.
+        [topPanel, botPanel].forEach((panel) => {
+          const back = panel.clone();
+          back.position.z = -0.025;
+          back.rotation.y = Math.PI;
+          hingeG.add(back);
+        });
+
         const handle = new THREE.Mesh(rBox(0.02, 0.18, 0.03, 0.007), mats.gold);
         handle.position.set(
           offsetX + (isLeftHinge ? leafW * 0.38 : -leafW * 0.38),
@@ -2668,6 +2692,15 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
           0.04,
         );
         hingeG.add(handle);
+        const backHandle = handle.clone();
+        backHandle.position.z = -0.04;
+        hingeG.add(backHandle);
+        if (leaves === 2 && !isLeftHinge) {
+          // Lis tengah di sisi luar daun kanan menutup celah antar-daun dan ikut berayun bersama daun.
+          const astragal = new THREE.Mesh(rBox(0.04, leafH, 0.012, 0.003), mats.dark);
+          astragal.position.set(offsetX * 2, 0, -0.031);
+          hingeG.add(astragal);
+        }
 
         registerInteractive(hingeG, {
           kind: 'hinge',
@@ -2985,54 +3018,140 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 }
 
 /* ================================================================== */
-/* MANEKIN ARSITEKTUR ABU-BATU MATTE                                  */
+/* ORANG 3D: PAKAIAN SANTAI RAPI (KEMEJA LINEN, CHINO, SEPATU KULIT)   */
 /* ================================================================== */
-function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY = 0.46, mats }) {
+// Figur buatan sendiri (tanpa model luar). Kerangkanya sama dengan manekin lama: panggul, bahu-siku,
+// pinggul-lutut, sehingga pose berdiri/duduk dan skala tinggi badan tetap berlaku.
+const PERSON_COLORS = {
+  skin: 0xcf9e7c,
+  shirt: 0xe8dcc4,
+  shirtShade: 0xd9cbb0,
+  chino: 0xae946b,
+  belt: 0x4e3322,
+  shoe: 0x6a4329,
+  sole: 0x2e2018,
+  hair: 0x2a1c13,
+  brow: 0x34241a,
+  eye: 0x231912,
+  lip: 0x9f6253,
+  button: 0xf4efe4,
+};
+
+// Keterangan sumber model 3D luar yang dipakai (CC BY 4.0, wajib mencantumkan pembuatnya).
+function ModelCredits({ className = '' }) {
+  const link = 'pointer-events-auto underline decoration-[#1B130D]/25 underline-offset-2 hover:text-[#1B130D]';
+  return (
+    <div className={`pointer-events-none text-[10px] leading-snug text-[#1B130D]/55 ${className}`}>
+      <p>
+        Pohon:{' '}
+        <a className={link} href="https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd" target="_blank" rel="noreferrer">
+          &ldquo;Low Poly Tree Scene Free&rdquo;
+        </a>{' '}
+        oleh{' '}
+        <a className={link} href="https://sketchfab.com/Nicholas01" target="_blank" rel="noreferrer">
+          Nicholas-3D
+        </a>{' '}
+        &middot;{' '}
+        <a className={link} href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>
+      </p>
+      <p>
+        Semak:{' '}
+        <a className={link} href="https://sketchfab.com/3d-models/bush-2689132ccb5847c786e179f2d0d2452d" target="_blank" rel="noreferrer">
+          &ldquo;bush&rdquo;
+        </a>{' '}
+        oleh{' '}
+        <a className={link} href="https://sketchfab.com/name213478" target="_blank" rel="noreferrer">
+          name213478
+        </a>{' '}
+        &middot;{' '}
+        <a className={link} href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function createHumanFigure({ heightCm = 170, pose = 'standing', seatY = 0.46 }) {
   const root = new THREE.Group();
   const scale = Math.max(145, Math.min(195, Number(heightCm) || 170)) / 170;
-  const bodyMat = mats.mannequinBody;
-  const jointMat = mats.mannequinJoint;
+  const mat = (color, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.6 });
+  const m = Object.fromEntries(Object.entries(PERSON_COLORS).map(([k, c]) => [k, mat(c, k === 'shoe' ? 0.45 : k === 'eye' ? 0.3 : 0.85)]));
+
+  const add = (parent, geo, material, x = 0, y = 0, z = 0, cast = true) => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = cast;
+    parent.add(mesh);
+    return mesh;
+  };
+  const lathe = (pts, segments = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+  const ball = (r, w = 18, h = 14) => new THREE.SphereGeometry(r, w, h);
+  const tube = (r0, r1, len, seg = 18) => new THREE.CylinderGeometry(r1, r0, len, seg);
 
   const shinLen = 0.42;
   const thighLen = 0.41;
   const isSitting = pose === 'sitting';
-
   const pelvisLocalY = isSitting ? seatY / scale + 0.08 : shinLen + thighLen + 0.04;
 
   const pelvis = new THREE.Group();
   pelvis.position.set(0, pelvisLocalY, 0);
   root.add(pelvis);
 
-  const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.138, 0.17, 18), bodyMat);
-  hipMesh.scale.set(1.16, 1, 0.72);
-  hipMesh.castShadow = true;
-  pelvis.add(hipMesh);
+  // Panggul & celana chino (penampang lonjong)
+  const hips = add(pelvis, lathe([[0.001, -0.13], [0.07, -0.128], [0.125, -0.105], [0.148, -0.06], [0.15, 0.0], [0.142, 0.06]]), m.chino);
+  hips.scale.set(1.08, 1, 0.64);
+  // Ikat pinggang
+  add(pelvis, tube(0.148, 0.148, 0.036, 28), m.belt, 0, 0.064, 0).scale.set(1.2, 1, 0.72);
+  add(pelvis, new THREE.BoxGeometry(0.034, 0.026, 0.008), mat(0xb59a5a, 0.35), 0, 0.064, 0.109);
 
-  const waistRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.112, 0.055, 18), jointMat);
-  waistRing.scale.set(1.12, 1, 0.72);
-  waistRing.position.set(0, 0.11, 0);
-  pelvis.add(waistRing);
+  // Kemeja linen dimasukkan ke celana: pinggang ramping, dada lebih lebar, bahu membulat ke leher
+  const torso = add(
+    pelvis,
+    lathe([[0.14, 0.05], [0.14, 0.12], [0.148, 0.2], [0.16, 0.29], [0.166, 0.35], [0.165, 0.395], [0.142, 0.435], [0.095, 0.47], [0.05, 0.495]]),
+    m.shirt,
+  );
+  torso.scale.set(1.18, 1, 0.66);
+  // Kerah & lipatan kancing
+  const collar = add(pelvis, tube(0.06, 0.052, 0.04, 22), m.shirt, 0, 0.5, 0.002);
+  collar.scale.set(1.05, 1, 0.95);
+  add(pelvis, new THREE.BoxGeometry(0.026, 0.4, 0.004), m.shirtShade, 0, 0.27, 0.104, false);
+  [0.14, 0.22, 0.3, 0.38].forEach((y) => add(pelvis, ball(0.0065, 8, 6), m.button, 0, y, 0.107, false));
+  // Saku dada kiri
+  add(pelvis, new THREE.BoxGeometry(0.07, 0.075, 0.004), m.shirtShade, 0.075, 0.33, 0.104, false);
 
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.11, 0.31, 20), bodyMat);
-  chest.scale.set(1.18, 1, 0.72);
-  chest.position.set(0, 0.29, 0);
-  chest.castShadow = true;
-  pelvis.add(chest);
-
-  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.146, 16, 12), bodyMat);
-  shoulderCap.scale.set(1.18, 0.42, 0.72);
-  shoulderCap.position.set(0, 0.44, 0);
-  pelvis.add(shoulderCap);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.08, 14), jointMat);
-  neck.position.set(0, 0.51, 0);
-  pelvis.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), bodyMat);
-  head.scale.set(0.86, 1.1, 0.94);
-  head.position.set(0, 0.65, 0.01);
-  head.castShadow = true;
+  // Leher & kepala
+  add(pelvis, tube(0.05, 0.044, 0.1, 18), m.skin, 0, 0.53, 0.005);
+  const head = new THREE.Group();
+  head.position.set(0, 0.66, 0.012);
   pelvis.add(head);
+  const skullGeo = new THREE.SphereGeometry(1, 32, 24);
+  const sv = skullGeo.attributes.position;
+  for (let i = 0; i < sv.count; i += 1) {
+    const x = sv.getX(i);
+    const y = sv.getY(i);
+    const z = sv.getZ(i);
+    const low = Math.max(0, -y);
+    // rahang menyempit ke dagu, wajah sedikit maju, belakang kepala membulat
+    sv.setXYZ(i, x * (1 - 0.32 * low * low), y * (1 + 0.12 * low), z * (1 - 0.18 * low) + (z > 0 ? 0.1 * low : 0));
+  }
+  skullGeo.computeVertexNormals();
+  add(head, skullGeo, m.skin).scale.set(0.088, 0.112, 0.1);
+  add(head, ball(0.013, 12, 10), m.skin, 0, -0.012, 0.094).scale.set(0.8, 1.35, 1.05);
+  [-1, 1].forEach((sd) => {
+    add(head, ball(0.017, 12, 10), m.skin, sd * 0.086, -0.004, 0.002).scale.set(0.45, 1.3, 0.85);
+    add(head, ball(0.009, 10, 8), m.eye, sd * 0.031, 0.012, 0.094, false).scale.set(1.2, 0.68, 0.9);
+    const brow = add(head, new THREE.BoxGeometry(0.03, 0.006, 0.008), m.brow, sd * 0.032, 0.034, 0.095, false);
+    brow.rotation.z = sd * -0.12;
+  });
+  add(head, new THREE.BoxGeometry(0.028, 0.0055, 0.006), m.lip, 0, -0.05, 0.087, false);
+  // Rambut pendek: tudung di atas kepala, garis rambut depan lebih tinggi dari belakang
+  const hair = add(head, new THREE.SphereGeometry(0.1, 32, 18, 0, Math.PI * 2, 0, 1.55), m.hair);
+  hair.scale.set(0.93, 1.16, 1.06);
+  hair.position.set(0, 0.006, -0.004);
+  hair.rotation.x = -0.62;
 
   let kneeRotX = Math.PI / 2;
   if (isSitting) {
@@ -3046,66 +3165,52 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   }
 
   [-1, 1].forEach((side) => {
+    // Lengan: lengan kemeja digulung sampai bawah siku, lengan bawah & tangan berwarna kulit
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.2, 0.42, 0);
+    shoulder.position.set(side * 0.19, 0.385, 0);
     shoulder.rotation.x = isSitting ? -0.34 : -0.04;
-    shoulder.rotation.z = side * (isSitting ? 0.12 : 0.06);
-
-    shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), jointMat));
-
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.035, 0.25, 14), bodyMat);
-    upperArm.position.set(0, -0.14, 0);
-    upperArm.castShadow = true;
-    shoulder.add(upperArm);
+    shoulder.rotation.z = side * (isSitting ? 0.12 : 0.07);
+    add(shoulder, ball(0.048), m.shirt, 0, -0.008, 0).scale.set(1, 0.85, 0.95);
+    add(shoulder, tube(0.05, 0.044, 0.27), m.shirt, 0, -0.135, 0);
 
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.27, 0);
     elbow.rotation.x = isSitting ? -0.62 : -0.12;
-    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), jointMat));
-
-    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.025, 0.23, 14), bodyMat);
-    foreArm.position.set(0, -0.125, 0);
-    foreArm.castShadow = true;
-    elbow.add(foreArm);
-
-    const hand = new THREE.Mesh(rBox(0.046, 0.095, 0.026, 0.012), bodyMat);
-    hand.position.set(0, -0.275, 0.008);
-    hand.castShadow = true;
+    add(elbow, ball(0.045), m.shirt);
+    add(elbow, tube(0.047, 0.044, 0.05), m.shirtShade, 0, -0.03, 0);
+    add(elbow, tube(0.037, 0.027, 0.2), m.skin, 0, -0.14, 0);
+    // Telapak, jari, ibu jari
+    const hand = new THREE.Group();
+    hand.position.set(0, -0.245, 0.004);
     elbow.add(hand);
-
+    add(hand, ball(0.03, 14, 12), m.skin).scale.set(0.95, 1.25, 0.55);
+    add(hand, ball(0.024, 12, 10), m.skin, 0, -0.045, 0.004).scale.set(1.05, 1.35, 0.5);
+    const thumb = add(hand, new THREE.CapsuleGeometry(0.009, 0.028, 4, 8), m.skin, -side * 0.018, -0.016, 0.018);
+    thumb.rotation.set(0.35, 0, side * 0.25);
     shoulder.add(elbow);
     pelvis.add(shoulder);
 
+    // Kaki: celana chino lurus, sepatu kulit cokelat
     const hipJoint = new THREE.Group();
-    hipJoint.position.set(side * 0.095, -0.05, 0);
+    hipJoint.position.set(side * 0.09, -0.05, 0);
     hipJoint.rotation.x = isSitting ? -Math.PI / 2 : 0;
     hipJoint.rotation.y = isSitting ? side * 0.06 : 0;
-
-    hipJoint.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), jointMat));
-
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.048, thighLen - 0.04, 14), bodyMat);
-    thigh.position.set(0, -thighLen / 2, 0);
-    thigh.castShadow = true;
-    hipJoint.add(thigh);
+    add(hipJoint, ball(0.068), m.chino);
+    add(hipJoint, tube(0.07, 0.056, thighLen), m.chino, 0, -thighLen / 2, 0);
 
     const kneeJoint = new THREE.Group();
     kneeJoint.position.set(0, -thighLen, 0);
     kneeJoint.rotation.x = isSitting ? kneeRotX : 0;
-    kneeJoint.add(new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), jointMat));
-
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.033, shinLen - 0.05, 14), bodyMat);
-    shin.position.set(0, -shinLen / 2, 0);
-    shin.castShadow = true;
-    kneeJoint.add(shin);
-
-    const ankleBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), jointMat);
-    ankleBall.position.set(0, -shinLen + 0.02, 0);
-    kneeJoint.add(ankleBall);
-
-    const foot = new THREE.Mesh(rBox(0.088, 0.052, 0.21, 0.022), bodyMat);
-    foot.position.set(0, -shinLen - 0.005, 0.055);
-    foot.castShadow = true;
-    kneeJoint.add(foot);
+    add(kneeJoint, ball(0.054), m.chino);
+    add(kneeJoint, tube(0.056, 0.049, shinLen - 0.03), m.chino, 0, -(shinLen - 0.03) / 2, 0);
+    // ujung celana sedikit melebar menutupi pergelangan
+    add(kneeJoint, tube(0.05, 0.053, 0.03), m.chino, 0, -shinLen + 0.03, 0);
+    const shoe = new THREE.Group();
+    shoe.position.set(0, -shinLen - 0.005, 0.05);
+    kneeJoint.add(shoe);
+    add(shoe, rBox(0.09, 0.07, 0.24, 0.03), m.shoe, 0, 0.012, 0);
+    add(shoe, ball(0.045, 14, 10), m.shoe, 0, 0.01, 0.09).scale.set(1, 0.72, 1.2);
+    add(shoe, rBox(0.094, 0.018, 0.25, 0.008), m.sole, 0, -0.024, 0.004);
 
     hipJoint.add(kneeJoint);
     pelvis.add(hipJoint);
@@ -3119,6 +3224,8 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
 const WALL_DESKS = new Set(['Meja Belajar / Kerja', 'Meja Rias']);
 // Pintu dipasang di dalam dinding (kusennya sejajar dinding), bukan berdiri di tengah ruangan.
 const isDoor = ({ type, variant } = {}) => type === 'partisi' && /^Pintu/.test(variant || '');
+// Tebal kusen pintu (tiang & ambang atas), sama dengan kusenT di pembuat model pintu.
+const DOOR_KUSEN = 0.06;
 
 function isWallHugging({ type, kind, variant } = {}) {
   if (WALL_HUGGING_TYPES.has(type)) return true;
@@ -3133,6 +3240,9 @@ function wantsRug({ type, kind, variant } = {}) {
 }
 
 // Jarak kamera agar furnitur muat utuh, termasuk di layar tegak (HP / layar penuh potret).
+// Zoom-out terjauh (kali ukuran terbesar furnitur + orang): ruangan tetap memenuhi layar.
+const MAX_ZOOM_OUT = 3;
+
 function idealRadiusFor(maxDim, camera) {
   const vfov = (camera.fov * Math.PI) / 180;
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
@@ -3147,7 +3257,6 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
     furnitureGroup,
     subjectRoot,
     sharedMatsSet,
-    mats,
     spots,
     camera,
     dirLight,
@@ -3161,11 +3270,10 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
 
   if (personState.showPerson) {
     const useSit = personState.effectivePose === 'sitting' && spots.sitSpot;
-    const person = createArchitecturalMannequin({
+    const person = createHumanFigure({
       heightCm: personState.personHeight,
       pose: useSit ? 'sitting' : 'standing',
       seatY: useSit ? spots.sitSpot.seatY : 0.46,
-      mats,
     });
 
     if (useSit) {
@@ -3216,12 +3324,20 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
   if (furnitureBox.isEmpty()) furnitureBox.copy(box);
   const info = engine.sceneInfo || {};
   const outdoor = info.kind === 'gazebo';
+  const door = isDoor(info);
   showroom.layout({
     furnitureBox,
     hugWall: isWallHugging(info),
-    inWall: isDoor(info),
+    inWall: door,
+    // Lubang dinding tepat di dalam kusen (masuk 2 cm ke tiang & ambang atas agar tepinya tertutup kusen).
+    opening:
+      door && info.doorTop
+        ? { x0: furnitureBox.min.x + DOOR_KUSEN - 0.02, x1: furnitureBox.max.x - DOOR_KUSEN + 0.02, top: info.doorTop }
+        : null,
     withRug: wantsRug(info),
     isOutdoor: outdoor,
+    // Jarak zoom-out terjauh, supaya pagar tanaman di taman selalu di luar jangkauan kamera.
+    reach: Math.max(idealRadius, maxDim * MAX_ZOOM_OUT),
   });
 
   // Di luar ruangan matahari lebih terik & langit memberi cahaya kebiruan.
@@ -3337,7 +3453,8 @@ export default function Furniture3DPreview({
     const rimLight = new THREE.DirectionalLight(0xe9efff, 0.35);
     scene.add(rimLight);
 
-    const showroom = createShowroom({ scene, anisotropy: TEX_ANISO, quality });
+    let redraw = null;
+    const showroom = createShowroom({ scene, anisotropy: TEX_ANISO, quality, onAssetLoaded: () => redraw?.(3) });
 
     const mirrorTex = createMirrorTexture();
     const rattanTex = createRattanTexture();
@@ -3466,6 +3583,7 @@ export default function Furniture3DPreview({
     const invalidate = (frames = 2) => {
       dirtyFrames = Math.max(dirtyFrames, frames);
     };
+    redraw = invalidate;
 
     const engine = {
       scene,
@@ -3614,7 +3732,7 @@ export default function Furniture3DPreview({
     };
     const onWheel = (e) => {
       e.preventDefault();
-      orbit.targetRadius = Math.max(1.1, Math.min(orbit.maxDim * 4.2, orbit.targetRadius + e.deltaY * 0.003));
+      orbit.targetRadius = Math.max(1.1, Math.min(Math.max(orbit.maxDim * MAX_ZOOM_OUT, idealRadiusFor(orbit.maxDim, camera)), orbit.targetRadius + e.deltaY * 0.003));
     };
 
     const dom = renderer.domElement;
@@ -3811,6 +3929,8 @@ export default function Furniture3DPreview({
       type,
       kind: type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '',
       variant: type === 'meja' ? opts?.versi : type === 'partisi' ? opts?.model : '',
+      // Pintu: tinggi bukaan di bawah ambang atas kusen, untuk melubangi dinding showroom.
+      doorTop: type === 'partisi' && /^Pintu/.test(opts?.model || '') ? (Number(dims.h) || 225) / 100 - DOOR_KUSEN + 0.02 : null,
     };
 
     syncPersonAndFraming(engine, personStateRef.current, false);
@@ -3857,6 +3977,7 @@ export default function Furniture3DPreview({
         >
           Klik untuk membuka
         </div>
+        <ModelCredits className="absolute bottom-3 left-4 z-10 max-w-[60%]" />
         {showPerson && canSit && (
           <div className="absolute left-4 top-4 z-10 flex gap-1 rounded-full border border-[#1B130D]/10 bg-white/90 p-1 text-xs backdrop-blur">
             {[
@@ -3891,6 +4012,7 @@ export default function Furniture3DPreview({
           >
           Klik untuk membuka
           </div>
+        <ModelCredits className="absolute bottom-2.5 left-3 z-10 max-w-[60%]" />
         <button
           type="button"
           onClick={() => setExpanded(true)}
