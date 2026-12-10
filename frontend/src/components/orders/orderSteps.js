@@ -62,6 +62,16 @@ export function cashDeadlineOf(order, paySummary, isLocked) {
   return d;
 }
 
+/**
+ * Seberapa banyak foto sudah berwarna (sisanya sketsa pensil) menurut tahap berjalan.
+ * Cek harga 22% · menunggu bayar / dikerjakan 48% · disiapkan 76% · selesai penuh · dibatalkan sketsa saja.
+ */
+export const sketchLevel = (current, stepCount) => {
+  if (current < 0) return 0;
+  if (current >= stepCount) return 1;
+  return [0.12, 0.22, 0.48, 0.76][current] ?? current / stepCount;
+};
+
 /** Kunci status untuk penanda "Baru" (berubah sejak kunjungan terakhir). */
 export const statusKeyOf = (order, displayStatus, paySummary) =>
   [displayStatus, order.priceAgreedAt ? 1 : 0, paySummary.verifiedRecords.length, paySummary.isPaidOff ? 1 : 0, order.priceAdjustment?.status || ''].join('|');

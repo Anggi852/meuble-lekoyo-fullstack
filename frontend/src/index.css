@@ -39,6 +39,72 @@
     inset 0 0 32px 4px rgba(70, 38, 16, 0.18);
 }
 
+/* Kartu pesanan: foto sketsa pensil -> berwarna. Gelombang tepi warna bergeser pelan (--lk-wx). */
+@property --lk-wx {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.lk-sketch-live { animation: lk-wave 3.6s linear infinite; }
+@keyframes lk-wave { to { --lk-wx: 160px; } }
+.lk-sketch-paper {
+  background:
+    linear-gradient(rgba(110, 63, 34, 0.075) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, rgba(110, 63, 34, 0.075) 1px, transparent 1px) 0 0 / 14px 14px,
+    #f6f0e4;
+}
+
+/* Meteran tahap: isian kayu jati berpernis dengan kilau yang lewat pelan */
+.lk-wood-fill {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 55%),
+    url('/images/kayu/serat-lurus.webp') center / 240px auto;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+.lk-wood-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.5) 45%, transparent 60%);
+  transform: translateX(-100%);
+  animation: lk-varnish 3.4s ease-in-out infinite;
+}
+@keyframes lk-varnish { 55%, 100% { transform: translateX(100%); } }
+
+/* Kepala alat di ujung meteran: denyut halus selama tahap berjalan */
+.lk-tool-head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: #1b130d;
+  animation: lk-ping 2s ease-out infinite;
+}
+.lk-tool-head.is-done::before { display: none; }
+@keyframes lk-ping { from { transform: scale(1); opacity: 0.28; } to { transform: scale(1.9); opacity: 0; } }
+.lk-tool-pencil { animation: lk-write 1.25s ease-in-out infinite; }
+@keyframes lk-write {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(2px, -2px) rotate(-12deg); }
+  50% { transform: translate(4px, 1px) rotate(0); }
+  75% { transform: translate(1px, 2px) rotate(9deg); }
+}
+.lk-tool-hammer { transform-origin: 22% 82%; animation: lk-tap 1.3s ease-in-out infinite; }
+@keyframes lk-tap {
+  0%, 52%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-42deg); }
+  76% { transform: rotate(9deg); }
+  84% { transform: rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-sketch-live,
+  .lk-wood-fill::after,
+  .lk-tool-head::before,
+  .lk-tool-pencil,
+  .lk-tool-hammer { animation: none; }
+}
+
 /* Aspekta: satu file variabel untuk semua ketebalan (50–1000). Lisensi: /fonts/aspekta/LICENSE.txt */
 @font-face {
   font-family: 'Aspekta';

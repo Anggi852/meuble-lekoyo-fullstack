@@ -34,7 +34,7 @@ import { formatRupiah } from '../utils/format';
 import { compressImageFile, getProductImages } from '../utils/image';
 import { CompactOrderRow, DeadlineRing, FadeImg, OrderCode, OrderStepper, StatusPill } from '../components/orders/OrderParts';
 import CustomDesignVisual from '../components/orders/CustomDesignVisual';
-import ProgressVisual from '../components/orders/ProgressVisual';
+import SketchReveal from '../components/orders/SketchReveal';
 import ShopStamp from '../components/orders/ShopStamp';
 import { ClipRevealText } from '../components/about/primitives';
 import {
@@ -44,6 +44,7 @@ import {
   hasCustomVisual,
   isReadyStock,
   lastVerifiedDate,
+  sketchLevel,
   sketchOf,
   statusKeyOf,
 } from '../components/orders/orderSteps';
@@ -546,18 +547,12 @@ export default function MyOrders() {
     }
 
     if (!c.isLocked) {
-      const changed = c.estPrice > 0 && c.estPrice !== Number(order.finalPrice);
       return {
         key: 'setujui',
         body: (
           <>
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              {changed && <span className="text-[14px] text-[#1B130D]/45 line-through">Est. {formatRupiah(c.estPrice)}</span>}
-              {changed && <ArrowRight size={14} className="self-center text-[#1B130D]/40" />}
-              <span className="text-[22px] font-semibold tracking-[-0.01em] text-[#1B130D]">{formatRupiah(order.finalPrice)}</span>
-            </p>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-[#1B130D]/70">
-              Harga final dari Pak Nanang.{' '}
+            <p className="text-[15px] text-[#1B130D]">Harga final dari Pak Nanang sudah masuk.</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-[#1B130D]/60">
               {c.paySummary.isTabung
                 ? 'Setelah disetujui harga terkunci, lalu Anda bisa mulai menabung kapan saja.'
                 : 'Setelah disetujui harga terkunci, dan pelunasan tunai paling lambat 7 hari.'}
@@ -726,6 +721,7 @@ export default function MyOrders() {
     ) : null;
     const stampKind = isCancelled ? null : isDone ? 'selesai' : paySummary.isPaidOff ? 'lunas' : null;
     const priceText = hasFinalPrice ? formatRupiah(order.finalPrice) : estPrice > 0 ? `Est. ${formatRupiah(estPrice)}` : '';
+    const priceChanged = hasFinalPrice && !isLocked && estPrice > 0 && estPrice !== Number(order.finalPrice);
 
     return (
       <motion.div
@@ -738,8 +734,8 @@ export default function MyOrders() {
         <div className="relative shadow-[0_1px_2px_rgba(20,20,20,0.04)] transition-[transform,box-shadow] duration-300 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-[0_30px_60px_-30px_rgba(27,19,13,0.45)]">
           <article className="lk-card-edge group/card relative overflow-hidden bg-[#FFFCF7] md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             {/* Satu gambar penuh warna yang menempel ke tepi kartu: foto hasil jadi bila selesai;
-                custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog. Muncul monokrom hangat lalu
-                terwarnai dari bawah bersama garis emas tipis. */}
+                custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog. Tampil sebagai sketsa pensil,
+                lalu warna aslinya naik dari bawah sampai tahap pesanan (penuh saat selesai). */}
             <div className="relative aspect-[4/3] overflow-hidden bg-[#EFE7DB] md:aspect-auto md:min-h-[23rem]">
               {visual ? (
                 <motion.div
@@ -749,9 +745,7 @@ export default function MyOrders() {
                   transition={{ delay: 1.45, duration: 0.3, ease: 'easeOut' }}
                 >
                   <div className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.03]">
-                    <ProgressVisual level={1} crisp={showCustomVisual && !sketchSent}>
-                      {visual}
-                    </ProgressVisual>
+                    <SketchReveal level={sketchLevel(current, steps.length)}>{visual}</SketchReveal>
                   </div>
                 </motion.div>
               ) : (
@@ -771,19 +765,22 @@ export default function MyOrders() {
                 <StatusPill label={status.label} tone={status.tone} pulse={isNew} />
               </div>
 
-              <h2 className="mt-4 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em] text-[#1B130D] sm:text-[28px]">
-                <ClipRevealText lines={[title]} mode="mount" delay={0.25} />
-              </h2>
-              <div className="mt-2">
-                <motion.p
-                  key={priceText || 'menyusul'}
-                  initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-                  className={priceText ? 'text-[20px] font-semibold tabular-nums tracking-[-0.01em] text-[#1B130D] sm:text-[22px]' : 'text-[14px] text-[#6B5E52]'}
-                >
-                  {priceText || 'Harga menyusul'}
-                </motion.p>
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                <h2 className="min-w-0 flex-1 basis-[15rem] text-[22px] font-semibold leading-[1.18] tracking-[-0.02em] text-[#1B130D] sm:text-[25px]">
+                  <ClipRevealText lines={[title]} mode="mount" delay={0.25} />
+                </h2>
+                <div className="shrink-0 text-right">
+                  {priceChanged && <s className="block text-[13px] tabular-nums text-[#1B130D]/40">Est. {formatRupiah(estPrice)}</s>}
+                  <motion.p
+                    key={priceText || 'menyusul'}
+                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+                    className={priceText ? 'text-[20px] font-semibold tabular-nums tracking-[-0.01em] text-[#1B130D] sm:text-[22px]' : 'text-[14px] text-[#6B5E52]'}
+                  >
+                    {priceText || 'Harga menyusul'}
+                  </motion.p>
+                </div>
               </div>
 
               <div className="mt-7">
