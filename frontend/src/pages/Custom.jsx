@@ -1,5 +1,5 @@
 import Furniture3DPreview from '../components/Furniture3DPreview';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -7,27 +7,20 @@ import * as yup from 'yup';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
-  ChevronUp,
   Crown,
-  History,
   ImagePlus,
-  Info,
   MapPin,
-  MessageCircle,
   RotateCcw,
-  Ruler,
-  Sparkles,
-  User,
-  Wand2,
+  Upload,
   X,
   Calculator
 } from 'lucide-react';
 import LogoLoader from '../components/LogoLoader';
 import FurniturePreview from '../components/FurniturePreview';
-import Koyo from '../components/Koyo';
+import CategoryIcon from '../components/CategoryIcon';
 import { useApp } from '../context/AppContext';
 import { buildCustomWhatsAppLink } from '../services/whatsapp';
 import { api, extractApiError } from '../services/api';
@@ -37,11 +30,9 @@ import {
   CUSTOM_TYPE_KEYS,
   FINISHES,
   MIN_DAYS,
-  SHEENS,
   TYPES,
   defaultsFor,
   describeSpec,
-  getKoyoDesignTip,
   minDate,
 } from '../data/custom';
 import { useEffect } from 'react';
@@ -91,23 +82,47 @@ const Err = ({ e }) =>
     </p>
   ) : null;
 
-const StepHeader = ({ n, title, subtitle }) => (
-  <div className="mb-3.5">
-    <h2 className="font-heading flex items-center gap-2.5 text-xl font-bold text-bark">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-gold/45 bg-espresso font-heading text-sm font-bold text-gold-light shadow-soft">
-        {n}
-      </span>
-      {title}
-    </h2>
-    {subtitle && <p className="mt-1 pl-9 text-sm text-muted">{subtitle}</p>}
-  </div>
-);
-
-const TYPE_GROUPS = [
-  { name: 'Satuan (1 Unit)', keys: ['kursi', 'sofa', 'meja', 'cermin', 'lemari', 'kamar', 'mimbar'] },
-  { name: 'Set (Paket Multi-Unit)', keys: ['set_tamu', 'set_makan'] },
-  { name: 'Interior & Bebas Request', keys: ['kitchen', 'buffet', 'partisi', 'lainnya','sketsa'] },
+// Lima langkah merancang, ditampilkan satu per satu.
+const STEPS = [
+  { short: 'Jenis Furnitur', label: 'Jenis furnitur', title: 'Pilih jenis furnitur' },
+  { short: 'Warna & Ukuran', label: 'Warna & ukuran', title: 'Warna & ukuran' },
+  { short: 'Detail Desain', label: 'Detail desain', title: 'Detail desain' },
+  { short: 'Pesanan', label: 'Data pesanan', title: 'Data pemesanan & pengiriman' },
 ];
+// Ikon untuk jenis yang namanya tidak dikenali komponen ikon kategori.
+const TYPE_ICON = { mimbar: 'Meja' };
+
+// Isi tab pemilih jenis. Item "Custom" seperti Meja Kasir & Gazebo memakai contoh siap pakai
+// dari jenis Bebas Request (preset), jadi pratinjaunya langsung sesuai.
+const TYPE_GROUPS = [
+  { name: 'Satuan', short: 'Satuan', items: [
+    { type: 'kursi', label: 'Kursi' },
+    { type: 'meja', label: 'Meja' },
+    { type: 'sofa', label: 'Sofa' },
+    { type: 'lemari', label: 'Lemari' },
+    { type: 'kamar', label: 'Tempat Tidur' },
+    { type: 'cermin', label: 'Cermin' },
+    { type: 'buffet', label: 'Buffet' },
+  ] },
+  { name: 'Paket Set', short: 'Paket Set', items: [
+    { type: 'set_tamu', label: 'Ruang Tamu Set' },
+    { type: 'set_makan', label: 'Meja Makan Set' },
+  ] },
+  { name: 'Custom', short: 'Custom', items: [
+    { type: 'kitchen', label: 'Kitchen Set' },
+    { type: 'partisi', label: 'Pintu' },
+    { type: 'lainnya', preset: 'Meja Kasir / Bar Kafe', label: 'Meja Kasir' },
+    { type: 'lainnya', preset: 'Gazebo Taman Jati', label: 'Gazebo' },
+    { type: 'lainnya', preset: 'Rak Buku / Display Tinggi', label: 'Rak Buku' },
+    { type: 'lainnya', preset: 'Dipan Tingkat Jati', label: 'Dipan' },
+    { type: 'lainnya', preset: 'Tangga & Railing Jati', label: 'Tangga' },
+  ] },
+];
+const groupOfType = (k) => {
+  if (k === 'lainnya' || k === 'sketsa') return 2;
+  const i = TYPE_GROUPS.findIndex((g) => g.items.some((it) => it.type === k));
+  return i < 0 ? 0 : i;
+};
 const KNOWN_REPLICA_REGEX =
   /(mimbar|podium|khotbah|khutbah|ceramah|pidato|gazebo|saung|pendopo|bale|kasir|bar|kafe|cafe|kopi|resepsionis|counter|resepsi|rak|buku|display|sepatu|pajang|etalase|perpustakaan|tingkat|susun|bunk|ranjang\s?anak|tangga|railing|undak|kursi|bangku|stool|chair)/i;
 
@@ -213,7 +228,7 @@ function formatEstimateRange(val, isMoney = false) {
 }
 
 export default function Custom() {
-  const { addOrder, openKoyoWith, user, isOwner,profile } = useApp();
+  const { addOrder, user, isOwner, profile } = useApp();
   const location = useLocation();
   const init = useMemo(() => resolveInitialState(location.state), [location.state]);
 
@@ -222,10 +237,62 @@ export default function Custom() {
   const [opts, setOpts] = useState(init.opts);
   const [finish, setFinish] = useState(init.finish);
   const [sheen, setSheen] = useState('doff');
-  const [activePreset, setActivePreset] = useState(init.activePreset);
+  const [, setActivePreset] = useState(init.activePreset);
   const [view, setView] = useState('front');
   const [showScale, setShowScale] = useState(true);
-  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(true);
+  const [typeGroup, setTypeGroup] = useState(() => groupOfType(init.type));
+  // Tinggi navbar: studio mengisi sisa layar di bawahnya (laptop).
+  const [headerH, setHeaderH] = useState(72);
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setHeaderH(Math.round(header.getBoundingClientRect().height)));
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
+  const [step, setStep] = useState(0);
+  const [personHeight, setPersonHeight] = useState(170);
+  // 3D baru dibuat saat pertama kali dibuka (berat), lalu dipertahankan.
+  const [has3D, setHas3D] = useState(false);
+  const [ready3D, setReady3D] = useState(false);
+  const open3D = () => {
+    setView('3d');
+    // Biarkan tombol & tanda "memuat" tampil dulu, baru bangun 3D di bingkai berikutnya.
+    if (!has3D) window.setTimeout(() => setHas3D(true), 60);
+  };
+
+  // Siapkan 3D diam-diam di latar belakang saat pengunjung sedang diam (tidak mengklik, mengetik,
+  // atau menggulir), supaya saat tombol "3D" ditekan ruangnya sudah siap.
+  useEffect(() => {
+    if (has3D) return undefined;
+    let lastInput = performance.now();
+    let timer = 0;
+    let idleId = 0;
+    const QUIET_MS = 1200;
+    const markInput = () => {
+      lastInput = performance.now();
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, markInput, { passive: true, capture: true }));
+    const attempt = () => {
+      const quietFor = performance.now() - lastInput;
+      if (quietFor < QUIET_MS) {
+        timer = window.setTimeout(attempt, QUIET_MS - quietFor + 50);
+        return;
+      }
+      setHas3D(true);
+    };
+    timer = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) idleId = window.requestIdleCallback(attempt, { timeout: 4000 });
+      else attempt();
+    }, 1800);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+      events.forEach((ev) => window.removeEventListener(ev, markInput, { capture: true }));
+    };
+  }, [has3D]);
+  const stepPanelRef = useRef(null);
   const [photos, setPhotos] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -280,11 +347,6 @@ export default function Custom() {
     [type, dims, opts, finish, sheen],
   );
 
-  const koyoTip = useMemo(
-    () => getKoyoDesignTip({ type, dims, opts, finish }),
-    [type, dims, opts, finish],
-  );
-
   const pickType = (k) => {
   setType(k);
   const d = defaultsFor(k);
@@ -294,11 +356,25 @@ export default function Custom() {
   setView((prev) => (prev === '3d' ? '3d' : 'front'));
 };
 
-  const applyPreset = (preset) => {
-    setDims({ ...defaultsFor(type).dims, ...preset.dims });
-    setOpts({ ...defaultsFor(type).opts, ...preset.opts });
+
+  // Pilih item di pemilih jenis; item dengan preset langsung memakai contoh tersebut.
+  const presetOf = (it) => (it.preset ? (TYPES[it.type]?.presets || []).find((p) => p.name === it.preset) : null);
+  const pickItem = (it) => {
+    const preset = presetOf(it);
+    if (!preset) {
+      pickType(it.type);
+      return;
+    }
+    const d = defaultsFor(it.type);
+    setType(it.type);
+    setDims({ ...d.dims, ...preset.dims });
+    setOpts({ ...d.opts, ...preset.opts });
     setActivePreset(preset.name);
-    toast.success(`Template "${preset.name}" diterapkan!`);
+  };
+  const isItemActive = (it) => {
+    if (it.type !== type) return false;
+    const preset = presetOf(it);
+    return preset ? opts.jenisBebas === preset.opts?.jenisBebas : true;
   };
 
   const resetDesign = () => {
@@ -344,11 +420,6 @@ export default function Custom() {
 
   const removePhoto = (id) => setPhotos((prev) => prev.filter((p) => p.id !== id));
 
-  const askKoyoAboutDesign = () => {
-    openKoyoWith(
-      `Saya sedang merancang custom ${spec.title} (${spec.size}, finishing ${spec.finish}). Bisa pakai sistem tabung dan kirim ke luar Jambi?`,
-    );
-  };
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
@@ -448,998 +519,811 @@ export default function Custom() {
     }
   };
   
-  return (
-    <div className="section">
-      {/* Header Studio Custom — Bersih, fokus merancang */}
-      <div className="flex flex-col justify-between gap-4 border-b border-gold/25 pb-6 md:flex-row md:items-end">
-        <div>
-          <p className="kicker">Pesan Custom • Bisa Buat Jenis Apa Saja</p>
-          <h1 className="font-heading mt-1 text-3xl font-bold text-espresso md:text-4xl">
-            Rancang <span className="italic text-teak">furniturmu</span> sendiri
-          </h1>
-          <p className="mt-2 max-w-2xl text-muted">
-            Pilih jenis furnitur apa saja — dari Kitchen Set, Buffet TV, Meja, Lemari, Kamar Set, Pintu &amp; Partisi, hingga Mimbar/Podium, Gazebo, atau Meja Kasir — lengkap pratinjau replika langsung.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 self-start md:self-end">
-          <Link to="/catalog?tab=custom" className="btn-soft !min-h-[42px] text-sm">
-            <History size={15} className="text-gold-dark" /> Lihat Pernah Dicustom di Katalog <ArrowRight size={14} />
-          </Link>
-          <button
-            type="button"
-            onClick={resetDesign}
-            className="btn-outline !min-h-[42px] text-sm"
-          >
-            <RotateCcw size={15} /> Reset
-          </button>
-        </div>
-      </div>
+  const goStep = (n) => {
+    setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
+    window.requestAnimationFrame(() => {
+      const el = stepPanelRef.current;
+      if (!el) return;
+      // Laptop: panel kanan punya gulir sendiri, kembalikan ke atas.
+      const scroller = el.querySelector('[data-step-scroll]');
+      if (scroller) scroller.scrollTop = 0;
+      // HP: naik ke awal panel langkah agar isi langkah baru langsung terlihat.
+      const top = el.getBoundingClientRect().top + window.scrollY - 70;
+      if (window.innerWidth < 1024 && window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+    });
+  };
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 grid gap-7 lg:mt-8 lg:grid-cols-[1fr_435px] lg:gap-8">
-        {/* PRATINJAU STICKY KHUSUS HP ANDROID/iOS & TABLET */}
-        <div className="sticky top-[4.15rem] z-30 -mx-1 lg:hidden">
-          <div className="overflow-hidden rounded-2xl border border-gold/40 bg-white/95 shadow-lift backdrop-blur-md">
-            <div className="luxury-dark flex items-center justify-between gap-2 px-3 py-2">
-              <div className="flex items-center gap-1" role="tablist" aria-label="Sudut pandang pratinjau mobile">
+  // Validasi gagal saat kirim: buka langkah tempat isian yang salah.
+  const onInvalid = (errs) => {
+    const keys = Object.keys(errs);
+    if (keys.length === 1 && keys[0] === 'note') goStep(2);
+    else goStep(3);
+    toast.error('Periksa kembali isian yang ditandai merah.');
+  };
+
+  // Enter di kolom isian langkah 1–4 jangan langsung mengirim pesanan.
+  const onFormKeyDown = (e) => {
+    if (e.key === 'Enter' && step < STEPS.length - 1 && e.target.tagName === 'INPUT') e.preventDefault();
+  };
+
+  const swatchOpts = t.opts.filter((o) => o.kind === 'swatch' && (!o.showIf || o.showIf(opts)));
+  const designOpts = t.opts.filter((o) => o.kind !== 'swatch' && (!o.showIf || o.showIf(opts)));
+  const estimatePred = estimateResult ? estimateResult.prediction || estimateResult : null;
+
+  const chip = (active) =>
+    `rounded-md border px-3.5 py-2 text-sm font-medium transition duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.97] motion-reduce:transform-none ${
+      active
+        ? 'border-[#1B130D] bg-[#1B130D] text-white'
+        : 'border-[#1B130D]/15 bg-white text-[#1B130D] hover:border-[#1B130D]/45'
+    }`;
+
+  const renderStep = () => {
+    switch (step) {
+      case 0: {
+        const group = TYPE_GROUPS[typeGroup] || TYPE_GROUPS[0];
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-3 border border-[#1B130D]/15 bg-white p-1" role="tablist" aria-label="Kelompok furnitur">
+              {TYPE_GROUPS.map((g, i) => (
                 <button
+                  key={g.name}
                   type="button"
                   role="tab"
-                  aria-selected={view === 'front'}
-                  onClick={() => { setView('front'); setMobilePreviewOpen(true); }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                    view === 'front' ? 'bg-gold text-espresso' : 'text-cream/75 hover:bg-white/10'
+                  aria-selected={typeGroup === i}
+                  onClick={() => setTypeGroup(i)}
+                  className={`relative px-1.5 py-2.5 text-[13px] font-medium leading-tight transition-colors duration-200 ${
+                    typeGroup === i ? 'text-white' : 'text-[#1B130D] hover:bg-[#1B130D]/[0.06]'
                   }`}
                 >
-                  Depan
+                  {typeGroup === i && (
+                    <motion.span layoutId="lk-group-pill" className="absolute inset-0 bg-[#1B130D]" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />
+                  )}
+                  <span className="relative">{g.short}</span>
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === 'side'}
-                  onClick={() => { setView('side'); setMobilePreviewOpen(true); }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                    view === 'side' ? 'bg-gold text-espresso' : 'text-cream/75 hover:bg-white/10'
-                  }`}
-                >
-                  Samping
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === '3d'}
-                  onClick={() => { setView('3d'); setMobilePreviewOpen(true); }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                    view === '3d' ? 'bg-gold text-espresso' : 'text-cream/75 hover:bg-white/10'
-                  }`}
-                >
-                  3D
-                </button>
-                {type === 'lemari' && (
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 2xl:grid-cols-2">
+              {group.items.map((it) => {
+                const active = isItemActive(it);
+                return (
                   <button
+                    key={`${it.type}-${it.label}`}
                     type="button"
-                    role="tab"
-                    aria-selected={view === 'inside'}
-                    onClick={() => { setView('inside'); setMobilePreviewOpen(true); }}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                      view === 'inside' ? 'bg-gold text-espresso' : 'text-cream/75 hover:bg-white/10'
+                    onClick={() => pickItem(it)}
+                    aria-pressed={active}
+                    className={`group relative flex min-h-[64px] items-center gap-3.5 border bg-white px-4 py-3 text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
+                      active ? 'border-[#1B130D] ring-1 ring-[#1B130D]' : 'border-[#1B130D]/12 hover:border-[#1B130D]/40'
                     }`}
                   >
-                    Tata Dalam
+                    <CategoryIcon
+                      name={TYPE_ICON[it.type] || it.label}
+                      className="h-7 w-7 shrink-0 text-[#1B130D] transition-transform duration-300 ease-out group-hover:-rotate-3 group-hover:scale-110 motion-reduce:transform-none"
+                    />
+                    <span className="text-[14.5px] font-medium leading-snug text-[#1B130D]">{it.label}</span>
+                    {active && (
+                      <motion.span
+                        initial={{ scale: 0, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                        className="absolute right-2.5 top-2.5 grid h-5 w-5 place-items-center rounded-full bg-[#1B130D] text-white"
+                      >
+                        <Check size={12} strokeWidth={3} />
+                      </motion.span>
+                    )}
                   </button>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowScale((v) => !v)}
-                  aria-pressed={showScale}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
-                    showScale ? 'border-gold/50 bg-gold/20 text-gold-light' : 'border-white/20 text-cream/70'
-                  }`}
-                >
-                  <User size={11} /> 170cm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobilePreviewOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-semibold text-cream"
-                  aria-expanded={mobilePreviewOpen}
-                >
-                  {mobilePreviewOpen ? <><ChevronUp size={13} /> Lipat</> : <><ChevronDown size={13} /> Lihat</>}
-                </button>
+                );
+              })}
+            </div>
+
+            {/* Kirim sketsa: tombol tersendiri, bukan kartu jenis */}
+            <button
+              type="button"
+              onClick={() => pickType('sketsa')}
+              aria-pressed={type === 'sketsa'}
+              className={`flex w-full items-center justify-center gap-2.5 border border-dashed px-4 py-3.5 text-sm font-medium transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
+                type === 'sketsa'
+                  ? 'border-[#1B130D] bg-[#1B130D] text-white'
+                  : 'border-[#1B130D]/35 bg-transparent text-[#1B130D] hover:border-[#1B130D] hover:bg-white'
+              }`}
+            >
+              <Upload size={17} strokeWidth={1.6} /> Kirim sketsa sendiri
+            </button>
+
+          </div>
+        );
+      }
+
+      case 1:
+        return (
+          <div className="space-y-6">
+            <div>
+              <p className="mb-3 text-sm font-semibold text-[#1B130D]">Warna pelitur kayu jati</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-3">
+                {FINISHES.map((f) => {
+                  const active = finish === f.key;
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setFinish(f.key)}
+                      aria-pressed={active}
+                      className={`group overflow-hidden border text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
+                        active ? 'border-[#1B130D] ring-1 ring-[#1B130D]' : 'border-[#1B130D]/15 hover:border-[#1B130D]/45'
+                      }`}
+                    >
+                      <span
+                        className="relative block h-14 transition-transform duration-500 ease-out group-hover:scale-110 motion-reduce:transform-none"
+                        style={{
+                          background: `repeating-linear-gradient(100deg, ${f.color} 0 9px, ${f.grain} 9px 11px, ${f.color} 11px 22px)`,
+                        }}
+                      >
+                        {active && (
+                          <Check size={16} className={`absolute right-1.5 top-1.5 ${f.key === 'putih' ? 'text-[#1B130D]' : 'text-white'}`} />
+                        )}
+                      </span>
+                      <span className="block bg-white px-2 py-1.5 text-xs font-medium text-[#1B130D]">{f.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {mobilePreviewOpen ? (
-           <div className="mx-auto max-w-[340px] sm:max-w-[420px]">
-             {view === '3d' ? (
-               <Furniture3DPreview
-                type={type}
-                dims={dims}
-                opts={opts}
-                finish={finish}
-                sheen={sheen}
-                initialHeight={170}
-              />
-             ) : (
-               <FurniturePreview
-                 type={type}
-                 dims={dims}
-                 opts={opts}
-                 finish={finish}
-                 sheen={sheen}
-                 view={view}
-                 showScale={showScale}
-               />
-             )}
-           </div>
-         ) : (
-              <div className="flex items-center justify-between gap-2 bg-cream/90 px-3.5 py-2 text-xs">
-                <span className="truncate font-bold text-espresso">{spec.title}</span>
-                <span className="shrink-0 font-semibold text-teak">{spec.size}</span>
-              </div>
-            )}
-          </div>
-        </div>
 
-        {/* KOLOM KIRI: 4 LANGKAH SIMPEL */}
-        <div className="space-y-8">
-          {/* LANGKAH 1: PILIH JENIS */}
-          <section>
-            <StepHeader
-              n={1}
-              title="Pilih jenis furnitur"
-              subtitle="Dipisahkan menurut jenisnya — dari Kitchen Set hingga Bebas Request (bisa buat model apa saja)."
-            />
-
-            <div className="card space-y-4 p-4 sm:p-5">
-              {TYPE_GROUPS.map((grp) => (
-                <div key={grp.name}>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold-dark">{grp.name}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {grp.keys.map((k) => {
-                      const v = TYPES[k];
-                      if (!v) return null;
-                      const active = type === k;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => pickType(k)}
-                          aria-pressed={active}
-                          className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                            active
-                              ? 'border-teak bg-gradient-to-br from-teak to-teak-dark text-white shadow-soft'
-                              : 'border-line bg-cream/65 text-bark hover:border-teak hover:bg-white hover:text-teak'
-                          }`}
-                        >
-                          {v.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-
-              <p className="rounded-xl bg-cream px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-                <strong className="text-espresso">{t.name}:</strong> {t.tagline}
-              </p>
-
-              {t.presets && t.presets.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3.5">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-wood">
-                    <Wand2 size={13} /> Contoh populer:
-                  </span>
-                  {t.presets.map((pr) => {
-                    const isActive = activePreset === pr.name;
+            {swatchOpts.map((o) => (
+              <div key={o.key}>
+                <p className="mb-2 text-sm font-semibold text-[#1B130D]">{o.label}</p>
+                <div className="flex flex-wrap gap-2">
+                  {o.choices.map((sw) => {
+                    const active = opts[o.key] === sw.key;
                     return (
                       <button
-                        key={pr.name}
+                        key={sw.key}
                         type="button"
-                        onClick={() => applyPreset(pr)}
-                        aria-pressed={isActive}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                          isActive
-                            ? 'border-gold/70 bg-gradient-to-br from-teak to-teak-dark text-white shadow-soft'
-                            : 'border-line bg-white text-bark hover:border-teak hover:bg-cream'
-                        }`}
+                        onClick={() => {
+                          setActivePreset('');
+                          setOpts((prev) => ({ ...prev, [o.key]: sw.key }));
+                        }}
+                        aria-pressed={active}
+                        className={`${chip(active)} inline-flex items-center gap-2`}
                       >
-                        {isActive && <Check size={13} className="text-gold-light" />}
-                        {pr.name}
+                        <span className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: sw.hex }} />
+                        {sw.label}
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          </section>
+              </div>
+            ))}
 
-          {/* LANGKAH 2: UKURAN & MODEL */}
-          <section>
-            <StepHeader
-              n={2}
-              title="Ukuran & model"
-              subtitle="Geser ukuran (cm) dan pilih gaya yang kamu inginkan—replika langsung menyesuaikan."
-            />
-            <div className="card space-y-5 p-5">
-              {t.dims.map(([k, label, min, max]) => (
-                <div key={k}>
-                  <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <label htmlFor={`d-${k}`} className="text-[15px] font-semibold text-bark">
-                      {label}
-                    </label>
-                    <span className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        aria-label={`${label} (cm)`}
-                        min={min}
-                        max={max}
-                        value={dims[k] ?? min}
-                        onChange={(e) => {
-                          setActivePreset('');
-                          setDims((prev) => ({
-                            ...prev,
-                            [k]: Math.min(max, Math.max(min, Number(e.target.value) || min)),
-                          }));
-                        }}
-                        className="field !w-24 !py-1.5 text-center font-semibold"
-                      />
-                      <span className="text-sm text-muted">cm</span>
-                    </span>
-                  </div>
+            <div className="space-y-5 border-t border-[#1B130D]/10 pt-6">
+              <p className="text-sm font-semibold text-[#1B130D]">Ukuran (cm)</p>
+            {t.dims.map(([k, label, min, max]) => (
+              <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[110px_1fr_auto] lg:grid-cols-[1fr_auto]">
+                <label htmlFor={`d-${k}`} className="text-sm font-medium text-[#1B130D]">
+                  {label}
+                </label>
+                <input
+                  id={`d-${k}`}
+                  type="range"
+                  min={min}
+                  max={max}
+                  value={dims[k] ?? min}
+                  onChange={(e) => {
+                    setActivePreset('');
+                    setDims((prev) => ({ ...prev, [k]: Number(e.target.value) }));
+                  }}
+                  className="order-3 col-span-2 w-full cursor-pointer accent-[#3B2617] sm:order-none sm:col-span-1 lg:order-3 lg:col-span-2"
+                />
+                <span className="flex items-center gap-1.5">
                   <input
-                    id={`d-${k}`}
-                    type="range"
+                    type="number"
+                    aria-label={`${label} (cm)`}
                     min={min}
                     max={max}
                     value={dims[k] ?? min}
                     onChange={(e) => {
                       setActivePreset('');
-                      setDims((prev) => ({ ...prev, [k]: Number(e.target.value) }));
+                      setDims((prev) => ({
+                        ...prev,
+                        [k]: Math.min(max, Math.max(min, Number(e.target.value) || min)),
+                      }));
                     }}
-                    className="w-full cursor-pointer accent-[#7A4A2B]"
+                    className="w-20 border border-[#1B130D]/15 bg-white px-2 py-1.5 text-center text-sm font-medium focus:border-[#6E3F22] focus:outline-none"
                   />
-                  <div className="flex justify-between text-xs text-muted">
-                    <span>{min} cm</span>
-                    <span>{max} cm</span>
-                  </div>
-                </div>
-              ))}
+                  <span className="text-xs text-[#6B5E52]">cm</span>
+                </span>
+              </div>
+            ))}
+            </div>
+          </div>
+        );
 
-              {t.opts.map((o) => {
-                if (o.showIf && !o.showIf(opts)) return null;
-
-                if (o.kind === 'text') {
-                  return (
-                    <div key={o.key}>
-                      <label htmlFor={`opt-${o.key}`} className="mb-1.5 block text-[15px] font-semibold text-bark">
-                        {o.label}
-                      </label>
-                      <input
-                        id={`opt-${o.key}`}
-                        type="text"
-                        value={opts[o.key] ?? ''}
-                        onChange={(e) => {
-                          setActivePreset('');
-                          setOpts((prev) => ({ ...prev, [o.key]: e.target.value }));
-                        }}
-                        placeholder={o.placeholder}
-                        className="field"
-                      />
-                    </div>
-                  );
-                }
-
-                if (o.kind === 'toggle') {
-                  return (
-                    <label
-                      key={o.key}
-                      className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line/70 bg-cream/70 px-4 py-3 text-[15px] font-medium text-bark transition hover:border-wood"
-                    >
-                      <span>{o.label}</span>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(opts[o.key])}
-                        onChange={(e) => {
-                          setActivePreset('');
-                          setOpts((prev) => ({ ...prev, [o.key]: e.target.checked }));
-                        }}
-                        className="h-5 w-5 shrink-0 cursor-pointer accent-[#7A4A2B]"
-                      />
-                    </label>
-                  );
-                }
-
-                if (o.kind === 'swatch') {
-                  return (
-                    <div key={o.key}>
-                      <p className="mb-2 text-[15px] font-semibold text-bark">{o.label}</p>
-                      <div className="flex flex-wrap gap-2.5">
-                        {o.choices.map((sw) => {
-                          const active = opts[o.key] === sw.key;
-                          return (
-                            <button
-                              key={sw.key}
-                              type="button"
-                              onClick={() => {
-                                setActivePreset('');
-                                setOpts((prev) => ({ ...prev, [o.key]: sw.key }));
-                              }}
-                              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition ${
-                                active
-                                  ? 'border-teak bg-sand text-teak shadow-soft'
-                                  : 'border-line bg-white text-bark hover:border-teak'
-                              }`}
-                            >
-                              <span
-                                className="h-4 w-4 rounded-full border border-bark/20"
-                                style={{ backgroundColor: sw.hex }}
-                              />
-                              {sw.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                }
-
+      case 2:
+        return (
+          <div className="space-y-5">
+            {designOpts.map((o) => {
+              if (o.kind === 'text') {
                 return (
                   <div key={o.key}>
-                    <p className="mb-2 text-[15px] font-semibold text-bark">{o.label}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {o.choices.map((c) => {
-                        const active = opts[o.key] === c;
-                        return (
-                          <button
-                            key={c}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => {
-                              setActivePreset('');
-                              setOpts((prev) => {
-                                const next = { ...prev, [o.key]: c };
-                                if (type === 'meja' && o.key === 'versi') {
-                                  if (c === 'Meja Tamu') {
-                                    setDims({ w: 120, d: 62, h: 44 });
-                                    next.laci = '2 Laci';
-                                    next.rakBawah = false;
-                                  } else if (c === 'Meja Belajar / Kerja') {
-                                    setDims({ w: 130, d: 65, h: 75 });
-                                    next.laci = '2 Laci';
-                                    next.rakBawah = false;
-                                  } else if (c === 'Meja Rias') {
-                                    setDims({ w: 110, d: 48, h: 75 });
-                                    next.laci = '2 Laci';
-                                    next.rakBawah = false;
-                                  } else if (c === 'Meja Makan') {
-                                    setDims({ w: 180, d: 90, h: 76 });
-                                    next.laci = 'Tanpa Laci';
-                                    next.rakBawah = false;
-                                  }
-                                }
-                                return next;
-                              });
-                            }}
-                            className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                              active
-                                ? 'border-teak bg-sand text-teak shadow-soft'
-                                : 'border-line bg-white text-bark hover:border-teak'
-                            }`}
-                          >
-                            {c}
-                            {o.suffix ?? ''}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <label htmlFor={`opt-${o.key}`} className="mb-1.5 block text-sm font-semibold text-[#1B130D]">
+                      {o.label}
+                    </label>
+                    <input
+                      id={`opt-${o.key}`}
+                      type="text"
+                      value={opts[o.key] ?? ''}
+                      onChange={(e) => {
+                        setActivePreset('');
+                        setOpts((prev) => ({ ...prev, [o.key]: e.target.value }));
+                      }}
+                      placeholder={o.placeholder}
+                      className="field"
+                    />
                   </div>
                 );
-              })}
-            </div>
-          </section>
-
-          {/* LANGKAH 3: WARNA KAYU & REFERENSI */}
-          <section>
-            <StepHeader
-              n={3}
-              title="Warna kayu & catatan tambahan"
-              subtitle="Pilih warna pelitur kayu jati dan sertakan catatan atau foto contoh jika ada."
-            />
-            <div className="card space-y-5 p-5">
-              <div>
-                <p className="mb-2.5 text-[15px] font-semibold text-bark">Warna Finishing Kayu Jati</p>
-                <div className="flex flex-wrap gap-3">
-                  {FINISHES.map((f) => {
-                    const active = finish === f.key;
-                    return (
-                      <button
-                        key={f.key}
-                        type="button"
-                        onClick={() => setFinish(f.key)}
-                        aria-pressed={active}
-                        className="group flex flex-col items-center gap-1.5"
-                      >
-                        <span
-                          className={`grid h-12 w-12 place-items-center rounded-full border-2 transition ${
-                            active ? 'border-teak ring-2 ring-teak/30' : 'border-line group-hover:border-teak'
-                          }`}
-                          style={{ background: f.color }}
-                        >
-                          {active && <Check size={18} className={f.key === 'putih' ? 'text-bark' : 'text-white'} />}
-                        </span>
-                        <span className={`text-xs font-semibold ${active ? 'text-teak' : 'text-bark'}`}>{f.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 text-[15px] font-semibold text-bark">Hasil Akhir</p>
-                <div className="flex flex-wrap gap-2">
-                  {SHEENS.map((sh) => (
-                    <button
-                      key={sh.key}
-                      type="button"
-                      onClick={() => setSheen(sh.key)}
-                      className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                        sheen === sh.key
-                          ? 'border-teak bg-sand text-teak shadow-soft'
-                          : 'border-line bg-white text-bark hover:border-teak'
-                      }`}
-                    >
-                      {sh.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {!isOwner && (
-                <>
-                  <div className="border-t border-line pt-4">
-                    <Label htmlFor="note">Catatan tambahan (opsional)</Label>
-                    <textarea
-                      id="note"
-                      rows={2}
-                      className="field"
-                      placeholder="Contoh: posisi kompor/wastafel sebelah kanan, minta ukiran kaligrafi di mimbar, atau request sekat khusus..."
-                      {...register('note')}
-                    />
-                    <Err e={errors.note} />
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <p className="text-[15px] font-medium text-bark">Foto / sketsa contoh (opsional, maks. 3)</p>
-                      {photos.length > 0 && <span className="text-xs font-semibold text-muted">{photos.length}/3</span>}
-                    </div>
-
-                    {photos.length > 0 && (
-                      <div className="mb-3 grid grid-cols-3 gap-2.5">
-                        {photos.map((ph) => (
-                          <div key={ph.id} className="relative overflow-hidden rounded-xl border border-line bg-cream">
-                            <img src={ph.url} alt={ph.name} className="aspect-square w-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => removePhoto(ph.id)}
-                              aria-label={`Hapus ${ph.name}`}
-                              className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-bark/80 text-white hover:bg-red-600"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {photos.length < 3 && (
-                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line py-4 text-sm font-medium text-muted transition hover:border-teak hover:bg-cream/60 hover:text-teak">
-                        <ImagePlus size={18} /> Pilih gambar referensi
-                        <input type="file" accept="image/*" multiple className="sr-only" onChange={onPhotos} />
-                      </label>
-                    )}
-
-                    <p className="mt-2 flex gap-1.5 text-xs text-muted">
-                      <Info size={15} className="mt-0.5 shrink-0 text-teak" />
-                      Foto referensi &amp; pratinjau ukuran otomatis tersimpan ke Dashboard Pak Nanang saat diajukan.
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-
-          {/* LANGKAH 4: DATA PEMESAN (DISEMBUNYIKAN SAAT MODE OWNER) */}
-          {isOwner ? (
-            <section>
-              <div className="rounded-2xl border border-gold/40 bg-espresso p-6 text-cream shadow-soft">
-                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light">
-                  <Crown size={14} className="text-gold" /> Mode Pratinjau Owner
-                </p>
-                <h3 className="font-heading mt-1.5 text-xl font-bold text-cream">
-                  Form Pengajuan Pesanan Dinonaktifkan
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-cream/80">
-                  Anda tetap dapat menguji pilihan jenis furnitur, ukuran, dan warna finishing pada pratinjau di atas. Akun Owner tidak dapat mengajukan pesanan custom.
-                </p>
-                <Link to="/admin" className="btn-gold mt-4 inline-flex text-sm">
-                  <Crown size={15} /> Kelola Pesanan Masuk di Dashboard Owner
-                </Link>
-              </div>
-            </section>
-          ) : (
-            <section>
-              <StepHeader
-                n={4}
-                title="Data pemesan & pengiriman"
-                subtitle="Melayani pemesanan Jambi & luar daerah (Palembang, Padang, Pekanbaru, Batam, Medan, dll.)."
-              />
-              <div className="card space-y-4 p-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="name">Nama lengkap</Label>
-                    <input id="name" className="field" placeholder="Nama kamu" autoComplete="name" {...register('name')} />
-                    {user?.email && (
-                      <p className="mt-1 text-xs text-muted">
-                        Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke Pesanan Saya).
-                      </p>
-                    )}
-                    <Err e={errors.name} />
-                  </div>
-                  <div>
-                    <Label htmlFor="phone">Nomor WhatsApp aktif</Label>
-                    <input id="phone" type="tel" inputMode="tel" className="field" placeholder="Contoh: 081234567890" autoComplete="tel" {...register('phone')} />
-                    <Err e={errors.phone} />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label htmlFor="address" className="text-[15px] font-medium text-bark">
-                      Kota &amp; alamat pengiriman
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleGetLocation}
-                      disabled={locating || submitting}
-                      className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-sand px-2.5 py-1 text-xs font-semibold text-teak transition hover:bg-gold/20 disabled:opacity-60"
-                    >
-                      {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
-                      {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai Lokasi GPS'}
-                    </button>
-                  </div>
-                  <textarea
-                    id="address"
-                    rows={2}
-                    className="field"
-                    placeholder="Contoh: Jl. Sudirman No. 12, Palembang"
-                    {...register('address')}
-                  />
-                  {coords && (
-                    <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-sage/30 bg-sage/10 px-3 py-1.5 text-xs text-espresso">
-                      <a
-                        href={`https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-teak underline"
-                      >
-                        <MapPin size={13} /> Titik GPS tersimpan ({coords.latitude}, {coords.longitude})
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setCoords(null)}
-                        aria-label="Hapus titik GPS"
-                        className="rounded p-0.5 text-muted hover:text-red-600"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  )}
-                  <Err e={errors.address} />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="quantity">Jumlah unit</Label>
-                    <input id="quantity" type="number" min={1} className="field" {...register('quantity')} />
-                    <Err e={errors.quantity} />
-                  </div>
-                  <div>
-                    <Label htmlFor="payment">Pembayaran</Label>
-                    <select id="payment" className="field" {...register('payment')}>
-                      <option value="Tunai">Tunai / M-Banking</option>
-                      <option value="Tabung">Sistem Tabung</option>
-                    </select>
-                  </div>
-                  {watch('payment') === 'Tabung' && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-                    <p className="font-semibold">Ketentuan Sistem Tabung:</p>
-                    <ul className="mt-1 list-disc space-y-1 pl-4">
-                      <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
-                      <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
-                      <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
-                    </ul>
-                  </div>
-                )}
-                </div>
-
-                <div>
-                  <Label htmlFor="needBy">Dibutuhkan sebelum (opsional)</Label>
-                  <input id="needBy" type="date" min={minDate()} className="field" {...register('needBy')} />
-                  <Err e={errors.needBy} />
-                  <p className="mt-1.5 text-xs text-muted">
-                    Estimasi pengerjaan ±2 bulan. Pesanan mendadak (1 minggu / 1 bulan) belum dapat diterima.
-                  </p>
-                </div>
-
-                <div className="pt-1">
-                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gold/40 bg-cream/85 p-3.5 text-sm leading-relaxed text-bark">
+              }
+              if (o.kind === 'toggle') {
+                return (
+                  <label
+                    key={o.key}
+                    className="flex cursor-pointer items-center justify-between gap-4 border border-[#1B130D]/12 bg-white px-4 py-3 text-sm text-[#1B130D] transition duration-300 hover:border-[#1B130D]/40 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none"
+                  >
+                    <span>{o.label}</span>
                     <input
                       type="checkbox"
-                      {...register('agreedToTerms')}
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-[#6E3F22]"
+                      checked={Boolean(opts[o.key])}
+                      onChange={(e) => {
+                        setActivePreset('');
+                        setOpts((prev) => ({ ...prev, [o.key]: e.target.checked }));
+                      }}
+                      className="h-5 w-5 shrink-0 cursor-pointer accent-[#3B2617]"
                     />
-                    <span>
-                      Saya mengisi data dengan benar dan memahami pengajuan custom ini berstatus <strong>Menunggu Konfirmasi WA</strong> (pengerjaan baru dimulai setelah harga akhir &amp; DP disepakati bersama Pak Nanang di WhatsApp).
-                    </span>
                   </label>
-                  <Err e={errors.agreedToTerms} />
+                );
+              }
+              return (
+                <div key={o.key}>
+                  <p className="mb-2 text-sm font-semibold text-[#1B130D]">{o.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {o.choices.map((c) => {
+                      const active = opts[o.key] === c;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setActivePreset('');
+                            setOpts((prev) => {
+                              const next = { ...prev, [o.key]: c };
+                              if (type === 'meja' && o.key === 'versi') {
+                                if (c === 'Meja Tamu') {
+                                  setDims({ w: 120, d: 62, h: 44 });
+                                  next.laci = '2 Laci';
+                                  next.rakBawah = false;
+                                } else if (c === 'Meja Belajar / Kerja') {
+                                  setDims({ w: 130, d: 65, h: 75 });
+                                  next.laci = '2 Laci';
+                                  next.rakBawah = false;
+                                } else if (c === 'Meja Rias') {
+                                  setDims({ w: 110, d: 48, h: 75 });
+                                  next.laci = '2 Laci';
+                                  next.rakBawah = false;
+                                } else if (c === 'Meja Makan') {
+                                  setDims({ w: 180, d: 90, h: 76 });
+                                  next.laci = 'Tanpa Laci';
+                                  next.rakBawah = false;
+                                }
+                              }
+                              return next;
+                            });
+                          }}
+                          className={chip(active)}
+                        >
+                          {c}
+                          {o.suffix ?? ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {!isOwner && (
+              <div className="space-y-4 border-t border-[#1B130D]/10 pt-5">
+                <div>
+                  <Label htmlFor="note">Catatan tambahan (opsional)</Label>
+                  <textarea
+                    id="note"
+                    rows={2}
+                    className="field"
+                    placeholder="Contoh: posisi kompor/wastafel sebelah kanan, minta ukiran kaligrafi, atau request sekat khusus..."
+                    {...register('note')}
+                  />
+                  <Err e={errors.note} />
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-semibold text-[#1B130D]">Unggah sketsa / foto referensi (opsional, maks. 3)</p>
+                    {photos.length > 0 && <span className="text-xs font-semibold text-[#6B5E52]">{photos.length}/3</span>}
+                  </div>
+                  {photos.length > 0 && (
+                    <div className="mb-3 grid grid-cols-3 gap-2.5">
+                      {photos.map((ph) => (
+                        <div key={ph.id} className="relative overflow-hidden border border-[#1B130D]/12 bg-[#F4EFE7]">
+                          <img src={ph.url} alt={ph.name} className="aspect-square w-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(ph.id)}
+                            aria-label={`Hapus ${ph.name}`}
+                            className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white hover:bg-red-600"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {photos.length < 3 && (
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-[#1B130D]/25 bg-white/60 py-5 text-center text-sm text-[#6B5E52] transition hover:border-[#6E3F22] hover:text-[#6E3F22]">
+                      <span className="inline-flex items-center gap-2 font-medium text-[#1B130D]">
+                        <ImagePlus size={17} /> Pilih sketsa atau foto ide
+                      </span>
+                      <span className="text-xs">JPG atau PNG, maksimal 8 MB per gambar</span>
+                      <input type="file" accept="image/*" multiple className="sr-only" onChange={onPhotos} />
+                    </label>
+                  )}
                 </div>
               </div>
-            </section>
+            )}
+          </div>
+        );
+
+      default:
+        if (isOwner) {
+          return (
+            <div className="bg-espresso p-5 text-cream">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light">
+                <Crown size={14} className="text-gold" /> Mode pratinjau owner
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-cream/80">
+                Akun owner dapat menguji pilihan jenis, warna, ukuran, dan desain, tetapi tidak dapat mengajukan pesanan custom.
+              </p>
+              <Link to="/admin" className="btn-gold mt-4 inline-flex text-sm">
+                <Crown size={15} /> Kelola pesanan di Dashboard Owner
+              </Link>
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="name">Nama lengkap</Label>
+                <input id="name" className="field" placeholder="Nama kamu" autoComplete="name" {...register('name')} />
+                {user?.email && (
+                  <p className="mt-1 text-xs text-muted">
+                    Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke Pesanan Saya).
+                  </p>
+                )}
+                <Err e={errors.name} />
+              </div>
+              <div>
+                <Label htmlFor="phone">Nomor WhatsApp aktif</Label>
+                <input id="phone" type="tel" inputMode="tel" className="field" placeholder="Contoh: 081234567890" autoComplete="tel" {...register('phone')} />
+                <Err e={errors.phone} />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="address" className="text-[15px] font-medium text-bark">
+                  Kota &amp; alamat pengiriman
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGetLocation}
+                  disabled={locating || submitting}
+                  className="inline-flex items-center gap-1 border border-[#1B130D]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#6E3F22] transition hover:border-[#6E3F22] disabled:opacity-60"
+                >
+                  {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
+                  {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai lokasi GPS'}
+                </button>
+              </div>
+              <textarea id="address" rows={2} className="field" placeholder="Contoh: Jl. Sudirman No. 12, Palembang" {...register('address')} />
+              {coords && (
+                <div className="mt-2 flex items-center justify-between gap-2 border border-sage/30 bg-sage/10 px-3 py-1.5 text-xs text-espresso">
+                  <a
+                    href={`https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-teak underline"
+                  >
+                    <MapPin size={13} /> Titik GPS tersimpan ({coords.latitude}, {coords.longitude})
+                  </a>
+                  <button type="button" onClick={() => setCoords(null)} aria-label="Hapus titik GPS" className="rounded p-0.5 text-muted hover:text-red-600">
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+              <Err e={errors.address} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="quantity">Jumlah unit</Label>
+                <input id="quantity" type="number" min={1} className="field" {...register('quantity')} />
+                <Err e={errors.quantity} />
+              </div>
+              <div>
+                <Label htmlFor="payment">Pembayaran</Label>
+                <select id="payment" className="field" {...register('payment')}>
+                  <option value="Tunai">Tunai / M-Banking</option>
+                  <option value="Tabung">Sistem Tabung</option>
+                </select>
+              </div>
+            </div>
+            {watch('payment') === 'Tabung' && (
+              <div className="border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                <p className="font-semibold">Ketentuan Sistem Tabung:</p>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
+                  <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
+                  <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
+                </ul>
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="needBy">Dibutuhkan sebelum (opsional)</Label>
+              <input id="needBy" type="date" min={minDate()} className="field" {...register('needBy')} />
+              <Err e={errors.needBy} />
+              <p className="mt-1.5 text-xs text-muted">Estimasi pengerjaan ±2 bulan. Pesanan mendadak (1 minggu / 1 bulan) belum dapat diterima.</p>
+            </div>
+
+            {/* Simulasi estimasi harga & lama produksi */}
+            <div className="space-y-2.5 border border-[#1B130D]/10 bg-[#FAF6F0] p-4">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8A6A2F]">
+                <Calculator size={13} /> Simulasi estimasi harga &amp; produksi
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {[
+                  ['bahan_kayu', 'Bahan kayu', ['Kayu Jati Jepara', 'Kayu Jati Lokal', 'Kayu Mahoni']],
+                  ['lokasi_pengiriman', 'Lokasi kirim', ['Dalam Kota Jambi', 'Luar Kota Jambi']],
+                  ['sistem_konstruksi', 'Konstruksi', ['Paten (Lem & Baut)', 'Knock-Down (Bongkar Pasang)']],
+                  ['penempatan_ruangan', 'Penempatan', ['Lantai 1', 'Lantai 2']],
+                ].map(([key, label, choices]) => (
+                  <label key={key} className="space-y-1">
+                    <span className="font-semibold text-bark">{label}</span>
+                    <select
+                      className="field !py-1.5 text-xs"
+                      value={estInput[key]}
+                      onChange={(e) => setEstInput((p) => ({ ...p, [key]: e.target.value }))}
+                    >
+                      {choices.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {estInput.lokasi_pengiriman === 'Luar Kota Jambi' && (
+                <p className="border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                  Saran untuk pengiriman <strong>luar kota Jambi</strong>: pertimbangkan konstruksi <strong>Knock-Down</strong> agar lebih aman dan hemat ongkir.
+                </p>
+              )}
+              <button type="button" onClick={handleEstimate} disabled={estimating} className="btn-outline !min-h-[38px] w-full text-xs disabled:opacity-60">
+                {estimating ? (
+                  <>
+                    <LogoLoader size={14} tone="ink" /> Menghitung estimasi...
+                  </>
+                ) : (
+                  <>
+                    <Calculator size={14} /> Hitung estimasi harga &amp; waktu
+                  </>
+                )}
+              </button>
+              {estimateError && <p className="bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">{estimateError}</p>}
+              {estimatePred && (
+                <div className="space-y-1.5 border border-[#1B130D]/10 bg-white p-3 text-xs">
+                  {[
+                    ['Harga satuan', formatRupiah(estimatePred.estimasi_harga_satuan_idr || 0)],
+                    ['Total estimasi', formatRupiah(estimatePred.estimasi_total_harga_idr || 0)],
+                    ['Rentang total', formatEstimateRange(estimatePred.rentang_total_harga_idr, true)],
+                    ['Lama produksi', `${estimatePred.estimasi_lama_produksi_hari ?? '-'} hari`],
+                    ['Rentang produksi', formatEstimateRange(estimatePred.rentang_lama_produksi_hari, false)],
+                    ...(estimatePred.customer_tier ? [['Customer tier', estimatePred.customer_tier]] : []),
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-2">
+                      <span className="text-muted">{k}</span>
+                      <strong className="text-espresso">{v}</strong>
+                    </div>
+                  ))}
+                  {estimatePred.rekomendasi_konstruksi && (
+                    <p className="bg-sand/70 px-2 py-1 text-[11px] text-bark">
+                      <strong>Rekomendasi konstruksi:</strong> {estimatePred.rekomendasi_konstruksi}
+                    </p>
+                  )}
+                  <p className="border-t border-line pt-1.5 text-[11px] leading-relaxed text-muted">
+                    {estimateResult.disclaimer ||
+                      estimatePred.disclaimer ||
+                      'Angka di atas merupakan estimasi awal model Data Science. Harga final tetap mengikuti kesepakatan dengan pemilik toko.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="flex cursor-pointer items-start gap-3 border border-[#1B130D]/12 bg-white p-3.5 text-sm leading-relaxed text-bark">
+                <input type="checkbox" {...register('agreedToTerms')} className="mt-0.5 h-5 w-5 shrink-0 accent-[#3B2617]" />
+                <span>
+                  Saya mengisi data dengan benar dan memahami pengajuan custom ini berstatus <strong>Menunggu Konfirmasi WA</strong> (pengerjaan baru dimulai setelah harga akhir &amp; DP disepakati bersama Pak Nanang di WhatsApp).
+                </span>
+              </label>
+              <Err e={errors.agreedToTerms} />
+            </div>
+          </div>
+        );
+    }
+  };
+
+  const isLast = step === STEPS.length - 1;
+
+  // Tombol pil; penanda gelap "meluncur" ke tombol aktif (pillId sama = satu kelompok).
+  const toolBtn = (active, onClick, label, extra = {}, pillId = null) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] transition-colors duration-200 ${
+        active ? 'text-white' : 'text-[#1B130D]/75 hover:bg-[#1B130D]/[0.07] hover:text-[#1B130D]'
+      } ${active && !pillId ? 'bg-[#1B130D]' : ''}`}
+      {...extra}
+    >
+      {active && pillId && (
+        <motion.span layoutId={pillId} className="absolute inset-0 rounded-full bg-[#1B130D]" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />
+      )}
+      <span className="relative">{label}</span>
+    </button>
+  );
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit, onInvalid)}
+      onKeyDown={onFormKeyDown}
+      noValidate
+      className="grid bg-[#FBF8F3] lg:h-[var(--studio-h)] lg:grid-cols-[3fr_1fr]"
+      style={{ '--studio-h': `calc(100dvh - ${headerH}px)` }}
+    >
+      {/* KIRI: PANGGUNG PRATINJAU */}
+      <div
+        className="relative flex min-h-[46vh] flex-col sm:min-h-[60vh] lg:min-h-0"
+        // Warna panggung mengikuti dinding & lantai gambar pratinjau agar menyatu tanpa tepi.
+        style={{ background: 'linear-gradient(to bottom, #FCF8F1 0%, #F1E7D6 62%, #E6D5BA 100%)' }}
+      >
+        <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-28 pt-20 sm:px-8 lg:px-10">
+          {isSketchOnly ? (
+            photos.length > 0 ? (
+              <img src={photos[0].url} alt={photos[0].name} className="max-h-full max-w-full object-contain" />
+            ) : (
+              <div className="flex flex-col items-center text-center text-[#1B130D]/60">
+                <Upload size={30} strokeWidth={1.3} />
+                <p className="mt-3 text-sm">Unggah sketsa di langkah Detail</p>
+              </div>
+            )
+          ) : view === '3d' ? null : (
+            <div
+              className="w-full max-w-[min(100%,calc((var(--studio-h,100dvh)-13rem)*1.54))]"
+              style={{
+                WebkitMaskImage: 'radial-gradient(ellipse 72% 78% at 50% 50%, #000 62%, transparent 100%)',
+                maskImage: 'radial-gradient(ellipse 72% 78% at 50% 50%, #000 62%, transparent 100%)',
+              }}
+            >
+              <FurniturePreview type={type} dims={dims} opts={opts} finish={finish} sheen={sheen} view={view} showScale={showScale} personHeight={personHeight} />
+            </div>
           )}
         </div>
 
-        {/* KOLOM KANAN: PRATINJAU REPLIKA DESKTOP + KOYO LIVE */}
-        <aside className="lg:sticky lg:top-20 lg:self-start">
-          <div className="luxury-panel overflow-hidden border-gold/40 shadow-lift">
-            <div className="hidden lg:block">
-              {isSketchOnly ? (
-                <div className="border-b border-line bg-cream/60 p-6 text-center">
-                  {photos.length > 0 ? (
-                    <div className="space-y-2.5">
-                      <img
-                        src={photos[0].url}
-                        alt={photos[0].name}
-                        className="mx-auto max-h-[240px] w-full rounded-xl border border-line bg-white object-contain"
-                      />
-                      <p className="text-xs font-semibold text-teak">
-                        {photos.length} foto / sketsa referensi terlampir
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-white/70 px-5 py-10">
-                      <span className="grid h-12 w-12 place-items-center rounded-full bg-sand text-teak">
-                        <ImagePlus size={22} />
-                      </span>
-                      <p className="mt-3 text-sm font-bold text-espresso">
-                        Mode Bebas Tanpa Pratinjau 2D/3D
-                      </p>
-                      <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-                        Cocok untuk desain khusus di luar daftar. Cukup isi perkiraan ukuran dan unggah foto atau sketsa contoh di Langkah 3.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="luxury-dark flex items-center justify-between gap-2 border-b border-gold/30 px-3.5 py-2.5">
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Sudut pandang pratinjau">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={view === 'front'}
-                        onClick={() => setView('front')}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          view === 'front' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
-                        }`}
-                      >
-                        Tampak Depan
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={view === 'side'}
-                        onClick={() => setView('side')}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          view === 'side' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
-                        }`}
-                      >
-                        Tampak Samping
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={view === '3d'}
-                        onClick={() => setView('3d')}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          view === '3d' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
-                        }`}
-                      >
-                        Tampak 3D
-                      </button>
-                      {type === 'lemari' && (
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={view === 'inside'}
-                          onClick={() => setView('inside')}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                            view === 'inside' ? 'bg-gold text-espresso shadow-gold' : 'text-cream/75 hover:bg-white/10 hover:text-cream'
-                          }`}
-                        >
-                          Tata Dalam
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowScale((v) => !v)}
-                      aria-pressed={showScale}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                        showScale ? 'border-gold/50 bg-gold/20 text-gold-light' : 'border-white/20 bg-white/5 text-cream/70 hover:border-gold/40'
-                      }`}
-                      title="Tampilkan pembanding tinggi manusia 170 cm"
-                    >
-                      <User size={13} /> 170cm
-                    </button>
-                  </div>
-
-                  {view === '3d' ? (
-                    <div className="p-3">
-                      <Furniture3DPreview
-                        type={type}
-                        dims={dims}
-                        opts={opts}
-                        finish={finish}
-                        sheen={sheen}
-                        initialHeight={170}
-                      />
-                    </div>
-                  ) : (
-                    <FurniturePreview
-                      type={type}
-                      dims={dims}
-                      opts={opts}
-                      finish={finish}
-                      sheen={sheen}
-                      view={view}
-                      showScale={showScale}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Saran Singkat dari Koyo */}
-            <div className="flex items-start gap-3 border-y border-line bg-gradient-to-r from-cream via-white to-sand/50 px-4 py-3">
-              <span className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-white bg-sand shadow-soft">
-                <Koyo face mood="excited" tracking={false} className="h-full w-full" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-teak">
-                  <Sparkles size={11} className="text-gold" /> Kata Koyo
-                </p>
-                <AnimatePresence mode="wait">
-                  <motion.p
-                    key={koyoTip}
-                    initial={{ opacity: 0, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -3 }}
-                    transition={{ duration: 0.2 }}
-                    className="mt-0.5 text-xs leading-relaxed text-bark"
-                  >
-                    "{koyoTip}"
-                  </motion.p>
-                </AnimatePresence>
-              </div>
-            </div>
-
-            {/* Ringkasan & Tombol Aksi */}
-            <div className="space-y-3 p-5 text-[14.5px]">
-              <div>
-                <span className="inline-block rounded-full bg-sand px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-teak">
-                  {spec.categoryLabel}
-                </span>
-                <p className="font-heading mt-1 text-xl font-bold text-bark">{spec.title}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-teak">
-                  <Ruler size={14} /> {spec.size}
-                </p>
-              </div>
-
-              <div className="space-y-1 text-sm text-muted">
-                <p>
-                  <span className="font-semibold text-bark">Finishing:</span> {spec.finish}
-                </p>
-                <p>
-                  <span className="font-semibold text-bark">Detail:</span> {spec.options}
-                </p>
-              </div>
-              <div className="space-y-2.5 rounded-xl border border-gold/35 bg-cream/75 p-3.5">
-                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teak">
-                  <Calculator size={13} className="text-gold-dark" /> Simulasi Estimasi Harga &amp; Produksi (AI/DS)
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1">
-                    <span className="font-semibold text-bark">Bahan Kayu</span>
-                    <select
-                      className="field !py-1.5 text-xs"
-                      value={estInput.bahan_kayu}
-                      onChange={(e) => setEstInput((p) => ({ ...p, bahan_kayu: e.target.value }))}
-                    >
-                      <option value="Kayu Jati Jepara">Kayu Jati Jepara</option>
-                      <option value="Kayu Jati Lokal">Kayu Jati Lokal</option>
-                      <option value="Kayu Mahoni">Kayu Mahoni</option>
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="font-semibold text-bark">Lokasi Kirim</span>
-                    <select
-                      className="field !py-1.5 text-xs"
-                      value={estInput.lokasi_pengiriman}
-                      onChange={(e) => setEstInput((p) => ({ ...p, lokasi_pengiriman: e.target.value }))}
-                    >
-                      <option value="Dalam Kota Jambi">Dalam Kota Jambi</option>
-                      <option value="Luar Kota Jambi">Luar Kota Jambi</option>
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="font-semibold text-bark">Konstruksi</span>
-                    <select
-                      className="field !py-1.5 text-xs"
-                      value={estInput.sistem_konstruksi}
-                      onChange={(e) => setEstInput((p) => ({ ...p, sistem_konstruksi: e.target.value }))}
-                    >
-                      <option value="Paten (Lem & Baut)">Paten (Lem &amp; Baut)</option>
-                      <option value="Knock-Down (Bongkar Pasang)">Knock-Down (Bongkar Pasang)</option>
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="font-semibold text-bark">Penempatan</span>
-                    <select
-                      className="field !py-1.5 text-xs"
-                      value={estInput.penempatan_ruangan}
-                      onChange={(e) => setEstInput((p) => ({ ...p, penempatan_ruangan: e.target.value }))}
-                    >
-                      <option value="Lantai 1">Lantai 1</option>
-                      <option value="Lantai 2">Lantai 2</option>
-                    </select>
-                  </label>
-                </div>
-
-                {estInput.lokasi_pengiriman === 'Luar Kota Jambi' && (
-                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
-                    Saran pengiriman <strong>Luar Kota Jambi</strong>: pertimbangkan opsi konstruksi <strong>Knock-Down</strong> agar lebih aman dan hemat ongkir.
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleEstimate}
-                  disabled={estimating}
-                  className="btn-gold !min-h-[38px] w-full text-xs disabled:opacity-60"
-                >
-                  {estimating ? (
-                    <>
-                      <LogoLoader size={14} tone="ink" /> Menghitung estimasi...
-                    </>
-                  ) : (
-                    <>
-                      <Calculator size={14} /> Hitung Estimasi Harga &amp; Waktu
-                    </>
-                  )}
-                </button>
-
-                {estimateError && (
-                  <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">
-                    {estimateError}
-                  </p>
-                )}
-
-                {estimateResult && (() => {
-                  const pred = estimateResult.prediction || estimateResult;
-                  const disclaimer =
-                    estimateResult.disclaimer ||
-                    pred.disclaimer ||
-                    'Angka di atas merupakan estimasi awal model Data Science. Harga final tetap mengikuti kesepakatan dengan pemilik toko.';
-                  return (
-                    <div className="space-y-1.5 rounded-xl border border-gold/40 bg-white p-3 text-xs">
-                      <div className="flex justify-between gap-2">
-                        <span className="text-muted">Harga Satuan:</span>
-                        <strong className="text-espresso">
-                          {formatRupiah(pred.estimasi_harga_satuan_idr || 0)}
-                        </strong>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-muted">Total Estimasi:</span>
-                        <strong className="text-teak">
-                          {formatRupiah(pred.estimasi_total_harga_idr || 0)}
-                        </strong>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-muted">Rentang Total:</span>
-                        <span className="font-semibold text-bark">
-                          {formatEstimateRange(pred.rentang_total_harga_idr, true)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-muted">Lama Produksi:</span>
-                        <strong className="text-espresso">
-                          {pred.estimasi_lama_produksi_hari ?? '-'} hari
-                        </strong>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <span className="text-muted">Rentang Produksi:</span>
-                        <span className="font-semibold text-bark">
-                          {formatEstimateRange(pred.rentang_lama_produksi_hari, false)}
-                        </span>
-                      </div>
-                      {pred.customer_tier && (
-                        <div className="flex justify-between gap-2">
-                          <span className="text-muted">Customer Tier:</span>
-                          <span className="font-semibold text-teak">{pred.customer_tier}</span>
-                        </div>
-                      )}
-                      {pred.rekomendasi_konstruksi && (
-                        <p className="rounded-lg bg-sand/70 px-2 py-1 text-[11px] text-bark">
-                          <strong>Rekomendasi Konstruksi:</strong> {pred.rekomendasi_konstruksi}
-                        </p>
-                      )}
-                      <p className="border-t border-line pt-1.5 text-[11px] leading-relaxed text-muted">
-                        {disclaimer}
-                      </p>
-                    </div>
-                  );
-                })()}
-              </div>
-              <p className="rounded-xl bg-cream px-3 py-2 text-xs leading-relaxed text-muted">
-                Gambar adalah ilustrasi pratinjau replika. Harga akhir, DP/sistem tabung, &amp; jadwal (±2 bulan) disepakati bersama Pak Nanang lewat WhatsApp.
-              </p>
-
-              {isOwner ? (
-                <div className="rounded-xl border border-gold/40 bg-espresso p-4 text-cream">
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gold-light">
-                    <Crown size={13} className="text-gold" /> Mode Pratinjau Owner
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-cream/80">
-                    Akun Owner hanya melihat pratinjau replika dan tidak dapat mengajukan pesanan.
-                  </p>
-                  <Link to="/admin" className="btn-gold mt-3 !min-h-[40px] w-full text-xs">
-                    Buka Dashboard Owner
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-2 pt-1">
-                  <button type="submit" disabled={submitting} className="btn-primary btn-shimmer w-full disabled:opacity-65">
-                    {submitting ? (
-                      <>
-                        <LogoLoader size={18} /> Mengirim rancangan...
-                      </>
-                    ) : (
-                      <>
-                        <MessageCircle size={18} /> Ajukan Pesanan Custom
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={askKoyoAboutDesign}
-                    className="btn-soft !min-h-[42px] w-full text-sm"
-                  >
-                    <Sparkles size={15} className="text-gold" /> Diskusikan Desain Ini ke Koyo
-                  </button>
-                </div>
-              )}
+        {/* Lapisan 3D: dibuat sekali saat pertama dibuka, lalu disimpan (disembunyikan saat 2D) agar
+            pindah Depan/Samping/3D tidak membangun ulang ruang 3D yang berat. */}
+        {has3D && !isSketchOnly && (
+          <div
+            className={
+              view === '3d'
+                ? 'absolute inset-0'
+                : ready3D
+                  ? 'hidden'
+                  : 'pointer-events-none absolute inset-0 opacity-0' // sedang disiapkan di latar belakang
+            }
+            aria-hidden={view !== '3d'}
+          >
+            <Furniture3DPreview
+              fill
+              type={type}
+              dims={dims}
+              opts={opts}
+              finish={finish}
+              sheen={sheen}
+              personHeight={personHeight}
+              showPerson={showScale}
+              onReady={() => setReady3D(true)}
+            />
+          </div>
+        )}
+        {view === '3d' && !isSketchOnly && !ready3D && (
+          <div className="absolute inset-0 z-[5] grid place-items-center bg-[#FBF8F3]/70 backdrop-blur-[2px]">
+            <div className="flex flex-col items-center gap-3 text-sm text-[#1B130D]/70">
+              <LogoLoader size={34} />
+              Memuat 3D…
             </div>
           </div>
-        </aside>
-      </form>
-    </div>
+        )}
+
+        {/* Atas: pilihan sudut pandang */}
+        {!isSketchOnly && (
+          <div
+            className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1 border border-[#1B130D]/10 bg-white/95 shadow-[0_8px_24px_-12px_rgba(27,19,13,0.35)] backdrop-blur"
+            role="tablist"
+            aria-label="Sudut pandang pratinjau"
+          >
+            {toolBtn(view === 'front', () => setView('front'), 'Depan', { role: 'tab', 'aria-selected': view === 'front' }, 'lk-view-pill')}
+            {toolBtn(view === 'side', () => setView('side'), 'Samping', { role: 'tab', 'aria-selected': view === 'side' }, 'lk-view-pill')}
+            {toolBtn(view === '3d', open3D, '3D', { role: 'tab', 'aria-selected': view === '3d' }, 'lk-view-pill')}
+            {type === 'lemari' &&
+              toolBtn(view === 'inside', () => setView('inside'), 'Tata dalam', { role: 'tab', 'aria-selected': view === 'inside' }, 'lk-view-pill')}
+          </div>
+        )}
+
+        {/* Bawah: orang pembanding + tingginya (berlaku untuk 2D & 3D) */}
+        {!isSketchOnly && (
+          <div className={`absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full py-1 pl-1 border border-[#1B130D]/10 bg-white/95 shadow-[0_8px_24px_-12px_rgba(27,19,13,0.35)] backdrop-blur ${showScale ? 'w-[min(92%,420px)] pr-4' : 'pr-1'}`}>
+            {toolBtn(showScale, () => setShowScale((v) => !v), showScale ? 'Orang' : 'Tampilkan orang', { 'aria-pressed': showScale })}
+            {showScale && (
+              <>
+                <input
+                  type="range"
+                  min={140}
+                  max={200}
+                  step={1}
+                  value={personHeight}
+                  onChange={(e) => setPersonHeight(Number(e.target.value))}
+                  aria-label="Tinggi orang"
+                  className="h-1.5 w-full cursor-pointer accent-[#1B130D]"
+                />
+                <span className="w-14 shrink-0 text-right text-[12.5px] font-semibold tabular-nums text-[#1B130D]">{personHeight} cm</span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Baris status */}
+        <div className="absolute bottom-0 right-0 z-10 flex items-center px-4 py-4 text-[11px] text-[#1B130D]/60 sm:px-6">
+          <button type="button" onClick={resetDesign} className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-[#1B130D]/75 transition hover:text-[#1B130D]">
+            <RotateCcw size={13} /> Ulang dari awal
+          </button>
+        </div>
+      </div>
+
+      {/* KANAN: PANEL LANGKAH */}
+      <section ref={stepPanelRef} className="flex min-h-0 flex-col border-t border-[#1B130D]/10 bg-[#FBF8F3] lg:border-l lg:border-t-0">
+        <div data-step-scroll className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-7 sm:px-8">
+          {/* Penunjuk langkah: selesai = cokelat bercentang, aktif = hitam, berikutnya = lingkaran garis */}
+          <ol className="flex items-start" aria-label="Langkah merancang">
+            {STEPS.map((s, i) => {
+              const done = i < step;
+              const current = i === step;
+              const isLastStep = i === STEPS.length - 1;
+              return (
+                <li key={s.short} className={isLastStep ? 'shrink-0' : 'min-w-0 flex-1'}>
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => goStep(i)}
+                      aria-current={current ? 'step' : undefined}
+                      aria-label={`Langkah ${i + 1}: ${s.short}`}
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-[13px] font-medium tabular-nums transition-colors duration-300 ${
+                        done
+                          ? 'border-[#9A7448] bg-[#9A7448] text-white hover:bg-[#87653D]'
+                          : current
+                            ? 'border-[#1B130D] bg-[#1B130D] text-white'
+                            : 'border-[#1B130D]/20 bg-white text-[#1B130D]/55 hover:border-[#1B130D]/45'
+                      }`}
+                    >
+                      {done ? <Check size={15} strokeWidth={2.4} /> : i + 1}
+                    </button>
+                    {!isLastStep && (
+                      <span className="relative mx-2 h-[2px] flex-1 overflow-hidden bg-[#1B130D]/12" aria-hidden="true">
+                        <span
+                          className={`absolute inset-y-0 left-0 transition-all duration-500 ease-out ${done ? 'bg-[#9A7448]' : 'bg-[#1B130D]'}`}
+                          style={{ width: done ? '100%' : current ? '55%' : '0%' }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => goStep(i)}
+                    tabIndex={-1}
+                    className={`mt-2 block max-w-[5.5rem] pr-2 text-left text-[12px] leading-tight transition-colors ${
+                      done ? 'text-[#9A7448]' : current ? 'font-semibold text-[#1B130D]' : 'text-[#1B130D]/50'
+                    }`}
+                  >
+                    {s.short}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          <h2 className="font-heading mt-8 text-[26px] font-medium tracking-tight text-[#1B130D]">{STEPS[step].title}</h2>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -14 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="mt-6"
+            >
+              {renderStep()}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Tombol bawah */}
+        <div className="sticky bottom-0 flex gap-2.5 border-t border-[#1B130D]/10 bg-[#FBF8F3] px-5 py-4 sm:px-8">
+          {step > 0 && (
+            <button
+              type="button"
+              onClick={() => goStep(step - 1)}
+              aria-label="Kembali"
+              className="group grid h-12 w-12 shrink-0 place-items-center border border-[#1B130D]/15 bg-white text-[#1B130D] transition hover:border-[#1B130D]/45"
+            >
+              <ArrowLeft size={17} className="transition-transform duration-300 group-hover:-translate-x-1" />
+            </button>
+          )}
+          {!isLast ? (
+            <button
+              key="next"
+              type="button"
+              onClick={(e) => {
+                // Jangan sampai klik ini ikut mengirim formulir saat tombol berganti jadi "Ajukan pesanan".
+                e.preventDefault();
+                goStep(step + 1);
+              }}
+              className="group inline-flex h-12 flex-1 items-center justify-center gap-2 bg-[#1B130D] text-sm font-medium text-white transition hover:bg-[#3B2617] active:scale-[0.99]"
+            >
+              Selanjutnya <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </button>
+          ) : isOwner ? (
+            <Link to="/admin" className="inline-flex h-12 flex-1 items-center justify-center gap-2 bg-[#1B130D] text-sm font-medium text-white">
+              <Crown size={15} /> Dashboard Owner
+            </Link>
+          ) : (
+            <button
+              key="submit"
+              type="submit"
+              disabled={submitting}
+              className="group inline-flex h-12 flex-1 items-center justify-center gap-2 bg-[#1B130D] text-sm font-medium text-white transition hover:bg-[#3B2617] active:scale-[0.99] disabled:opacity-60"
+            >
+              {submitting ? (
+                <>
+                  <LogoLoader size={16} /> Mengirim...
+                </>
+              ) : (
+                <>
+                  Ajukan pesanan <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </section>
+    </form>
   );
 }

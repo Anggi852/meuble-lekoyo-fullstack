@@ -307,6 +307,19 @@ function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
   if (bctx) bctx.putImageData(bimg, 0, 0);
 }
 
+// Gambar tekstur kayu (piksel demi piksel) itu berat: simpan kanvasnya per warna, lalu buat
+// tekstur baru dari kanvas yang sama. Pindah warna/kembali ke 3D tidak menggambar ulang.
+const TEXTURE_CANVAS_CACHE = new Map();
+function cachedTextureSet(key, factory) {
+  const hit = TEXTURE_CANVAS_CACHE.get(key);
+  if (!hit) {
+    const set = factory();
+    TEXTURE_CANVAS_CACHE.set(key, set);
+    return { map: set.map.clone(), bumpMap: set.bumpMap.clone() };
+  }
+  return { map: hit.map.clone(), bumpMap: hit.bumpMap.clone() };
+}
+
 function createWoodTextureSet(baseHex, grainHex) {
   const size = 1024;
   const cCanvas = document.createElement('canvas');
@@ -3222,7 +3235,18 @@ export default function Furniture3DPreview({
   finish,
   sheen = 'doff',
   initialHeight = 170,
+  // Opsional, dikendalikan dari luar (halaman Custom): tinggi & tampil-tidaknya orang.
+  personHeight: personHeightProp,
+  showPerson: showPersonProp,
+  // fill: memenuhi tinggi wadah tanpa kartu & kontrol bawaan (panggung studio).
+  fill = false,
+  // Dipanggil sekali setelah gambar 3D pertama tampil (untuk menutup tanda "memuat").
+  onReady,
 }) {
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  });
   const containerRef = useRef(null);
   const overlayHostRef = useRef(null);
   const engineRef = useRef(null);
@@ -3233,9 +3257,11 @@ export default function Furniture3DPreview({
   const lastKeyRef = useRef(sceneKey);
 
   const canSit = isSittableFurniture(type, opts);
-  const [showPerson, setShowPerson] = useState(true);
+  const [showPersonState, setShowPerson] = useState(true);
+  const showPerson = showPersonProp ?? showPersonState;
   const [pose, setPose] = useState(canSit ? 'sitting' : 'standing');
-  const [personHeight, setPersonHeight] = useState(Number(initialHeight) || 170);
+  const [personHeightState, setPersonHeight] = useState(Number(initialHeight) || 170);
+  const personHeight = personHeightProp ?? personHeightState;
   const [expanded, setExpanded] = useState(false);
 
   const effectivePose = canSit ? pose : 'standing';
@@ -3639,7 +3665,12 @@ export default function Furniture3DPreview({
 
       if (composer) composer.render();
       else renderer.render(scene, camera);
+      if (!readySent) {
+        readySent = true;
+        onReadyRef.current?.();
+      }
     };
+    let readySent = false;
     animate();
     return () => {
       cancelAnimationFrame(rafId);
@@ -3677,11 +3708,12 @@ export default function Furniture3DPreview({
     const fin = getFinishObj(finish);
     const isGlossy = sheen === 'glossy';
 
-    const woodSet = createWoodTextureSet(fin.color, fin.grain);
-    const darkSet = createWoodTextureSet(fin.grain, '#23150c');
-    const lightSet = createWoodTextureSet(shadeHex(fin.color, 26), fin.color);
-    const carvedPanel = createCarvedPanelTextures(fin.color, fin.grain);
-    const carvedBorder = createCarvedBorderTextures(fin.color, fin.grain);
+    const woodSet = cachedTextureSet(`wood|${fin.color}|${fin.grain}`, () => createWoodTextureSet(fin.color, fin.grain));
+    const darkSet = cachedTextureSet(`wood|${fin.grain}|#23150c`, () => createWoodTextureSet(fin.grain, '#23150c'));
+    const lightHex = shadeHex(fin.color, 26);
+    const lightSet = cachedTextureSet(`wood|${lightHex}|${fin.color}`, () => createWoodTextureSet(lightHex, fin.color));
+    const carvedPanel = cachedTextureSet(`panel|${fin.color}|${fin.grain}`, () => createCarvedPanelTextures(fin.color, fin.grain));
+    const carvedBorder = cachedTextureSet(`border|${fin.color}|${fin.grain}`, () => createCarvedBorderTextures(fin.color, fin.grain));
 
     const oldWoodTextures = engine.dynamicTextures.wood;
     const { mats } = engine;
@@ -3802,6 +3834,37 @@ export default function Furniture3DPreview({
       document.body.style.overflow = prevOverflow;
     };
   }, [expanded]);
+
+  if (fill) {
+    return (
+      <div className="relative h-full w-full">
+        <div ref={containerRef} className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing" />
+        <div
+          ref={tooltipRef}
+          className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 rounded-full bg-cream/85 px-2.5 py-0.5 text-[11px] font-medium text-espresso opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-150"
+        >
+          Klik untuk membuka
+        </div>
+        {showPerson && canSit && (
+          <div className="absolute left-4 top-4 z-10 flex gap-1 rounded-full border border-[#1B130D]/10 bg-white/90 p-1 text-xs backdrop-blur">
+            {[
+              ['standing', 'Berdiri'],
+              ['sitting', 'Duduk'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPose(key)}
+                className={`rounded-full px-3 py-1 transition ${effectivePose === key ? 'bg-[#1B130D] text-white' : 'text-[#1B130D]/75'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-cream/70 p-3">

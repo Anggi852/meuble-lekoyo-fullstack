@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { createContext, useContext, useId } from 'react';
 import { motion } from 'framer-motion';
 import { CUSHION_COLORS, FINISHES, getKamarLayout } from '../data/custom';
 
@@ -73,8 +73,12 @@ function VDim({ y1, y2, x, label }) {
 
 const Shadow = ({ w }) => <ellipse cx={CX} cy={FLOOR + 2} rx={w / 2 + 14} ry="7.5" fill="rgba(43,33,25,.15)" />;
 
+// Tinggi sosok pembanding (cm), bisa diatur dari halaman Custom.
+const HumanHeightContext = createContext(170);
+
 function HumanScale({ scale, x }) {
-  const h = 170 * scale;
+  const personCm = useContext(HumanHeightContext);
+  const h = personCm * scale;
   const top = FLOOR - h;
   const headR = Math.max(4.5, 10.5 * scale);
   const col = 'rgba(122,74,43,0.20)';
@@ -85,7 +89,7 @@ function HumanScale({ scale, x }) {
       <rect x={x - headR * 0.95} y={top + headR * 2.15 + h * 0.39} width={headR * 0.8} height={h * 0.48} rx={headR * 0.35} fill={col} />
       <rect x={x + headR * 0.15} y={top + headR * 2.15 + h * 0.39} width={headR * 0.8} height={h * 0.48} rx={headR * 0.35} fill={col} />
       <text x={x} y={top - 5} textAnchor="middle" fill="#7A6A5C" fontSize="9.5" fontWeight="600">
-        170 cm
+        {personCm} cm
       </text>
     </g>
   );
@@ -2577,6 +2581,7 @@ export default function FurniturePreview({
   sheen = 'doff',
   view = 'front',
   showScale = true,
+  personHeight = 170,
 }) {
   const pid = useId().replace(/:/g, '');
   const finObj = FINISHES.find((f) => f.key === finish) || FINISHES[0];
@@ -2584,6 +2589,7 @@ export default function FurniturePreview({
   const common = { dims, o: opts, c, sheen, view, showScale, pid };
 
   return (
+    <HumanHeightContext.Provider value={personHeight}>
     <svg
       viewBox="-10 0 440 286"
       className="h-auto w-full select-none"
@@ -2634,5 +2640,6 @@ export default function FurniturePreview({
       {type === 'cermin' && <Cermin {...common} />}
       {type === 'lainnya' && <Lainnya {...common} />}
     </svg>
+    </HumanHeightContext.Provider>
   );
 }
