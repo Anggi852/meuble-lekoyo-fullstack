@@ -6,6 +6,8 @@ import Catalog from './pages/Catalog';
 import ProductDetail from './pages/ProductDetail';
 import Wishlist from './pages/Wishlist';
 import Custom from './pages/Custom';
+import About from './pages/About';
+import Faq from './pages/Faq';
 import AdminLogin from './pages/AdminLogin';
 import Overview from './pages/admin/Overview';
 import Orders from './pages/admin/Orders';
@@ -45,6 +47,8 @@ function App() {
           <Route path="/product/:id" element={<ProductDetail />} />
           <Route path="/custom" element={<Custom />} />
           <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/tentang" element={<About />} />
+          <Route path="/faq" element={<Faq />} />
         </Route>
 
         {/* Rute /login diarahkan ke akun pelanggan, bukan portal owner */}

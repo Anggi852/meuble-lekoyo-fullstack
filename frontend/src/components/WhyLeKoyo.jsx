@@ -351,6 +351,12 @@ function BranchDeck({ products }) {
       c.gestureUsed = true;
       glideTo(sectionTop(), () => lockIn(1));
     };
+    // Dari footer naik kembali utuh ke slide 3 dalam satu kali scroll.
+    const enterFromBelow = () => {
+      if (c.gliding) return;
+      c.gestureUsed = true;
+      glideTo(sectionTop(), () => lockIn(-1));
+    };
 
     const leave = (dir, nudge = 0) => {
       if (dir < 0) {
@@ -359,6 +365,19 @@ function BranchDeck({ products }) {
           c.locked = false;
           c.exitDir = -1;
           c.swallowRest = true; // sisa gerakan yang sama tidak ikut menggulir galeri ke ruangan lain
+          root.style.overflow = '';
+          pauseOtherSnaps(1500);
+        });
+        return;
+      }
+      // Dari slide 3 turun: meluncur sampai bagian berikutnya (footer di Beranda) terlihat utuh.
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
+      const target = Math.min(maxY, sectionTop() + section.offsetHeight);
+      if (target > window.scrollY + 4) {
+        glideTo(target, () => {
+          c.locked = false;
+          c.exitDir = 1;
+          c.swallowRest = true;
           root.style.overflow = '';
           pauseOtherSnaps(1500);
         });
@@ -392,6 +411,7 @@ function BranchDeck({ products }) {
       // Bagian ini mulai muncul dari bawah layar (geser jari / scrollbar): langsung pindah utuh ke slide 1.
       if (moveDir > 0 && r.top > 0 && r.top < vh - 4 && prevTop > r.top) enterFromAbove();
       else if (moveDir > 0 && prevTop > 0 && r.top <= 0) lockIn(1);
+      else if (moveDir < 0 && r.top < 0 && r.top > -vh + 4 && prevTop < r.top) enterFromBelow();
       else if (moveDir < 0 && prevTop < 0 && r.top >= 0) lockIn(-1);
     };
 
@@ -446,6 +466,12 @@ function BranchDeck({ products }) {
         if (dir > 0 && top > 0 && top - e.deltaY < window.innerHeight && c.exitDir !== 1) {
           e.preventDefault();
           enterFromAbove();
+          return;
+        }
+        // Scroll ke atas saat bagian ini masih terlihat sebagian (dari footer): kembali utuh ke slide 3.
+        if (dir < 0 && top < 0 && top > -window.innerHeight && c.exitDir !== -1) {
+          e.preventDefault();
+          enterFromBelow();
           return;
         }
         const crossesDown = dir > 0 && top > 0 && top - e.deltaY <= 0 && !(c.exitDir === 1);
