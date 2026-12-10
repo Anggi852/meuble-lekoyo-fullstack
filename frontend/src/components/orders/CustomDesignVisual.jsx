@@ -14,11 +14,11 @@ export default function CustomDesignVisual({ custom, alt }) {
   const d = custom?.design;
   if (!d?.type || !d?.dims) return null;
   return (
-    // Gambar ditempel di bawah dan sedikit diperbesar; latar di atasnya sewarna dinding gambar,
-    // jadi menyatu tanpa terlihat seperti kotak di dalam kotak. Denah mini di pojok disembunyikan (akan terpotong).
+    // Gambar ditempel di bawah selebar bingkai (tidak diperbesar, jadi label ukuran tidak terpotong);
+    // latar di atasnya sewarna dinding gambar sehingga menyatu. Denah mini & cahaya lampu disembunyikan.
     <div className="relative h-full w-full overflow-hidden bg-[#FCF8F1]">
       <Suspense fallback={null}>
-        <div className="absolute bottom-0 left-1/2 w-[130%] -translate-x-1/2 [&_.lk-minimap]:hidden">
+        <div className="absolute inset-x-0 bottom-0 [&_.lk-glow]:hidden [&_.lk-minimap]:hidden">
           <FurniturePreview
             type={d.type}
             dims={d.dims}

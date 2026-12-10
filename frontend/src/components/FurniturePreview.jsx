@@ -2616,7 +2616,7 @@ export default function FurniturePreview({
       </defs>
 
       <rect x="-10" width="440" height={FLOOR} fill={`url(#${pid}-wall)`} />
-      <ellipse cx={CX} cy="30" rx="140" ry="60" fill="#FFFDF8" opacity=".55" />
+      <ellipse className="lk-glow" cx={CX} cy="30" rx="140" ry="60" fill="#FFFDF8" opacity=".55" />
       <rect x="-10" y={FLOOR} width="440" height="44" fill="#E6D5BA" />
       <line x1="-10" x2="430" y1={FLOOR} y2={FLOOR} stroke="#D3BE9E" strokeWidth="2" />
 

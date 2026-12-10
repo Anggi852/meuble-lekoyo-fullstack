@@ -20,7 +20,7 @@
   .lk-frame { border-width: 8px; }
 }
 
-/* Tepi luar kartu katalog: coklat transparan yang menggelap halus ke pinggir,
+/* Tepi luar kartu katalog & kartu pesanan: coklat transparan yang menggelap halus ke pinggir,
    sebagai penanda batas antar kartu */
 .lk-card-edge::after {
   content: '';
