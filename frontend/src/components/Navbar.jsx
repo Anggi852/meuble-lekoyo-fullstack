@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Eye,
   MessageCircle,
+  ChevronDown,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -23,6 +24,73 @@ const navItems = [
   { name: 'Katalog', path: '/catalog' },
   { name: 'Custom', path: '/custom' },
 ];
+
+// Menu kedua: tidak sejajar dengan menu utama, dikumpulkan di "Lainnya".
+const moreItems = [
+  { name: 'Tentang', path: '/tentang' },
+  { name: 'FAQ', path: '/faq' },
+];
+
+function MoreMenu({ mobile = false }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const activeHere = moreItems.some((it) => it.path === pathname);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`inline-flex items-center gap-1 whitespace-nowrap py-1 transition-colors ${
+          mobile ? 'px-1 text-[13px]' : 'text-[12.5px] lg:text-[13px]'
+        } ${activeHere ? 'font-semibold text-espresso' : 'text-[#3F3126]/80 hover:text-espresso'}`}
+      >
+        Lainnya
+        <ChevronDown size={14} strokeWidth={1.8} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <motion.div
+          role="menu"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16 }}
+          className="absolute right-0 z-50 mt-2.5 w-40 border border-[#E5DAC8] bg-[#FAF6EE] py-1.5 shadow-[0_14px_36px_rgba(27,19,13,0.14)]"
+        >
+          {moreItems.map((it) => (
+            <Link
+              key={it.path}
+              to={it.path}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={`block px-4 py-2 text-[13.5px] transition-colors hover:bg-[#1B130D]/[0.05] ${
+                pathname === it.path ? 'font-semibold text-espresso' : 'text-[#3F3126]'
+              }`}
+            >
+              {it.name}
+            </Link>
+          ))}
+        </motion.div>
+      )}
+    </div>
+  );
+}
 
 export function LogoMark({ size = 36, introTarget = false }) {
   const gradId = useId();
@@ -283,6 +351,9 @@ export default function Navbar() {
             data-intro-reveal
             className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4"
           >
+            <div className="hidden sm:block">
+              <MoreMenu />
+            </div>
             {!isOwner && (
               <Link
                 to="/wishlist"
@@ -522,6 +593,7 @@ export default function Navbar() {
               )}
             </NavLink>
           )}
+          <MoreMenu mobile />
         </div>
       </nav>
     </header>

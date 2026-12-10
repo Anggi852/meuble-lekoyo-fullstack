@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   ClipboardList,
@@ -12,13 +12,13 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  Sparkles,
   ArrowRight,
+  ArrowUpRight,
+  ChevronDown,
   Star,
   Camera,
   ZoomIn,
   X,
-  Wallet,
   Receipt,
   Upload,
   Copy,
@@ -37,7 +37,9 @@ import { useApp } from '../context/AppContext';
 import { extractApiError } from '../services/api';
 import { WA_BASE } from '../services/whatsapp';
 import { formatRupiah } from '../utils/format';
-import { compressImageFile } from '../utils/image';
+import { compressImageFile, getProductImages } from '../utils/image';
+import { CompactOrderRow, OrderStepper, OrderThumb, StatusDot } from '../components/orders/OrderParts';
+import { stepIndexOf } from '../components/orders/orderSteps';
 import { getPaymentSummary } from '../utils/payment';
 
 const hasActivePayments = (order) =>
@@ -61,14 +63,6 @@ const normalizeStatus = (order) => {
   return s || 'Menunggu Harga Owner';
 };
 
-const STATUS_STYLE = {
-  'Menunggu Harga Owner': 'bg-amber-50 text-amber-800 border-amber-200',
-  'Harga Ditetapkan': 'bg-sand text-teak border-gold/40',
-  Diproses: 'bg-espresso/10 text-espresso border-espresso/20',
-  Selesai: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  Dibatalkan: 'bg-red-50 text-red-700 border-red-200',
-};
-
 const onlyDigits = (val) => String(val ?? '').replace(/\D/g, '');
 
 export default function MyOrders() {
@@ -84,6 +78,7 @@ export default function MyOrders() {
     agreeOrderPrice,
     respondPriceAdjustment,
     paymentSettings,
+    products,
   } = useApp();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -111,6 +106,13 @@ export default function MyOrders() {
   const [copiedAcc, setCopiedAcc] = useState('');
 
   const [receiptOrder, setReceiptOrder] = useState(null);
+
+  const [tab, setTab] = useState('semua');
+  const [openIds, setOpenIds] = useState(() => new Set());
+  const productById = useMemo(
+    () => new Map((Array.isArray(products) ? products : []).map((p) => [Number(p.id), p])),
+    [products],
+  );
 
   useEffect(() => {
     if (!user || isOwner) return undefined;
@@ -308,6 +310,40 @@ export default function MyOrders() {
     return `${WA_BASE}${sep}text=${encodeURIComponent(text)}`;
   };
 
+  const fmtDate = (v) => {
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime())
+      ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+      : '—';
+  };
+
+  // Foto: produk katalog, lalu foto hasil jadi (pesanan custom), selain itu ikon.
+  const thumbOf = (order) => {
+    const p = productById.get(Number(order.productId));
+    const fromProduct = p ? getProductImages(p)[0]?.url || p.image : '';
+    return fromProduct || order.finishedPhotos?.[0]?.url || '';
+  };
+
+  // Mis. "Pre-order ±2 bulan · Natural Jati · Perkiraan selesai 12 Jan 2027"
+  const subLineOf = (order, displayStatus, isLocked) => {
+    const p = productById.get(Number(order.productId));
+    const parts = [];
+    const readyStock = !order.custom && p && p.stockStatus && p.stockStatus !== 'Terjual';
+    if (order.custom) parts.push('Custom ±2 bulan');
+    else parts.push(readyStock ? 'Stok siap' : 'Pre-order ±2 bulan');
+    const finish = typeof order.custom?.finish === 'string' ? order.custom.finish : '';
+    if (finish) parts.push(finish);
+    if (Number(order.quantity) > 1) parts.push(`${order.quantity} unit`);
+    if (!readyStock && isLocked && order.priceAgreedAt && displayStatus !== 'Selesai' && displayStatus !== 'Dibatalkan') {
+      const est = new Date(order.priceAgreedAt);
+      if (!Number.isNaN(est.getTime())) {
+        est.setMonth(est.getMonth() + 2);
+        parts.push(`Perkiraan selesai ${fmtDate(est)}`);
+      }
+    }
+    return parts.join(' · ');
+  };
+
   if (isOwner) {
     return (
       <section className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
@@ -361,39 +397,489 @@ export default function MyOrders() {
     );
   }
 
-  return (
-    <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-dark">
-            Riwayat &amp; Buku Tabungan
+  const isActiveOrder = (o) => {
+    const s = normalizeStatus(o);
+    return s !== 'Selesai' && s !== 'Dibatalkan';
+  };
+  const activeOrders = myOrders.filter(isActiveOrder);
+  const doneOrders = myOrders.filter((o) => normalizeStatus(o) === 'Selesai');
+  const pastOrders = myOrders.filter((o) => !isActiveOrder(o));
+  const tabs = [
+    { id: 'semua', label: 'Semua', count: myOrders.length },
+    { id: 'berjalan', label: 'Berjalan', count: activeOrders.length },
+    { id: 'selesai', label: 'Selesai', count: doneOrders.length },
+  ];
+  const cardList = tab === 'selesai' ? [] : activeOrders;
+  const rowList = tab === 'berjalan' ? [] : tab === 'selesai' ? doneOrders : pastOrders;
+
+  const toggleOpen = (id) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const renderOrderCard = (order, { collapsible = false } = {}) => {
+    const displayStatus = normalizeStatus(order);
+    const hasFinalPrice =
+      order.finalPrice !== null && order.finalPrice !== undefined && Number(order.finalPrice) > 0;
+    const estPrice = Number(order.estimatedPrice ?? order.total) || 0;
+    const isDone = displayStatus === 'Selesai';
+    const isCancelled = displayStatus === 'Dibatalkan';
+    const existingReview = testimonials.find((t) => Number(t.orderId) === Number(order.id));
+    const paySummary = getPaymentSummary(order);
+    const isLocked = isOrderPriceLocked(order);
+    const pendingAdj = order.priceAdjustment?.status === 'pending' ? order.priceAdjustment : null;
+    const priceHistory = Array.isArray(order.priceHistory) ? order.priceHistory : [];
+    const step = stepIndexOf(displayStatus, isLocked);
+    const showLedger = hasFinalPrice && !isCancelled && isLocked;
+
+    return (
+      <motion.article
+        key={order.id}
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="rounded-[1.5rem] bg-[#F2ECE3]/80 p-5 sm:rounded-[1.75rem] sm:p-7"
+      >
+        {/* Baris info + status */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13px] text-[#1B130D]/60">
+            {order.orderCode || `#${order.id}`}
+            {order.createdAt && <> · Dipesan {fmtDate(order.createdAt)}</>} · Sistem {order.payment}
           </p>
-          <h1 className="font-heading mt-1 text-2xl font-bold text-espresso sm:text-3xl">
+          <div className="flex items-center gap-4">
+            {hasFinalPrice && isLocked && !isCancelled && (
+              <span className="inline-flex items-center gap-1 text-[12px] text-emerald-700">
+                <Lock size={11} /> Harga disepakati
+              </span>
+            )}
+            <StatusDot status={displayStatus} />
+          </div>
+        </div>
+
+        {/* Produk + garis tahap */}
+        <div className="mt-5 grid items-center gap-6 md:grid-cols-[1.15fr_1fr] md:gap-10">
+          <div className="flex gap-4">
+            <OrderThumb src={thumbOf(order)} alt={order.product} className="h-[5.5rem] w-[7rem] sm:h-24 sm:w-32" />
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-semibold leading-snug text-[#1B130D] sm:text-[19px]">{order.product}</h2>
+              <p className="mt-1 text-[13px] text-[#1B130D]/60">{subLineOf(order, displayStatus, isLocked)}</p>
+              <p className="mt-2 text-[17px] font-semibold text-[#1B130D]">
+                {hasFinalPrice
+                  ? formatRupiah(order.finalPrice)
+                  : isCancelled
+                    ? '—'
+                    : estPrice > 0
+                      ? `Est. ${formatRupiah(estPrice)}`
+                      : 'Harga via owner'}
+              </p>
+            </div>
+          </div>
+          <OrderStepper index={step} cancelled={isCancelled} />
+        </div>
+
+        {/* Persetujuan harga final (sebelum pembayaran dibuka) */}
+        {hasFinalPrice && !isCancelled && !isLocked && (
+          <div className="mt-6 rounded-2xl border border-[#C69B3A]/45 bg-[#FAF6F0] p-4 sm:p-5">
+            <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#6E3F22]">
+              <ShieldCheck size={15} /> Konfirmasi harga final
+            </p>
+            <p className="mt-1.5 text-sm text-[#1B130D]">
+              Pak Nanang menetapkan harga final <strong>{formatRupiah(order.finalPrice)}</strong>. Setujui untuk
+              mengunci harga dan membuka pembayaran.
+            </p>
+            <ul className="mt-2 space-y-1 text-xs leading-relaxed text-[#1B130D]/60">
+              <li>• Setelah disetujui, harga terkunci dan tidak dapat diubah sepihak oleh owner.</li>
+              <li>
+                • Untuk Sistem Tabung jangka panjang atau perubahan spesifikasi, penyesuaian harga bahan baku hanya
+                berlaku bila diajukan resmi dan disetujui ulang oleh Anda.
+              </li>
+            </ul>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleAgreePrice(order)}
+                disabled={agreeingId === order.id}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#1B130D] px-4 text-sm font-medium text-[#FAF6F0] transition-colors hover:bg-[#3A2A1E] disabled:opacity-60"
+              >
+                <CheckCircle2 size={15} />
+                {agreeingId === order.id ? 'Menyetujui...' : 'Setujui Harga & Lanjut Bayar'}
+              </button>
+              <a
+                href={buildWaLink(order, 'Halo Pak Nanang, saya ingin berdiskusi / negosiasi harga final untuk pesanan ini:')}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#1B130D]/20 px-4 text-sm text-[#1B130D] transition-colors hover:border-[#1B130D]/50"
+              >
+                <MessageCircle size={14} /> Negosiasi via WA
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* Pengajuan penyesuaian harga dari owner */}
+        {pendingAdj && !isCancelled && (
+          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 sm:p-5">
+            <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-amber-900">
+              <AlertTriangle size={15} /> Pengajuan penyesuaian harga dari owner
+            </p>
+            <p className="mt-1.5 text-sm text-[#1B130D]">
+              Harga sebelumnya <strong>{formatRupiah(pendingAdj.previousPrice)}</strong> diajukan menjadi{' '}
+              <strong>{formatRupiah(pendingAdj.proposedPrice)}</strong> (
+              {pendingAdj.proposedPrice > pendingAdj.previousPrice ? '+' : '-'}
+              {formatRupiah(Math.abs(pendingAdj.proposedPrice - pendingAdj.previousPrice))}).
+            </p>
+            <p className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-xs text-[#1B130D]/80">
+              <strong>Alasan:</strong> {pendingAdj.reason}
+            </p>
+            <p className="mt-2 text-[11px] text-[#1B130D]/55">
+              Harga baru hanya berlaku jika Anda menyetujuinya. Pembayaran dijeda sampai Anda memberi keputusan.
+            </p>
+            {rejectAdjOrderId === order.id ? (
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={rejectAdjNote}
+                  onChange={(e) => setRejectAdjNote(e.target.value)}
+                  placeholder="Catatan penolakan (opsional)"
+                  className="field flex-1 !py-2 text-xs"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={respondingAdjId === order.id}
+                    onClick={() => handleRespondAdjustment(order.id, 'reject', rejectAdjNote)}
+                    className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    Konfirmasi Tolak
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRejectAdjOrderId(null)}
+                    className="rounded-lg border border-[#1B130D]/15 bg-white px-3 py-2 text-xs"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={respondingAdjId === order.id}
+                  onClick={() => handleRespondAdjustment(order.id, 'approve')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-55"
+                >
+                  <CheckCircle2 size={14} /> Setujui Penyesuaian
+                </button>
+                <button
+                  type="button"
+                  disabled={respondingAdjId === order.id}
+                  onClick={() => {
+                    setRejectAdjOrderId(order.id);
+                    setRejectAdjNote('');
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-300 bg-white px-4 text-xs font-semibold text-red-700 hover:bg-red-50"
+                >
+                  <XCircle size={14} /> Tolak Penyesuaian
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Buku tabungan / pembayaran */}
+        {showLedger && (
+          <div className="mt-6 grid gap-6 border-t border-[#1B130D]/10 pt-6 md:grid-cols-2 md:gap-10">
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[15px] font-semibold text-[#1B130D]">
+                  {paySummary.isTabung ? 'Buku Tabungan' : 'Pembayaran'}
+                </p>
+                <span className={`text-[13px] ${paySummary.isPaidOff ? 'text-emerald-700' : 'text-[#1B130D]/60'}`}>
+                  {paySummary.isPaidOff ? 'Lunas' : `${paySummary.percent}%`}
+                </span>
+              </div>
+              <div className="mt-3 h-[6px] overflow-hidden rounded-full bg-[#1B130D]/10">
+                <motion.div
+                  className={`h-full origin-left rounded-full ${paySummary.isPaidOff ? 'bg-emerald-600' : 'bg-[#1B130D]'}`}
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: paySummary.percent / 100 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+                />
+              </div>
+              <div className="mt-2 flex justify-between text-[13px] text-[#1B130D]/60">
+                <span>
+                  Terkumpul <strong className="font-semibold text-[#1B130D]">{formatRupiah(paySummary.paidAmount)}</strong>
+                </span>
+                <span>
+                  Sisa <strong className="font-semibold text-[#1B130D]">{formatRupiah(paySummary.remaining)}</strong>
+                </span>
+              </div>
+              {paySummary.pendingAmount > 0 && (
+                <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-700">
+                  <Clock size={12} /> Menunggu verifikasi owner: {formatRupiah(paySummary.pendingAmount)}
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap items-center gap-4">
+                {!paySummary.isPaidOff && !pendingAdj && (
+                  <button
+                    type="button"
+                    onClick={() => openPayModal(order)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1B130D] px-3.5 text-xs font-medium text-[#FAF6F0] transition-colors hover:bg-[#3A2A1E]"
+                  >
+                    <Upload size={13} /> {paySummary.isTabung ? 'Setor Tabungan' : 'Bayar Sekarang'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReceiptOrder(order)}
+                  className="inline-flex items-center gap-1.5 border-b border-[#1B130D]/40 pb-0.5 text-xs text-[#1B130D] transition-colors hover:border-[#1B130D]"
+                >
+                  <Receipt size={13} /> {paySummary.isPaidOff ? 'Bukti Pelunasan' : 'Kwitansi'}
+                </button>
+              </div>
+            </div>
+
+            <ul className="divide-y divide-[#1B130D]/10">
+              {paySummary.ledger.length === 0 && (
+                <li className="py-2 text-[13px] text-[#1B130D]/50">Belum ada setoran.</li>
+              )}
+              {paySummary.ledger.map((rec, idx) => {
+                const label =
+                  rec.note ||
+                  (rec.stepNumber
+                    ? `${paySummary.isTabung ? 'Setoran Tabung' : 'Pembayaran'} #${rec.stepNumber}`
+                    : 'Pengajuan bayar');
+                return (
+                  <li key={rec.id || idx} className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
+                    <div className="min-w-0">
+                      <p className="text-[13px] text-[#1B130D]/70">
+                        {fmtDate(rec.date || rec.createdAt)} · {label}
+                      </p>
+                      {rec.status !== 'Terverifikasi' && (
+                        <p className={`text-[11px] ${rec.status === 'Ditolak' ? 'text-red-600' : 'text-amber-700'}`}>
+                          {rec.status}
+                          {rec.status === 'Ditolak' && rec.rejectReason ? ` · ${rec.rejectReason}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`text-[13px] font-semibold ${
+                          rec.status === 'Terverifikasi' ? 'text-[#1B130D]' : 'text-[#1B130D]/45'
+                        }`}
+                      >
+                        {formatRupiah(rec.amount)}
+                      </span>
+                      {rec.proofImage && (
+                        <button
+                          type="button"
+                          onClick={() => setZoomPhoto({ src: rec.proofImage, label: `Bukti Bayar ${formatRupiah(rec.amount)}` })}
+                          className="rounded-md p-1 text-[#1B130D]/50 transition-colors hover:bg-white hover:text-[#1B130D]"
+                          title="Lihat bukti"
+                        >
+                          <ZoomIn size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {order.ownerNote && (
+          <div className="mt-6 rounded-2xl bg-[#FAF6F0] p-4">
+            <p className="text-[12px] font-medium text-[#6E3F22]">Catatan dari Pak Nanang</p>
+            <p className="mt-1 text-sm text-[#1B130D]">{order.ownerNote}</p>
+          </div>
+        )}
+
+        {Array.isArray(order.finishedPhotos) && order.finishedPhotos.length > 0 && (
+          <div className="mt-6">
+            <p className="mb-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#1B130D]">
+              <Camera size={14} /> Foto hasil jadi ({order.finishedPhotos.length})
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {order.finishedPhotos.map((ph, idx) => (
+                <button
+                  key={`${ph.url?.slice(0, 24)}-${idx}`}
+                  type="button"
+                  onClick={() => setZoomPhoto({ src: ph.url, label: ph.label || `Hasil Jadi ${idx + 1}` })}
+                  className="group overflow-hidden rounded-xl bg-[#E8DFD2]"
+                >
+                  <img
+                    src={ph.url}
+                    alt={ph.label || `Foto hasil jadi ${idx + 1}`}
+                    className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-105"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {existingReview && (
+          <div className="mt-6 rounded-2xl bg-[#FAF6F0] p-4 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-800">
+                <CheckCircle2 size={14} /> Ulasan Anda terkirim
+              </span>
+              <span className="flex gap-0.5">
+                {[...Array(5)].map((_, k) => (
+                  <Star
+                    key={k}
+                    size={13}
+                    fill={k < existingReview.rating ? 'currentColor' : 'none'}
+                    className={k < existingReview.rating ? 'text-gold' : 'text-line'}
+                  />
+                ))}
+              </span>
+            </div>
+            <p className="mt-1 italic text-[#1B130D]/75">&ldquo;{existingReview.text}&rdquo;</p>
+          </div>
+        )}
+
+        {/* Alamat & riwayat harga (dibuka bila perlu) */}
+        <details className="group/det mt-6 border-t border-[#1B130D]/10 pt-4">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] text-[#1B130D]/60 hover:text-[#1B130D] [&::-webkit-details-marker]:hidden">
+            Alamat &amp; detail pesanan
+            <ChevronDown size={14} className="transition-transform group-open/det:rotate-180" />
+          </summary>
+          <div className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <p className="text-[12px] text-[#1B130D]/50">Alamat pengiriman</p>
+              <p className="mt-0.5 text-[#1B130D]">{order.address || '—'}</p>
+              {order.latitude != null && order.longitude != null && (
+                <a
+                  href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs text-[#6E3F22] underline"
+                >
+                  <MapPin size={12} /> Lihat titik Maps
+                </a>
+              )}
+            </div>
+            <div>
+              <p className="text-[12px] text-[#1B130D]/50">Jumlah</p>
+              <p className="mt-0.5 text-[#1B130D]">{order.quantity} unit</p>
+              {priceHistory.length > 0 && (
+                <div className="mt-3">
+                  <p className="inline-flex items-center gap-1 text-[12px] text-[#1B130D]/50">
+                    <History size={12} /> Penyesuaian harga disetujui
+                  </p>
+                  {priceHistory.map((h, i) => (
+                    <p key={h.id || i} className="text-xs text-[#1B130D]/80">
+                      {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
+                      <span className="text-[#1B130D]/50">({h.reason})</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </details>
+
+        {/* Penutup kartu */}
+        <div className="mt-4 flex flex-col gap-3 border-t border-[#1B130D]/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[13px] text-[#1B130D]/65">
+            {isDone || isCancelled ? 'Ada pertanyaan soal pesanan ini?' : 'Ingin catat setoran atau minta foto progres?'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {collapsible && (
+              <button
+                type="button"
+                onClick={() => toggleOpen(order.id)}
+                className="min-h-[38px] rounded-lg px-3 text-[13px] text-[#1B130D]/70 hover:text-[#1B130D]"
+              >
+                Tutup
+              </button>
+            )}
+            {isDone && !existingReview && (
+              <button
+                type="button"
+                onClick={() => openReviewModal(order)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1B130D]/20 px-4 text-[13px] text-[#1B130D] transition-colors hover:border-[#1B130D]/50"
+              >
+                <Star size={14} /> Beri Ulasan
+              </button>
+            )}
+            <a
+              href={buildWaLink(order)}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#1B130D] px-4 text-[13px] font-medium text-[#FAF6F0] transition-colors hover:bg-[#3A2A1E]"
+            >
+              Hubungi Pak Nanang via WhatsApp
+              <ArrowUpRight size={14} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </a>
+          </div>
+        </div>
+      </motion.article>
+    );
+  };
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <h1 className="font-heading text-[30px] font-semibold tracking-[-0.02em] text-[#1B130D] sm:text-[36px]">
             Pesanan Saya
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Akun aktif: <span className="font-semibold text-espresso">{user.email || user.name}</span>
+          <p className="mt-1 text-sm text-[#1B130D]/60">
+            {[user.name, user.email].filter(Boolean).join(' · ')}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="btn-soft !min-h-[40px] text-xs sm:text-sm"
-        >
-          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-          {refreshing ? 'Memuat...' : 'Segarkan'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div role="tablist" aria-label="Saring pesanan" className="flex">
+            {tabs.map((t) => {
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.id)}
+                  className={`relative px-3 py-2 text-[13px] transition-colors ${
+                    active ? 'font-semibold text-[#1B130D]' : 'text-[#1B130D]/55 hover:text-[#1B130D]'
+                  }`}
+                >
+                  {t.label} ({t.count})
+                  {active && (
+                    <motion.span
+                      layoutId="myorders-tab"
+                      className="absolute inset-x-1 -bottom-px h-[2px] rounded-full bg-[#1B130D]"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#1B130D]/15 bg-white/70 px-3.5 text-[13px] text-[#1B130D] transition-colors hover:border-[#1B130D]/40 disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+            {refreshing ? 'Memuat...' : 'Segarkan'}
+          </button>
+        </div>
       </div>
 
       {myOrders.length === 0 ? (
-        <div className="rounded-3xl border border-line bg-sand/50 p-10 text-center">
-          <Sparkles size={32} className="mx-auto text-gold-dark" />
-          <h2 className="font-heading mt-3 text-xl font-bold text-espresso">
-            Belum ada pesanan tercatat
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+        <div className="mt-8 rounded-[1.75rem] bg-[#F2ECE3]/80 p-10 text-center">
+          <h2 className="text-xl font-semibold text-[#1B130D]">Belum ada pesanan tercatat</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[#1B130D]/60">
             Pesanan yang Anda ajukan saat sudah login Google akan otomatis muncul di sini.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -406,481 +892,40 @@ export default function MyOrders() {
           </div>
         </div>
       ) : (
-        <div className="space-y-5">
-          {myOrders.map((order) => {
-            const displayStatus = normalizeStatus(order);
-            const badgeClass = STATUS_STYLE[displayStatus] || 'bg-sand text-espresso border-line';
-            const hasFinalPrice =
-              order.finalPrice !== null && order.finalPrice !== undefined && Number(order.finalPrice) > 0;
-            const estPrice = Number(order.estimatedPrice ?? order.total) || 0;
-            const isDone = displayStatus === 'Selesai';
-            const isCancelled = displayStatus === 'Dibatalkan';
-            const existingReview = testimonials.find((t) => Number(t.orderId) === Number(order.id));
-            const paySummary = getPaymentSummary(order);
-            const isLocked = isOrderPriceLocked(order);
-            const pendingAdj =
-              order.priceAdjustment?.status === 'pending' ? order.priceAdjustment : null;
-            const priceHistory = Array.isArray(order.priceHistory) ? order.priceHistory : [];
+        <div className="mt-8">
+          {cardList.length === 0 && rowList.length === 0 && (
+            <p className="rounded-[1.5rem] bg-[#F2ECE3]/60 p-8 text-center text-sm text-[#1B130D]/60">
+              {tab === 'berjalan' ? 'Tidak ada pesanan yang sedang berjalan.' : 'Belum ada pesanan yang selesai.'}
+            </p>
+          )}
 
-            return (
-              <article
-                key={order.id}
-                className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/80 bg-cream/55 p-5">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-espresso px-2.5 py-0.5 font-mono text-xs font-bold tracking-wider text-gold-light">
-                        {order.orderCode || `#${order.id}`}
-                      </span>
-                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
-                        {displayStatus}
-                      </span>
-                      {hasFinalPrice && isLocked && !isCancelled && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                          <Lock size={11} /> Harga Disepakati
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="font-heading mt-2 text-lg font-bold text-espresso">
-                      {order.product}
-                    </h2>
-                    <p className="text-xs text-muted">
-                      {order.quantity} unit • Sistem <strong className="text-bark">{order.payment}</strong>
-                      {order.createdAt && (
-                        <> • {new Date(order.createdAt).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</>
-                      )}
-                    </p>
+          <div className="space-y-5">{cardList.map((order) => renderOrderCard(order))}</div>
+
+          {rowList.length > 0 && (
+            <div className={cardList.length > 0 ? 'mt-8' : ''}>
+              {rowList.map((order) =>
+                openIds.has(order.id) ? (
+                  <div key={order.id} className="py-3">
+                    {renderOrderCard(order, { collapsible: true })}
                   </div>
-
-                  <div className="text-left sm:text-right">
-                    {hasFinalPrice ? (
-                      <>
-                        <p className="text-xs font-semibold text-emerald-700">
-                          {isLocked ? 'Harga Disepakati' : 'Penawaran Harga Final'}
-                        </p>
-                        <p className="font-heading text-xl font-bold text-espresso">
-                          {formatRupiah(order.finalPrice)}
-                        </p>
-                      </>
-                    ) : isCancelled ? (
-                      <p className="inline-flex items-center gap-1 text-xs font-semibold text-red-600">
-                        <XCircle size={14} /> Dibatalkan
-                      </p>
-                    ) : (
-                      <>
-                        <p className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                          <Clock size={13} /> Menunggu Harga Owner
-                        </p>
-                        <p className="font-heading text-lg font-bold text-espresso">
-                          {estPrice > 0 ? `Est. ${formatRupiah(estPrice)}` : 'Harga via Owner'}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-4 p-5">
-                  {/* TAHAP PERSETUJUAN HARGA FINAL (Sebelum pembayaran dibuka) */}
-                  {hasFinalPrice && !isCancelled && !isLocked && (
-                    <div className="rounded-2xl border-2 border-gold/50 bg-amber-50/55 p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teak">
-                            <ShieldCheck size={15} className="text-gold-dark" />
-                            Konfirmasi Kesepakatan Harga Final
-                          </p>
-                          <p className="mt-1 text-sm text-espresso">
-                            Pak Nanang menetapkan harga final sebesar{' '}
-                            <strong className="text-teak">{formatRupiah(order.finalPrice)}</strong>.
-                            Setujui harga ini untuk mengunci kesepakatan dan membuka menu pembayaran.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 rounded-xl border border-gold/30 bg-white/90 p-3 text-xs leading-relaxed text-muted">
-                        <p>
-                          • Setelah disetujui, harga <strong>terkunci</strong> dan tidak dapat diubah sepihak oleh Owner.
-                        </p>
-                        <p className="mt-1">
-                          • Khusus <strong>Sistem Tabung</strong> jangka panjang atau perubahan spesifikasi, penyesuaian akibat kenaikan bahan baku kayu hanya dapat berlaku apabila diajukan resmi dan <strong>disetujui ulang oleh Anda</strong>.
-                        </p>
-                      </div>
-
-                      <div className="mt-3.5 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAgreePrice(order)}
-                          disabled={agreeingId === order.id}
-                          className="btn-primary !min-h-[40px] !px-4 text-xs sm:text-sm"
-                        >
-                          <CheckCircle2 size={15} className="text-gold-light" />
-                          {agreeingId === order.id
-                            ? 'Menyetujui...'
-                            : 'Setujui Harga & Lanjut Bayar'}
-                        </button>
-                        <a
-                          href={buildWaLink(
-                            order,
-                            'Halo Pak Nanang, saya ingin berdiskusi / negosiasi harga final untuk pesanan ini:',
-                          )}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn-soft !min-h-[40px] !px-4 text-xs sm:text-sm"
-                        >
-                          <MessageCircle size={14} className="text-gold-dark" /> Negosiasi via WA
-                        </a>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* PENGAJUAN PENYESUAIAN HARGA (ADENDUM DUA ARAH DARI OWNER) */}
-                  {pendingAdj && !isCancelled && (
-                    <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900">
-                        <AlertTriangle size={15} className="text-amber-700" />
-                        Pengajuan Penyesuaian Harga dari Owner
-                      </p>
-                      <p className="mt-1.5 text-sm text-espresso">
-                        Harga sebelumnya <strong>{formatRupiah(pendingAdj.previousPrice)}</strong>{' '}
-                        diajukan berubah menjadi{' '}
-                        <strong className="text-teak">{formatRupiah(pendingAdj.proposedPrice)}</strong>{' '}
-                        ({pendingAdj.proposedPrice > pendingAdj.previousPrice ? '+' : '-'}
-                        {formatRupiah(Math.abs(pendingAdj.proposedPrice - pendingAdj.previousPrice))}).
-                      </p>
-                      <p className="mt-1.5 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-bark">
-                        <strong>Alasan Owner:</strong> {pendingAdj.reason}
-                      </p>
-                      <p className="mt-2 text-[11px] text-muted">
-                        Harga baru hanya berlaku jika Anda menyetujuinya. Pembayaran dijeda sementara sampai Anda memberikan keputusan.
-                      </p>
-
-                      {rejectAdjOrderId === order.id ? (
-                        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                          <input
-                            type="text"
-                            value={rejectAdjNote}
-                            onChange={(e) => setRejectAdjNote(e.target.value)}
-                            placeholder="Catatan penolakan (opsional, mis. Minta diskusi dulu via WA)"
-                            className="field flex-1 !py-2 text-xs"
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              disabled={respondingAdjId === order.id}
-                              onClick={() =>
-                                handleRespondAdjustment(order.id, 'reject', rejectAdjNote)
-                              }
-                              className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
-                            >
-                              Konfirmasi Tolak
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRejectAdjOrderId(null)}
-                              className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            disabled={respondingAdjId === order.id}
-                            onClick={() => handleRespondAdjustment(order.id, 'approve')}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-55"
-                          >
-                            <CheckCircle2 size={14} /> Setujui Penyesuaian
-                          </button>
-                          <button
-                            type="button"
-                            disabled={respondingAdjId === order.id}
-                            onClick={() => {
-                              setRejectAdjOrderId(order.id);
-                              setRejectAdjNote('');
-                            }}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-red-300 bg-white px-4 text-xs font-bold text-red-700 hover:bg-red-50"
-                          >
-                            <XCircle size={14} /> Tolak Penyesuaian
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* KARTU BUKU TABUNGAN / PEMBAYARAN TUNAI (Terbuka setelah harga disepakati) */}
-                  {hasFinalPrice && !isCancelled && isLocked && (
-                    <div className="rounded-2xl border border-gold/30 bg-cream/55 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teak">
-                          <Wallet size={14} className="text-gold-dark" />
-                          {paySummary.isTabung ? 'Kartu Sistem Tabung' : 'Pembayaran Tunai'}
-                        </p>
-
-                        <div className="flex flex-wrap gap-2">
-                          {!paySummary.isPaidOff && !pendingAdj && (
-                            <button
-                              type="button"
-                              onClick={() => openPayModal(order)}
-                              className="btn-primary !min-h-[36px] !px-3.5 text-xs"
-                            >
-                              <Upload size={13} className="text-gold-light" />
-                              {paySummary.isTabung ? 'Setor Tabungan' : 'Bayar Sekarang'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setReceiptOrder(order)}
-                            className="btn-soft !min-h-[36px] !px-3.5 text-xs"
-                          >
-                            <Receipt size={13} className="text-gold-dark" />
-                            {paySummary.isPaidOff ? 'Bukti Pelunasan' : 'Kwitansi'}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-line/70 bg-white p-3">
-                        <div>
-                          <p className="text-[11px] text-muted">Harga Barang</p>
-                          <p className="text-sm font-bold text-espresso sm:text-base">
-                            {formatRupiah(paySummary.bill)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] text-muted">Sudah Masuk</p>
-                          <p className="text-sm font-bold text-emerald-700 sm:text-base">
-                            {formatRupiah(paySummary.paidAmount)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] text-muted">Sisa Tagihan</p>
-                          <p className={`text-sm font-extrabold sm:text-base ${paySummary.isPaidOff ? 'text-emerald-700' : 'text-teak'}`}>
-                            {paySummary.isPaidOff ? 'Rp 0 (LUNAS)' : formatRupiah(paySummary.remaining)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3">
-                        <div className="mb-1 flex justify-between text-xs font-semibold">
-                          <span className="text-muted">Progres Pelunasan</span>
-                          <span className={paySummary.isPaidOff ? 'text-emerald-700' : 'text-espresso'}>
-                            {paySummary.percent}%
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-sand">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              paySummary.isPaidOff ? 'bg-emerald-600' : 'bg-espresso'
-                            }`}
-                            style={{ width: `${paySummary.percent}%` }}
-                          />
-                        </div>
-                        {paySummary.pendingAmount > 0 && (
-                          <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700">
-                            <Clock size={12} /> Menunggu verifikasi Owner sebesar{' '}
-                            <strong>{formatRupiah(paySummary.pendingAmount)}</strong>
-                          </p>
-                        )}
-                      </div>
-
-                      {paySummary.ledger.length > 0 && (
-                        <div className="mt-3.5 overflow-hidden rounded-xl border border-line bg-white">
-                          <div className="hidden grid-cols-12 bg-sand/60 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-muted sm:grid">
-                            <span className="col-span-5">Setoran &amp; Status</span>
-                            <span className="col-span-3 text-right">Dibayar</span>
-                            <span className="col-span-3 text-right">Sisa Tagihan</span>
-                            <span className="col-span-1 text-right">Foto</span>
-                          </div>
-                          <div className="divide-y divide-line/70">
-                            {paySummary.ledger.map((rec, idx) => (
-                              <div key={rec.id || idx} className="grid items-center gap-1.5 px-3 py-2.5 text-xs sm:grid-cols-12">
-                                <div className="sm:col-span-5">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-bold text-espresso">
-                                      {rec.stepNumber ? `Setoran #${rec.stepNumber}` : 'Pengajuan Bayar'}
-                                    </span>
-                                    <span
-                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                        rec.status === 'Terverifikasi'
-                                          ? 'bg-emerald-50 text-emerald-700'
-                                          : rec.status === 'Ditolak'
-                                            ? 'bg-red-50 text-red-700'
-                                            : 'bg-amber-100 text-amber-800'
-                                      }`}
-                                    >
-                                      {rec.status}
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-muted">
-                                    {rec.date || (rec.createdAt || '').slice(0, 10)} · {rec.method}
-                                    {rec.note ? ` · ${rec.note}` : ''}
-                                  </p>
-                                  {rec.status === 'Ditolak' && rec.rejectReason && (
-                                    <p className="mt-0.5 text-[11px] font-medium text-red-600">
-                                      Alasan: {rec.rejectReason}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div className="flex justify-between sm:col-span-3 sm:block sm:text-right">
-                                  <span className="text-muted sm:hidden">Dibayar:</span>
-                                  <span className="font-bold text-emerald-700">{formatRupiah(rec.amount)}</span>
-                                </div>
-
-                                <div className="flex justify-between sm:col-span-3 sm:block sm:text-right">
-                                  <span className="text-muted sm:hidden">Sisa Tagihan:</span>
-                                  {rec.status === 'Terverifikasi' ? (
-                                    <span className={`font-bold ${rec.balanceAfter === 0 ? 'text-emerald-700' : 'text-espresso'}`}>
-                                      {rec.balanceAfter === 0 ? 'LUNAS' : `Tinggal ${formatRupiah(rec.balanceAfter)}`}
-                                    </span>
-                                  ) : (
-                                    <span className="text-muted">—</span>
-                                  )}
-                                </div>
-
-                                <div className="flex justify-end sm:col-span-1">
-                                  {rec.proofImage && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setZoomPhoto({
-                                          src: rec.proofImage,
-                                          label: `Bukti Bayar ${formatRupiah(rec.amount)}`,
-                                        })
-                                      }
-                                      className="rounded-lg border border-line bg-cream p-1.5 text-teak hover:border-gold"
-                                      title="Lihat bukti"
-                                    >
-                                      <ZoomIn size={13} />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Riwayat Adendum Penyesuaian Harga yang Disetujui */}
-                  {priceHistory.length > 0 && (
-                    <div className="rounded-xl border border-line bg-cream/60 p-3 text-xs">
-                      <p className="flex items-center gap-1 font-bold uppercase tracking-wider text-muted">
-                        <History size={12} /> Riwayat Penyesuaian Harga Disetujui ({priceHistory.length})
-                      </p>
-                      <div className="mt-1.5 space-y-1">
-                        {priceHistory.map((h, i) => (
-                          <p key={h.id || i} className="text-bark">
-                            • {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
-                            <span className="text-muted">({h.reason})</span>
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                        Alamat Pengiriman
-                      </p>
-                      <p className="mt-0.5 text-espresso">{order.address}</p>
-                      {order.latitude != null && order.longitude != null && (
-                        <a
-                          href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-teak underline"
-                        >
-                          <MapPin size={12} /> Lihat Titik Maps
-                        </a>
-                      )}
-                    </div>
-
-                    {order.ownerNote && (
-                      <div className="rounded-xl border border-gold/30 bg-sand/50 p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
-                          Catatan dari Pak Nanang
-                        </p>
-                        <p className="mt-1 text-sm text-espresso">{order.ownerNote}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {Array.isArray(order.finishedPhotos) && order.finishedPhotos.length > 0 && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
-                      <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
-                        <Camera size={14} /> Foto Produk Hasil Jadi ({order.finishedPhotos.length})
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {order.finishedPhotos.map((ph, idx) => (
-                          <button
-                            key={`${ph.url?.slice(0, 24)}-${idx}`}
-                            type="button"
-                            onClick={() => setZoomPhoto({ src: ph.url, label: ph.label || `Hasil Jadi ${idx + 1}` })}
-                            className="group relative overflow-hidden rounded-xl border border-white bg-sand shadow-soft"
-                          >
-                            <img
-                              src={ph.url}
-                              alt={ph.label || `Foto hasil jadi ${idx + 1}`}
-                              className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-105"
-                            />
-                            <span className="absolute bottom-1 left-1 rounded-full bg-espresso/80 px-2 py-0.5 text-[10px] font-semibold text-cream">
-                              {ph.label || `Foto ${idx + 1}`}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {existingReview && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-sm">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800">
-                          <CheckCircle2 size={14} /> Ulasan Anda Terkirim
-                        </span>
-                        <span className="flex gap-0.5 text-gold">
-                          {[...Array(5)].map((_, k) => (
-                            <Star
-                              key={k}
-                              size={13}
-                              fill={k < existingReview.rating ? 'currentColor' : 'none'}
-                              className={k < existingReview.rating ? 'text-gold' : 'text-line'}
-                            />
-                          ))}
-                        </span>
-                      </div>
-                      <p className="mt-1 italic text-bark">"{existingReview.text}"</p>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-line/80 pt-3.5">
-                    {isDone && !existingReview && (
-                      <button
-                        type="button"
-                        onClick={() => openReviewModal(order)}
-                        className="btn-soft !min-h-[38px] !px-4 text-xs sm:text-sm"
-                      >
-                        <Star size={14} className="text-gold-dark" /> Beri Ulasan
-                      </button>
-                    )}
-                    <a
-                      href={buildWaLink(order)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-primary !min-h-[38px] !px-4 text-xs sm:text-sm"
-                    >
-                      <MessageCircle size={14} className="text-gold-light" /> Konfirmasi via WhatsApp
-                    </a>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                ) : (
+                  <CompactOrderRow
+                    key={order.id}
+                    order={order}
+                    thumb={thumbOf(order)}
+                    payLabel={
+                      normalizeStatus(order) === 'Dibatalkan'
+                        ? order.payment || '—'
+                        : `${order.payment || '—'} · ${getPaymentSummary(order).statusLabel}`
+                    }
+                    price={Number(order.finalPrice) || 0}
+                    status={normalizeStatus(order)}
+                    onOpen={() => toggleOpen(order.id)}
+                  />
+                ),
+              )}
+            </div>
+          )}
         </div>
       )}
 
