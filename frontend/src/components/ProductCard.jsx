@@ -78,7 +78,7 @@ export default function ProductCard({ product, reveal }) {
     <motion.article
       {...tilt.handlers}
       style={tilt.cardStyle}
-      className="group relative flex h-full flex-col overflow-hidden border border-[#141414]/[0.08] bg-white shadow-[0_1px_2px_rgba(20,20,20,0.04)] transition-shadow duration-500 ease-out hover:shadow-[0_30px_60px_-30px_rgba(27,19,13,0.45)]"
+      className="lk-card-edge group relative flex h-full flex-col overflow-hidden bg-white shadow-[0_1px_2px_rgba(20,20,20,0.04)] transition-shadow duration-500 ease-out hover:shadow-[0_30px_60px_-30px_rgba(27,19,13,0.45)]"
     >
 
       <Link

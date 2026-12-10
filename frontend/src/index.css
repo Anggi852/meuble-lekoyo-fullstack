@@ -20,6 +20,25 @@
   .lk-frame { border-width: 8px; }
 }
 
+/* Tepi luar kartu katalog: coklat transparan yang menggelap halus ke pinggir,
+   sebagai penanda batas antar kartu */
+.lk-card-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(70, 38, 16, 0.16),
+    inset 0 0 26px 2px rgba(70, 38, 16, 0.12);
+  transition: box-shadow 0.5s ease;
+}
+.lk-card-edge:hover::after {
+  box-shadow:
+    inset 0 0 0 1px rgba(70, 38, 16, 0.24),
+    inset 0 0 32px 4px rgba(70, 38, 16, 0.18);
+}
+
 /* Aspekta: satu file variabel untuk semua ketebalan (50–1000). Lisensi: /fonts/aspekta/LICENSE.txt */
 @font-face {
   font-family: 'Aspekta';
