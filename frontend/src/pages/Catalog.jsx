@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -106,137 +107,123 @@ function matchesCustomItem(customCategory, selectedCategory) {
   return false;
 }
 
+// Ikon kategori: satu set garis di grid 24×24 yang sama, tebal garis sama (1,5),
+// dan isi tiap ikon menempati area yang setara agar terlihat seragam berdampingan.
+const CATEGORY_ICON_PATHS = [
+  [(k) => k === 'semua', (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" />
+    </>
+  )],
+  [(k) => k.includes('set meja') || k.includes('teras'), (
+    <>
+      <path d="M8 11h8M12 11v9M9.5 20h5" />
+      <path d="M3.5 7v13M3.5 15H7v5" />
+      <path d="M20.5 7v13M20.5 15H17v5" />
+    </>
+  )],
+  [(k) => k.includes('meja makan'), (
+    <>
+      <path d="M7 10.5h10M8.5 10.5V20M15.5 10.5V20" />
+      <path d="M3.5 7v13M3.5 15H6v5" />
+      <path d="M20.5 7v13M20.5 15H18v5" />
+    </>
+  )],
+  [(k) => k.includes('meja'), (
+    <>
+      <rect x="3" y="7" width="18" height="3" rx="0.5" />
+      <path d="M5 10v10M19 10v10" />
+      <path d="M12 10v4.5h5V10M13.75 12.25h1.5" />
+    </>
+  )],
+  [(k) => k.includes('lemari'), (
+    <>
+      <rect x="5" y="3" width="14" height="16" rx="1" />
+      <path d="M12 3v16M10 10v2.5M14 10v2.5M7 19v2M17 19v2" />
+    </>
+  )],
+  [(k) => k.includes('cermin') || k.includes('rias'), (
+    <>
+      <rect x="7" y="3" width="10" height="14" rx="5" />
+      <path d="M10 8.5l2-2M10 12l4-4" />
+      <path d="M12 17v3M8 20.5h8" />
+    </>
+  )],
+  [(k) => k.includes('tempat tidur') || k.includes('dipan') || k.includes('kamar'), (
+    <>
+      <path d="M3.5 6v14M20.5 11v9" />
+      <path d="M3.5 12h17v4.5h-17" />
+      <rect x="6" y="8.5" width="5" height="3.5" rx="1" />
+    </>
+  )],
+  [(k) => k.includes('pintu'), (
+    <>
+      <rect x="6" y="3" width="12" height="18" rx="0.5" />
+      <rect x="8.5" y="5.5" width="7" height="5" />
+      <rect x="8.5" y="13" width="7" height="5.5" />
+      <circle cx="16.4" cy="11.8" r="0.5" fill="currentColor" />
+    </>
+  )],
+  [(k) => k.includes('sketsel') || k.includes('partisi'), (
+    <>
+      <path d="M3 6.5l6-2v15l-6-2v-11z" />
+      <path d="M9 4.5l6 2v11l-6 2v-15z" />
+      <path d="M15 6.5l6-2v15l-6-2v-11z" />
+    </>
+  )],
+  [(k) => k.includes('kitchen') || k.includes('dapur'), (
+    <>
+      <rect x="3" y="3.5" width="18" height="5" rx="0.5" />
+      <rect x="3" y="12" width="18" height="8.5" rx="0.5" />
+      <path d="M9 3.5v5M15 3.5v5M12 12v8.5M10.25 15v2M13.75 15v2" />
+    </>
+  )],
+  [(k) => k.includes('buffet') || k.includes('bufet') || k.includes('tv'), (
+    <>
+      <rect x="3" y="7.5" width="18" height="10" rx="0.5" />
+      <path d="M9 7.5v10M15 7.5v10M9 12.5h6M6 11.5v2M18 11.5v2M5 17.5v3M19 17.5v3" />
+    </>
+  )],
+  [(k) => k.includes('ruang tamu') || k.includes('sofa') || k.includes('kursi'), (
+    <>
+      <path d="M6 11V8a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 8v3" />
+      <path d="M3 11.5a1.5 1.5 0 0 1 3 0V14h12v-2.5a1.5 1.5 0 0 1 3 0V18H3v-6.5z" />
+      <path d="M5 18v2.5M19 18v2.5" />
+    </>
+  )],
+  [(k) => k.includes('bebas') || k.includes('request') || k.includes('custom'), (
+    <>
+      <path d="M4 20h3.5L18.5 9a2.12 2.12 0 0 0-3-3L4.5 17v3z" />
+      <path d="M14 7.5l3 3M12 20h8" />
+    </>
+  )],
+];
+
+const CATEGORY_ICON_FALLBACK = (
+  <>
+    <rect x="4" y="4.5" width="16" height="15.5" rx="0.5" />
+    <path d="M4 10.5h16M12 10.5V20" />
+  </>
+);
+
 function CategoryIcon({ name, className = 'h-6 w-6' }) {
   const key = String(name || '').trim().toLowerCase();
-  const common = {
-    viewBox: '0 0 32 32',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: '1.35',
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    className,
-    'aria-hidden': 'true',
-  };
-
-  if (key === 'semua') {
-    return (
-      <svg {...common}>
-        <rect x="5" y="5" width="9" height="9" />
-        <rect x="18" y="5" width="9" height="9" />
-        <rect x="5" y="18" width="9" height="9" />
-        <rect x="18" y="18" width="9" height="9" />
-      </svg>
-    );
-  }
-
-  if (key.includes('set meja') || key.includes('teras')) {
-    return (
-      <svg {...common}>
-        <ellipse cx="16" cy="14" rx="5.5" ry="2.5" />
-        <path d="M16 16.5V25M12.5 25h7" />
-        <path d="M5 12v13M5 18h4.5v7" />
-        <path d="M27 12v13M27 18h-4.5v7" />
-      </svg>
-    );
-  }
-
-  if (key.includes('meja makan')) {
-    return (
-      <svg {...common}>
-        <path d="M7 14h18M9 14v11M23 14v11" />
-        <path d="M4 11v14M4 18h3.5v7" />
-        <path d="M28 11v14M28 18h-3.5v7" />
-      </svg>
-    );
-  }
-
-  if (key.includes('meja')) {
-    return (
-      <svg {...common}>
-        <rect x="4" y="10" width="24" height="4" />
-        <path d="M6 14v12M26 14v12" />
-        <rect x="17" y="14" width="7" height="7" />
-        <path d="M20 17.5h1" />
-      </svg>
-    );
-  }
-
-  if (key.includes('lemari')) {
-    return (
-      <svg {...common}>
-        <rect x="6" y="4" width="20" height="22" />
-        <path d="M16 4v22M13 14v3M19 14v3M8 26v2M24 26v2" />
-      </svg>
-    );
-  }
-
-  if (key.includes('cermin') || key.includes('rias')) {
-    return (
-      <svg {...common}>
-        <rect x="9" y="4" width="14" height="20" rx="7" />
-        <path d="M13 10l3-3M13 14l5-5" />
-        <path d="M7 27h18M11 24l-2 3M21 24l2 3" />
-      </svg>
-    );
-  }
-
-  if (key.includes('tempat tidur') || key.includes('dipan') || key.includes('kamar')) {
-    return (
-      <svg {...common}>
-        <path d="M5 10v16M27 14v12M5 20h22" />
-        <path d="M5 14h22v6H5z" />
-        <rect x="8" y="10.5" width="6" height="3.5" />
-        <rect x="16" y="10.5" width="6" height="3.5" />
-      </svg>
-    );
-  }
-
-  if (key.includes('pintu')) {
-    return (
-      <svg {...common}>
-        <rect x="8" y="4" width="16" height="24" />
-        <rect x="11" y="7.5" width="10" height="6.5" />
-        <rect x="11" y="17" width="10" height="7.5" />
-        <circle cx="21" cy="15.5" r="0.8" fill="currentColor" />
-      </svg>
-    );
-  }
-
-  if (key.includes('sketsel') || key.includes('partisi')) {
-    return (
-      <svg {...common}>
-        <path d="M5 7l7-2v22l-7-2V7z" />
-        <path d="M12 5l8 2v20l-8-2V5z" />
-        <path d="M20 7l7-2v22l-7-2V7z" />
-      </svg>
-    );
-  }
-
-  if (key.includes('buffet') || key.includes('bufet') || key.includes('tv')) {
-    return (
-      <svg {...common}>
-        <rect x="4" y="11" width="24" height="12" />
-        <path d="M12 11v12M20 11v12M12 17h8M7 23v3M25 23v3" />
-        <path d="M8 16v2M24 16v2" />
-      </svg>
-    );
-  }
-
-  if (key.includes('ruang tamu') || key.includes('sofa') || key.includes('kursi')) {
-    return (
-      <svg {...common}>
-        <path d="M7 15v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4" />
-        <path d="M4 15h3a1 1 0 0 1 1 1v4h16v-4a1 1 0 0 1 1-1h3v8H4v-8z" />
-        <path d="M6 23v3M26 23v3" />
-      </svg>
-    );
-  }
-
+  const match = CATEGORY_ICON_PATHS.find(([test]) => test(key));
   return (
-    <svg {...common}>
-      <rect x="6" y="7" width="20" height="18" />
-      <path d="M6 14h20M16 14v11" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {match ? match[1] : CATEGORY_ICON_FALLBACK}
     </svg>
   );
 }
@@ -451,49 +438,52 @@ export default function Catalog() {
 
   return (
     <div ref={topRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
-      {/* Baris Atas: Judul Editorial + Cari & Urutkan Garis Tipis */}
-      <div className="flex flex-col gap-5 border-b border-[#C69B3A]/35 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-heading text-[32px] font-semibold leading-[1.05] tracking-tight text-[#1B130D] sm:text-[40px]">
-            {category === 'Semua' ? 'Katalog Furnitur' : category}
-          </h1>
-          <p className="mt-2 text-[13px] text-[#1B130D]/55">
-            {filteredProducts.length} produk kayu jati solid
-          </p>
-        </div>
+      {/* Baris Atas: judul, lalu kolom cari lebar penuh + urutan */}
+      <div>
+        <h1 className="font-heading text-[30px] font-semibold leading-[1.05] tracking-tight text-[#1B130D] sm:text-[38px]">
+          {category === 'Semua' ? 'Katalog Furnitur' : category}
+        </h1>
 
-        <div className="flex items-center gap-5">
-          <div className="relative flex-1 sm:w-56">
+        <div className="mt-5 flex gap-2.5 sm:mt-6 sm:gap-3">
+          <label className="group relative flex min-w-0 flex-1 items-center">
             <Search
-              size={15}
-              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#C69B3A]"
+              size={17}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-4 text-[#1B130D]/45 transition-colors group-focus-within:text-[#6E3F22]"
             />
             <input
               type="search"
               aria-label="Cari produk"
-              placeholder="Cari furnitur..."
+              placeholder="Cari kursi, meja…"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              className="h-10 w-full border-b border-[#1B130D]/20 bg-transparent pl-7 pr-2 text-[13px] text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#C69B3A] focus:outline-none"
+              className="h-12 w-full border border-[#1B130D]/15 bg-white pl-11 pr-4 text-[14px] text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#6E3F22] focus:outline-none focus:ring-2 focus:ring-[#6E3F22]/10 sm:h-[52px] sm:text-[15px]"
             />
-          </div>
+          </label>
 
-          <select
-            aria-label="Urutkan produk"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
-            className="h-10 border-b border-[#1B130D]/20 bg-transparent pr-2 text-[13px] font-medium text-[#1B130D] transition focus:border-[#C69B3A] focus:outline-none"
-          >
-            <option value="default">Urutan unggulan</option>
-            <option value="asc">Harga terendah</option>
-            <option value="desc">Harga tertinggi</option>
-          </select>
+          <label className="relative flex shrink-0 items-center">
+            <select
+              aria-label="Urutkan produk"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setPage(1);
+              }}
+              className="h-12 cursor-pointer appearance-none border border-[#1B130D]/15 bg-white pl-3.5 pr-9 sm:pl-4 sm:pr-10 text-[13px] font-medium text-[#1B130D] transition focus:border-[#6E3F22] focus:outline-none focus:ring-2 focus:ring-[#6E3F22]/10 sm:h-[52px] sm:text-[14px]"
+            >
+              <option value="default">Unggulan</option>
+              <option value="asc">Harga terendah</option>
+              <option value="desc">Harga tertinggi</option>
+            </select>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3.5 text-[#1B130D]/55"
+            />
+          </label>
         </div>
       </div>
 
@@ -521,7 +511,7 @@ export default function Catalog() {
             <span
               ref={catIndicatorRef}
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#1B130D] opacity-0 data-[ready=true]:transition-[transform,width] data-[ready=true]:duration-500 data-[ready=true]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#6E3F22] opacity-0 data-[ready=true]:transition-[transform,width] data-[ready=true]:duration-500 data-[ready=true]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             />
             {categoryItems.map((item) => {
               const active = category.toLowerCase() === item.name.toLowerCase();
@@ -531,19 +521,19 @@ export default function Catalog() {
                   type="button"
                   onClick={() => setCategory(item.name)}
                   aria-pressed={active}
-                  className={`group relative flex min-w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 px-3 py-3 text-center transition-colors duration-200 sm:min-w-[92px] sm:gap-2 sm:py-4 ${
+                  className={`group relative flex min-w-[80px] shrink-0 flex-col items-center justify-center gap-2 px-3 py-3 text-center transition-colors duration-200 sm:min-w-[92px] sm:py-4 ${
                     active
                       ? 'text-[#1B130D]'
-                      : 'text-[#1B130D]/50 hover:text-[#1B130D]'
+                      : 'text-[#1B130D]/55 hover:text-[#1B130D]'
                   }`}
                 >
                   <CategoryIcon
                     name={item.name}
-                    className={`h-5 w-5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 sm:h-6 sm:w-6 ${
+                    className={`h-[22px] w-[22px] transition-transform duration-300 ease-out group-hover:-translate-y-0.5 sm:h-6 sm:w-6 ${
                       active ? 'text-[#6E3F22]' : 'text-current'
                     }`}
                   />
-                  <span className="whitespace-nowrap text-[11px] font-medium tracking-wide">
+                  <span className={`whitespace-nowrap text-[11.5px] tracking-wide ${active ? 'font-semibold' : 'font-medium'}`}>
                     {item.name}
                   </span>
                   {!active && (
