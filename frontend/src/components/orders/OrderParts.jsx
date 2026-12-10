@@ -1,22 +1,45 @@
-import { motion } from 'framer-motion';
+import { useRef } from 'react';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Package } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { ORDER_STEPS } from './orderSteps';
 
-const STATUS_TONE = {
-  'Menunggu Harga Owner': { dot: 'bg-amber-500', text: 'text-amber-800', label: 'Menunggu Harga' },
-  'Harga Ditetapkan': { dot: 'bg-[#C69B3A]', text: 'text-[#6E3F22]', label: 'Harga Ditetapkan' },
-  Diproses: { dot: 'bg-[#B5651D]', text: 'text-[#8A4A14]', label: 'Sedang Dikerjakan' },
-  Selesai: { dot: 'bg-emerald-600', text: 'text-emerald-800', label: 'Selesai' },
-  Dibatalkan: { dot: 'bg-red-500', text: 'text-red-700', label: 'Dibatalkan' },
+const EASE = [0.22, 1, 0.36, 1];
+
+const TONE = {
+  wait: { pill: 'bg-amber-100/70 text-amber-900', dot: 'bg-amber-500' },
+  action: { pill: 'bg-[#E9D3A8]/70 text-[#6E3F22]', dot: 'bg-[#B5651D]' },
+  progress: { pill: 'bg-[#1B130D]/[0.07] text-[#1B130D]', dot: 'bg-[#6E3F22]' },
+  done: { pill: 'bg-emerald-100/70 text-emerald-900', dot: 'bg-emerald-600' },
+  cancel: { pill: 'bg-red-100/70 text-red-800', dot: 'bg-red-500' },
 };
 
-export function StatusDot({ status }) {
-  const t = STATUS_TONE[status] || { dot: 'bg-[#1B130D]/40', text: 'text-[#1B130D]/70', label: status };
+export function StatusPill({ label, tone = 'progress', pulse = false }) {
+  const t = TONE[tone] || TONE.progress;
+  const reduce = useReducedMotion();
   return (
-    <span className={`inline-flex items-center gap-2 text-[13px] font-medium ${t.text}`}>
-      <span className={`size-1.5 rounded-full ${t.dot}`} />
-      {t.label}
+    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium ${t.pill}`}>
+      <span className="relative grid size-1.5 place-items-center">
+        {pulse && !reduce && (
+          <motion.span
+            className={`absolute size-1.5 rounded-full ${t.dot}`}
+            animate={{ scale: [1, 2.6], opacity: [0.6, 0] }}
+            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }}
+          />
+        )}
+        <span className={`size-1.5 rounded-full ${t.dot}`} />
+      </span>
+      {label}
+    </span>
+  );
+}
+
+// Dipakai baris ringkas (pesanan selesai / dibatalkan).
+export function StatusDot({ status }) {
+  const tone = status === 'Selesai' ? 'done' : status === 'Dibatalkan' ? 'cancel' : 'progress';
+  return (
+    <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#1B130D]/75">
+      <span className={`size-1.5 rounded-full ${TONE[tone].dot}`} />
+      {status}
     </span>
   );
 }
@@ -35,46 +58,81 @@ export function OrderThumb({ src, alt, className = '' }) {
   );
 }
 
-/** Garis tahap: titik selesai terisi, tahap sekarang lebih besar, garis terisi sampai tahap sekarang. */
-export function OrderStepper({ index, cancelled }) {
-  const last = ORDER_STEPS.length - 1;
-  const fill = cancelled ? 0 : index / last;
+const shortDate = (v) => {
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '';
+};
+
+/**
+ * Garis tahap. Setiap tahap satu kolom sama lebar; garis penghubung dimulai tepat di tengah titik
+ * dan berakhir di tengah titik berikutnya, jadi selalu lurus dan tersambung.
+ * Animasi saat terlihat: titik muncul bergantian, garis terisi satu per satu, tahap aktif berdenyut halus.
+ */
+export function OrderStepper({ steps, current }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, amount: 0.6 });
+  const reduce = useReducedMotion();
+  const play = inView || reduce;
+  const STEP = reduce ? 0 : 0.38;
+  const last = steps.length - 1;
+
   return (
-    <div className="relative" aria-label={`Tahap: ${ORDER_STEPS[index]}`}>
-      <div className="absolute left-[12.5%] right-[12.5%] top-[7px] h-[2px] bg-[#1B130D]/12">
-        <motion.div
-          className="h-full origin-left bg-[#1B130D]"
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: fill }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
-        />
-      </div>
-      <ol className="relative grid grid-cols-4">
-        {ORDER_STEPS.map((label, i) => {
-          const done = !cancelled && i <= index;
-          const current = !cancelled && i === index && index < last;
-          return (
-            <li key={label} className="flex flex-col items-center gap-2 text-center">
-              <span className="grid h-4 place-items-center">
-                <span
-                  className={`rounded-full transition-all ${
-                    current
-                      ? 'size-4 bg-[#1B130D] ring-4 ring-[#1B130D]/10'
-                      : done
-                        ? 'size-2.5 bg-[#1B130D]'
-                        : 'size-2.5 bg-[#D9CFC2]'
-                  }`}
+    <ol ref={ref} className="flex w-full" aria-label="Tahap pesanan">
+      {steps.map((s, i) => {
+        const cancelled = current < 0;
+        const done = !cancelled && i < current;
+        const active = !cancelled && i === current;
+        const lit = done || active;
+        return (
+          <li key={s.label} className="relative flex min-w-0 flex-1 flex-col items-center text-center" aria-current={active ? 'step' : undefined}>
+            {i < last && (
+              <span aria-hidden="true" className="absolute left-1/2 top-[7px] h-[2px] w-full rounded-full bg-[#1B130D]/12">
+                <motion.span
+                  className="block h-full origin-left rounded-full bg-[#1B130D]"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: play && !cancelled && i < current ? 1 : 0 }}
+                  transition={{ duration: reduce ? 0 : 0.5, ease: EASE, delay: 0.15 + (i + 0.5) * STEP }}
                 />
               </span>
-              <span className={`text-[12px] leading-tight sm:text-[13px] ${done ? 'text-[#1B130D]' : 'text-[#1B130D]/45'}`}>
-                {label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+            )}
+            <span className="relative z-10 grid size-4 place-items-center">
+              {active && !reduce && (
+                <motion.span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[#1B130D]"
+                  initial={{ opacity: 0 }}
+                  animate={play ? { scale: [1, 2.3], opacity: [0.28, 0] } : {}}
+                  transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: 0.4 + i * STEP }}
+                />
+              )}
+              <motion.span
+                className={`rounded-full ${
+                  active
+                    ? 'size-4 bg-[#1B130D] ring-[3px] ring-[#F2ECE3]'
+                    : done
+                      ? 'size-2.5 bg-[#1B130D]'
+                      : 'size-2.5 bg-[#D9CFC2]'
+                }`}
+                initial={reduce ? false : { scale: 0 }}
+                animate={{ scale: play ? 1 : 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.1 + i * STEP }}
+              />
+            </span>
+            <motion.span
+              className={`mt-2 block max-w-full truncate px-1 text-[12px] sm:text-[13px] ${
+                active ? 'font-semibold text-[#1B130D]' : lit ? 'text-[#1B130D]' : 'text-[#1B130D]/45'
+              }`}
+              initial={reduce ? false : { opacity: 0, y: 4 }}
+              animate={play ? { opacity: 1, y: 0 } : {}}
+              transition={{ duration: 0.4, ease: EASE, delay: 0.15 + i * STEP }}
+            >
+              {s.label}
+            </motion.span>
+            <span className="h-4 text-[11px] text-[#1B130D]/45">{lit && s.date ? shortDate(s.date) : ''}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

@@ -1,9 +1,66 @@
-// Garis tahap dari status yang sudah dicatat sistem (tanpa tahap produksi tambahan).
-export const ORDER_STEPS = ['Pesanan Masuk', 'Harga Disepakati', 'Dikerjakan', 'Selesai'];
+// Logika tahap & status pesanan (tanpa komponen) — hanya dari data yang sudah dicatat sistem.
 
-export function stepIndexOf(displayStatus, isLocked) {
-  if (displayStatus === 'Selesai') return 3;
-  if (displayStatus === 'Diproses') return 2;
-  if (isLocked) return 1;
-  return 0;
+// Sama dengan backend (routes/apiV1.js): pesanan tunai yang belum lunas 7 hari setelah harga disetujui dibatalkan otomatis.
+export const CASH_DEADLINE_DAYS = 7;
+
+export const isTabungOrder = (order) => String(order?.payment || '').toLowerCase().includes('tabung');
+
+/** Barang katalog yang stoknya ada (bukan custom / pre-order). */
+export const isReadyStock = (order, product) =>
+  !order?.custom && Boolean(product) && Boolean(product.stockStatus) && product.stockStatus !== 'Terjual';
+
+const lastVerifiedDate = (paySummary) => {
+  const v = paySummary?.verifiedRecords || [];
+  const last = v[v.length - 1];
+  return last ? last.date || last.createdAt || null : null;
+};
+
+/**
+ * Tahap pesanan. `current` = tahap yang sedang berjalan; semua sebelum itu sudah selesai.
+ * current = steps.length berarti semua selesai; -1 berarti dibatalkan.
+ * Barang stok siap: Masuk → Cek harga → Lunas → Selesai. Custom / pre-order: Masuk → Cek harga → Dikerjakan → Selesai.
+ */
+export function buildSteps({ order, displayStatus, isLocked, paySummary, readyStock }) {
+  const steps = [
+    { label: 'Masuk', date: order.createdAt || null },
+    { label: 'Cek harga', date: isLocked ? order.priceAgreedAt || null : null },
+    readyStock
+      ? { label: 'Lunas', date: paySummary.isPaidOff ? lastVerifiedDate(paySummary) : null }
+      : { label: 'Dikerjakan', date: null },
+    { label: 'Selesai', date: null },
+  ];
+  let current;
+  if (displayStatus === 'Dibatalkan') current = -1;
+  else if (displayStatus === 'Selesai') current = steps.length;
+  else if (!isLocked) current = 1;
+  else if (readyStock) current = paySummary.isPaidOff ? 3 : 2;
+  else current = 2;
+  return { steps, current };
 }
+
+/** Status dalam bahasa pembeli. tone: wait | action | progress | done | cancel */
+export function buyerStatus({ displayStatus, isLocked, paySummary, readyStock, hasFinalPrice }) {
+  if (displayStatus === 'Dibatalkan') return { label: 'Dibatalkan', tone: 'cancel' };
+  if (displayStatus === 'Selesai') return { label: 'Selesai', tone: 'done' };
+  if (displayStatus === 'Diproses') return { label: 'Sedang dikerjakan', tone: 'progress' };
+  if (!hasFinalPrice) return { label: 'Menunggu harga', tone: 'wait' };
+  if (!isLocked) return { label: 'Menunggu keputusan Anda', tone: 'action' };
+  if (paySummary.pendingAmount > 0 && !paySummary.isPaidOff) return { label: 'Pembayaran dicek', tone: 'wait' };
+  if (!paySummary.isPaidOff) {
+    return paySummary.isTabung ? { label: 'Menabung', tone: 'progress' } : { label: 'Menunggu pelunasan', tone: 'action' };
+  }
+  return readyStock ? { label: 'Lunas, siap diantar', tone: 'done' } : { label: 'Lunas, antre dikerjakan', tone: 'progress' };
+}
+
+/** Batas pelunasan tunai (Date) atau null bila tidak berlaku. */
+export function cashDeadlineOf(order, paySummary, isLocked) {
+  if (isTabungOrder(order) || !isLocked || !order.priceAgreedAt || paySummary.isPaidOff) return null;
+  const d = new Date(order.priceAgreedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + CASH_DEADLINE_DAYS);
+  return d;
+}
+
+/** Kunci status untuk penanda "Baru" (berubah sejak kunjungan terakhir). */
+export const statusKeyOf = (order, displayStatus, paySummary) =>
+  [displayStatus, order.priceAgreedAt ? 1 : 0, paySummary.verifiedRecords.length, paySummary.isPaidOff ? 1 : 0, order.priceAdjustment?.status || ''].join('|');
