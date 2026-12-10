@@ -1384,7 +1384,7 @@ function Kitchen({ dims, o, c, sheen, view, showScale, pid }) {
       )}
 
       {/* Denah Mini Tampak Atas (I / L / U) agar langsung terlihat jelas */}
-      <g transform="translate(342 14)">
+      <g transform="translate(342 14)" className="lk-minimap">
         <rect width="68" height="44" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
         <text x="34" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="7.2" fontWeight="700">
           DENAH ATAS
@@ -2346,7 +2346,7 @@ function SetTamu2D({ o, c, sheen, view, showScale, pid }) {
       <Shadow w={totalW + 12} />
 
       {/* Denah Atas Mini */}
-      <g transform="translate(336 14)">
+      <g transform="translate(336 14)" className="lk-minimap">
         <rect width="74" height="50" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
         <text x="37" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="7" fontWeight="700">
           FORMASI {formasi.split(' ')[0]}
@@ -2501,7 +2501,7 @@ function SetMakan2D({ o, c, sheen, view, showScale, pid }) {
       <Shadow w={outerRight - outerLeft + 14} />
 
       {/* Denah Atas Mini menunjukkan susunan 4 / 6 / 8 kursi */}
-      <g transform="translate(336 14)">
+      <g transform="translate(336 14)" className="lk-minimap">
         <rect width="74" height="50" rx="7" fill="#FFFDF8" stroke="#D8C7AE" strokeWidth="1.1" />
         <text x="37" y="12" textAnchor="middle" fill="#7A4A2B" fontSize="7" fontWeight="700">
           DENAH {count} KURSI

@@ -34,7 +34,8 @@ import { WA_BASE } from '../services/whatsapp';
 import { formatRupiah } from '../utils/format';
 import { compressImageFile, getProductImages } from '../utils/image';
 import { CompactOrderRow, OrderStepper, StatusPill } from '../components/orders/OrderParts';
-import { buildSteps, buyerStatus, cashDeadlineOf, isReadyStock, statusKeyOf } from '../components/orders/orderSteps';
+import CustomDesignVisual from '../components/orders/CustomDesignVisual';
+import { buildSteps, buyerStatus, cashDeadlineOf, hasCustomVisual, isReadyStock, sketchOf, statusKeyOf } from '../components/orders/orderSteps';
 import { getPaymentSummary } from '../utils/payment';
 
 const hasActivePayments = (order) =>
@@ -508,8 +509,15 @@ export default function MyOrders() {
     if (!c.hasFinalPrice) {
       return {
         key: 'hitung',
-        text: `Pak Nanang sedang menghitung harga final.${c.estPrice > 0 ? ` Estimasi awal ${formatRupiah(c.estPrice)}.` : ''}`,
-        actions: chat('Tanya Pak Nanang'),
+        text: `${order.custom ? 'Pak Nanang sedang menghitung harga dari rancangan Anda.' : 'Pak Nanang sedang menghitung harga final.'}${
+          c.estPrice > 0 ? ` Estimasi awal ${formatRupiah(c.estPrice)}.` : ''
+        }`,
+        actions: chat(
+          'Tanya Pak Nanang',
+          order.custom?.size
+            ? `Halo Pak Nanang, saya ingin menanyakan harga pesanan custom saya (${[order.custom.size, order.custom.finish].filter(Boolean).join(', ')}):`
+            : '',
+        ),
       };
     }
 
@@ -672,6 +680,7 @@ export default function MyOrders() {
     const prevKey = seenBefore[order.id];
     const isNew = Boolean(prevKey) && prevKey !== statusKeyOf(order, displayStatus, paySummary);
     const photo = (isDone && order.finishedPhotos?.[0]?.url) || thumbOf(order);
+    const sketchSent = Boolean(sketchOf(order.custom));
     const typeBadge = order.custom ? 'Custom' : readyStock ? 'Stok siap' : 'Pre-order';
     const detailOpen = openDetails.has(order.id);
     const showLedger = hasFinalPrice && isLocked && !isCancelled && paySummary.ledger.length > 0;
@@ -679,8 +688,12 @@ export default function MyOrders() {
       displayStatus, hasFinalPrice, estPrice, isDone, isCancelled, existingReview, paySummary, isLocked, pendingAdj, readyStock, deadline, eta,
     });
     const noteShownAbove = next.key === 'kerja';
-    const subParts = [`${order.quantity || 1} unit`, `Pembayaran ${order.payment || '—'}`];
-    if (typeof order.custom?.finish === 'string' && order.custom.finish) subParts.push(order.custom.finish);
+    const custom = order.custom || null;
+    const title = (typeof custom?.title === 'string' && custom.title) || order.product;
+    const subParts = custom
+      ? [custom.size, custom.finish, `${order.quantity || 1} unit`, order.payment].filter((x) => typeof x === 'string' && x)
+      : [`${order.quantity || 1} unit`, `Pembayaran ${order.payment || '—'}`];
+    const showCustomVisual = Boolean(custom) && !(isDone && order.finishedPhotos?.[0]?.url) && hasCustomVisual(custom);
 
     return (
       <motion.article
@@ -690,9 +703,18 @@ export default function MyOrders() {
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className="group/card grid gap-5 rounded-[1.75rem] bg-[#F2ECE3]/85 p-3 transition-shadow duration-500 sm:p-4 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] [@media(hover:hover)]:hover:shadow-[0_28px_60px_-34px_rgba(27,19,13,0.45)]"
       >
-        {/* Satu foto: hasil jadi bila sudah selesai, selain itu foto katalog */}
+        {/* Satu gambar: foto hasil jadi bila selesai; custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog */}
         <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-[#E8DFD2] md:sticky md:top-24 md:aspect-auto md:h-[21rem] md:self-start">
-          {photo ? (
+          {showCustomVisual ? (
+            <motion.div
+              className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.04]"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <CustomDesignVisual custom={custom} alt={title} />
+            </motion.div>
+          ) : photo ? (
             <div className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.04]">
               <motion.img
                 src={photo}
@@ -710,7 +732,7 @@ export default function MyOrders() {
             </div>
           )}
           <span className="absolute left-3 top-3 rounded-full bg-[#1B130D]/55 px-3 py-1 text-[12px] text-[#FAF6F0] backdrop-blur-md">
-            {typeBadge}
+            {custom ? (sketchSent ? 'Custom · Sketsa Anda' : 'Custom · Rancangan Anda') : typeBadge}
           </span>
         </div>
 
@@ -735,12 +757,16 @@ export default function MyOrders() {
 
           <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
             <div className="min-w-0">
-              <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[#1B130D] sm:text-[22px]">{order.product}</h2>
+              <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[#1B130D] sm:text-[22px]">{title}</h2>
               <p className="mt-1 text-[13.5px] text-[#1B130D]/60">{subParts.join(' · ')}</p>
             </div>
-            <p className="text-[18px] font-semibold text-[#1B130D] sm:text-[20px]">
-              {hasFinalPrice ? formatRupiah(order.finalPrice) : estPrice > 0 ? `Est. ${formatRupiah(estPrice)}` : '—'}
-            </p>
+            {hasFinalPrice || estPrice > 0 ? (
+              <p className="text-[18px] font-semibold text-[#1B130D] sm:text-[20px]">
+                {hasFinalPrice ? formatRupiah(order.finalPrice) : `Est. ${formatRupiah(estPrice)}`}
+              </p>
+            ) : (
+              <p className="text-[13.5px] text-[#1B130D]/50">Harga menyusul</p>
+            )}
           </div>
 
           <div className="mt-6">
@@ -795,6 +821,45 @@ export default function MyOrders() {
                   className="overflow-hidden"
                 >
                   <div className="space-y-5 pt-5 text-sm">
+                    {custom && (
+                      <div>
+                        <p className="text-[12px] text-[#1B130D]/50">Spesifikasi rancangan</p>
+                        <dl className="mt-1 divide-y divide-[#1B130D]/10">
+                          {[
+                            ['Jenis', custom.categoryLabel],
+                            ['Ukuran', custom.size],
+                            ['Warna & hasil akhir', custom.finish],
+                            ['Pilihan', Array.isArray(custom.detailsList) && custom.detailsList.length ? custom.detailsList.join(' · ') : ''],
+                            ['Dibutuhkan sebelum', custom.needBy ? fmtDate(custom.needBy) : ''],
+                            ['Catatan', custom.note],
+                          ]
+                            .filter(([, v]) => typeof v === 'string' && v.trim())
+                            .map(([k, v]) => (
+                              <div key={k} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                                <dt className="text-[13px] text-[#1B130D]/55">{k}</dt>
+                                <dd className="text-[13px] text-[#1B130D]">{v}</dd>
+                              </div>
+                            ))}
+                        </dl>
+                        {sketchSent && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {custom.referencePhotos
+                              .filter((ph) => ph?.dataUrl)
+                              .map((ph, idx) => (
+                                <button
+                                  key={`${ph.name || 'sketsa'}-${idx}`}
+                                  type="button"
+                                  onClick={() => setZoomPhoto({ src: ph.dataUrl, label: ph.name || `Sketsa ${idx + 1}` })}
+                                  className="size-16 overflow-hidden rounded-lg bg-[#E8DFD2]"
+                                >
+                                  <img src={ph.dataUrl} alt={ph.name || `Sketsa ${idx + 1}`} className="h-full w-full object-cover transition duration-300 hover:scale-105" />
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {order.ownerNote && !noteShownAbove && (
                       <div className="rounded-xl bg-[#FAF6F0] p-3.5">
                         <p className="text-[12px] text-[#6E3F22]">Catatan dari Pak Nanang</p>

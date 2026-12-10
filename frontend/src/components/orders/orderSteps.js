@@ -64,3 +64,9 @@ export function cashDeadlineOf(order, paySummary, isLocked) {
 /** Kunci status untuk penanda "Baru" (berubah sejak kunjungan terakhir). */
 export const statusKeyOf = (order, displayStatus, paySummary) =>
   [displayStatus, order.priceAgreedAt ? 1 : 0, paySummary.verifiedRecords.length, paySummary.isPaidOff ? 1 : 0, order.priceAdjustment?.status || ''].join('|');
+
+/** Sketsa yang dilampirkan pembeli (bila ada). */
+export const sketchOf = (custom) =>
+  (Array.isArray(custom?.referencePhotos) ? custom.referencePhotos : []).find((p) => p?.dataUrl)?.dataUrl || '';
+
+export const hasCustomVisual = (custom) => Boolean(sketchOf(custom) || (custom?.design?.type && custom?.design?.dims));
