@@ -5,11 +5,16 @@ import { useLocation } from 'react-router-dom';
 // Ubah ke true sebelum rilis akhir agar tampil sekali per tab/sesi.
 const PLAY_ONLY_ONCE_PER_SESSION = false;
 
+// Halaman tempat pengunjung pertama kali masuk website (dicatat sekali saat aplikasi dimuat).
+// Logo pembuka hanya diputar bila pengunjung masuk langsung lewat Beranda; pindah ke Beranda
+// dari halaman lain (mis. Custom → Beranda) tidak memutarnya lagi.
+const ENTRY_PATH = typeof window !== 'undefined' ? window.location.pathname : '/';
+
 export default function IntroSplash() {
   const { pathname } = useLocation();
 
   useLayoutEffect(() => {
-    if (pathname !== '/') return undefined;
+    if (pathname !== '/' || ENTRY_PATH !== '/') return undefined;
     if (typeof window === 'undefined') return undefined;
     if (window.__lkIntroLoaded || document.getElementById('lk-intro')) return undefined;
 

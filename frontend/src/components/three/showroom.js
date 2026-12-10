@@ -958,7 +958,7 @@ export function createShowroom({ scene, anisotropy = 8, quality }) {
   };
   setOutdoor(false);
 
-  const layout = ({ furnitureBox, hugWall = false, withRug = false, isOutdoor = false }) => {
+  const layout = ({ furnitureBox, hugWall = false, inWall = false, withRug = false, isOutdoor = false }) => {
     if (isOutdoor !== outdoor) setOutdoor(isOutdoor);
 
     const size = furnitureBox.getSize(new THREE.Vector3());
@@ -984,7 +984,10 @@ export function createShowroom({ scene, anisotropy = 8, quality }) {
 
     const halfW = Math.max(size.x / 2 + 1.2, 2.35);
     const cx = center.x;
-    const backZ = furnitureBox.min.z - (hugWall ? 0.012 : 0.85);
+    // inWall (pintu): dinding belakang melewati tengah tebal pintu, jadi pintu tampak terpasang di dinding.
+    const backZ = inWall
+      ? (furnitureBox.min.z + furnitureBox.max.z) / 2
+      : furnitureBox.min.z - (hugWall ? 0.012 : 0.85);
     const depth = Math.max(furnitureBox.max.z - backZ + 2.7, 4.8);
     const frontZ = backZ + depth;
     const midZ = backZ + depth / 2;

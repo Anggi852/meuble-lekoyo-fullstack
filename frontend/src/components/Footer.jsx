@@ -18,6 +18,9 @@ export default function Footer() {
   const { isOwner } = useApp();
   const { pathname } = useLocation();
 
+  // Halaman Custom adalah studio layar penuh: tanpa footer.
+  if (pathname === '/custom') return null;
+
   return (
     // Di Beranda footer menempel tepat di bawah slide terakhir; di halaman lain diberi jarak.
     <footer id="lokasi" className={`${pathname === '/' ? '' : 'mt-14 '}border-t border-gold/25 bg-espresso text-cream/85`}>

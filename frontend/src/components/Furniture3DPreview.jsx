@@ -20,7 +20,7 @@ const SITTABLE_TYPES = new Set(['kursi', 'sofa', 'kamar', 'set_tamu', 'set_makan
 
 // Jenis furnitur yang wajarnya menempel ke dinding & yang cocok diberi karpet di showroom.
 const WALL_HUGGING_TYPES = new Set(['lemari', 'kitchen', 'buffet', 'cermin', 'kamar', 'sofa']);
-const WALL_HUGGING_KINDS = new Set(['rak', 'kabinet', 'dipan_tingkat']);
+const WALL_HUGGING_KINDS = new Set(['rak', 'kabinet', 'dipan_tingkat', 'tangga']);
 const RUG_TYPES = new Set(['sofa', 'set_tamu', 'set_makan', 'meja', 'kursi', 'kamar']);
 
 // Anisotropi tekstur diisi sesuai kemampuan GPU saat renderer dibuat.
@@ -3115,12 +3115,19 @@ function createArchitecturalMannequin({ heightCm = 170, pose = 'standing', seatY
   return root;
 }
 
-function isWallHugging({ type, kind } = {}) {
+// Meja belajar/kerja & meja rias wajarnya menempel dinding; meja makan & meja tamu di tengah ruangan.
+const WALL_DESKS = new Set(['Meja Belajar / Kerja', 'Meja Rias']);
+// Pintu dipasang di dalam dinding (kusennya sejajar dinding), bukan berdiri di tengah ruangan.
+const isDoor = ({ type, variant } = {}) => type === 'partisi' && /^Pintu/.test(variant || '');
+
+function isWallHugging({ type, kind, variant } = {}) {
   if (WALL_HUGGING_TYPES.has(type)) return true;
+  if (type === 'meja' && WALL_DESKS.has(variant)) return true;
   return type === 'lainnya' && WALL_HUGGING_KINDS.has(kind);
 }
 
-function wantsRug({ type, kind } = {}) {
+function wantsRug({ type, kind, variant } = {}) {
+  if (type === 'meja' && WALL_DESKS.has(variant)) return false;
   if (RUG_TYPES.has(type)) return true;
   return type === 'lainnya' && kind === 'kursi';
 }
@@ -3212,6 +3219,7 @@ function syncPersonAndFraming(engine, personState, snapCamera = false) {
   showroom.layout({
     furnitureBox,
     hugWall: isWallHugging(info),
+    inWall: isDoor(info),
     withRug: wantsRug(info),
     isOutdoor: outdoor,
   });
@@ -3799,7 +3807,11 @@ export default function Furniture3DPreview({
     });
     engine.interactives = list;
     engine.spots = { sitSpot, standSpot };
-    engine.sceneInfo = { type, kind: type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '' };
+    engine.sceneInfo = {
+      type,
+      kind: type === 'lainnya' ? detectLainnyaKind(opts?.jenisBebas) : '',
+      variant: type === 'meja' ? opts?.versi : type === 'partisi' ? opts?.model : '',
+    };
 
     syncPersonAndFraming(engine, personStateRef.current, false);
   }, [type, dims, opts]);

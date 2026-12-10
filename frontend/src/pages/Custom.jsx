@@ -70,7 +70,8 @@ function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
 }
 
 const Label = ({ htmlFor, children }) => (
-  <label htmlFor={htmlFor} className="mb-1.5 block text-[15px] font-medium text-bark">
+  // Label selalu satu baris (dipotong "…" bila sempit) agar kotak isian berdampingan tetap sejajar.
+  <label htmlFor={htmlFor} title={typeof children === 'string' ? children : undefined} className="mb-1.5 block truncate whitespace-nowrap text-[15px] font-medium text-bark">
     {children}
   </label>
 );
@@ -583,7 +584,7 @@ export default function Custom() {
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 2xl:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {group.items.map((it) => {
                 const active = isItemActive(it);
                 return (
@@ -592,7 +593,7 @@ export default function Custom() {
                     type="button"
                     onClick={() => pickItem(it)}
                     aria-pressed={active}
-                    className={`group relative flex min-h-[64px] items-center gap-3.5 border bg-white px-4 py-3 text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
+                    className={`group relative flex min-h-[64px] items-center gap-3 border bg-white py-3 pl-4 pr-8 text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
                       active ? 'border-[#1B130D] ring-1 ring-[#1B130D]' : 'border-[#1B130D]/12 hover:border-[#1B130D]/40'
                     }`}
                   >
@@ -912,7 +913,7 @@ export default function Custom() {
                 <Err e={errors.name} />
               </div>
               <div>
-                <Label htmlFor="phone">Nomor WhatsApp aktif</Label>
+                <Label htmlFor="phone">Nomor WhatsApp</Label>
                 <input id="phone" type="tel" inputMode="tel" className="field" placeholder="Contoh: 081234567890" autoComplete="tel" {...register('phone')} />
                 <Err e={errors.phone} />
               </div>
@@ -1096,7 +1097,7 @@ export default function Custom() {
       onSubmit={handleSubmit(onSubmit, onInvalid)}
       onKeyDown={onFormKeyDown}
       noValidate
-      className="grid bg-[#FBF8F3] lg:h-[var(--studio-h)] lg:grid-cols-[3fr_1fr]"
+      className="grid bg-[#FBF8F3] lg:h-[max(var(--studio-h),620px)] lg:grid-cols-[minmax(0,1fr)_clamp(400px,26vw,480px)]"
       style={{ '--studio-h': `calc(100dvh - ${headerH}px)` }}
     >
       {/* KIRI: PANGGUNG PRATINJAU */}
