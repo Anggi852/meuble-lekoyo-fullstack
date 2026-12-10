@@ -122,7 +122,6 @@ function BranchDeck({ products }) {
   const sectionRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
-  const hintRef = useRef(null);
   const videoRefs = useRef([]);
   const assetsRef = useRef({ bark: null, leaves: [] });
   const [slide, setSlide] = useState(0);
@@ -234,7 +233,6 @@ function BranchDeck({ products }) {
       overlays.forEach((el) => {
         if (timeIn(+el.dataset.s) >= +el.dataset.t) el.classList.add('is-on');
       });
-      if (hintRef.current) hintRef.current.style.opacity = now < c.busyUntil || c.arrived[0] == null ? '0' : '1';
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -629,36 +627,6 @@ function BranchDeck({ products }) {
             </div>
           );
         })}
-      </div>
-
-      <p
-        ref={hintRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-7 left-7 z-10 text-[13px] font-medium uppercase tracking-[0.2em] text-[#141414]/60 opacity-0 transition-opacity duration-500 sm:bottom-8 sm:left-10 sm:text-[14px]"
-      >
-        Gulir untuk lanjut
-      </p>
-
-      {/* Penanda slide; bisa diklik untuk pindah langsung */}
-      <div className="absolute bottom-[3.4rem] left-7 z-10 flex items-center gap-3 sm:bottom-7 sm:left-1/2 sm:-translate-x-1/2">
-        {[0, 1, 2].map((i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => {
-              if (performance.now() >= ctrl.current.busyUntil && i !== slide) goTo(i);
-            }}
-            aria-label={`Slide ${i + 1}`}
-            aria-current={slide === i ? 'step' : undefined}
-            className="grid h-8 place-items-center"
-          >
-            <span
-              className={`block h-[3px] transition-all duration-500 ${
-                slide === i ? 'w-12 bg-[#141414]' : 'w-6 bg-[#141414]/25 hover:bg-[#141414]/50'
-              }`}
-            />
-          </button>
-        ))}
       </div>
     </section>
   );
