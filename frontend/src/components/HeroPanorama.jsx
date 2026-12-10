@@ -577,7 +577,7 @@ export default function HeroPanorama({ products = [] }) {
           ref={panViewportRef}
           className={
             isPortraitMobile
-              ? 'relative h-[48dvh] min-h-[270px] max-h-[390px] w-full shrink-0 overflow-hidden bg-[#D2C2A8]'
+              ? 'relative min-h-[270px] w-full flex-1 overflow-hidden bg-[#D2C2A8]' // foto mengisi sisa layar
               : 'relative h-full w-full overflow-hidden'
           }
           // container: panel ruangan bisa mengukur lebar/tinggi jendela ini (cqw/cqh)
@@ -717,9 +717,9 @@ export default function HeroPanorama({ products = [] }) {
 
         {/* === AREA BAWAH KHUSUS HP POTRET (Info Furnitur + 4 Tab Tanpa Scrollbar + Garis Progres) === */}
         {isPortraitMobile ? (
-          <div className="flex flex-1 flex-col justify-between bg-[#FAF6EE]">
-            {/* Slot Detail Furnitur — menempel rapi di bawah foto, tidak melayang di ruang kosong */}
-            <div className="px-4 pt-3.5">
+          <div className="flex shrink-0 flex-col bg-[#FAF6EE]">
+            {/* Slot Detail Furnitur — tinggi tetap agar foto tidak ikut berubah ukuran saat kartu muncul */}
+            <div className="min-h-[124px] px-4 pb-3 pt-3.5">
               {activeHotspot ? (
                 <div
                   onClick={(e) => e.stopPropagation()}

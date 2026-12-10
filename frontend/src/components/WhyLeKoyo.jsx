@@ -323,7 +323,49 @@ function BranchDeck({ products }) {
       c.prevTop = 0;
       goTo(dir > 0 ? 0 : SLIDE_COUNT - 1); // dari atas mulai slide 1, dari bawah mulai slide 3
     };
+    // Geser halaman sendiri dengan halus (dipicu oleh scroll pengguna, bukan otomatis):
+    // selama bergerak, scroll ditahan agar tidak ada tampilan setengah-setengah.
+    let animFrame = 0;
+    const glideTo = (target, done) => {
+      window.cancelAnimationFrame(animFrame);
+      c.gliding = true;
+      root.style.overflow = 'hidden';
+      pauseOtherSnaps(2000);
+      const from = window.scrollY;
+      const dist = target - from;
+      const ms = Math.min(900, Math.max(450, Math.abs(dist) * 0.8));
+      const t0 = performance.now();
+      const frame = (now) => {
+        const t = Math.min(1, (now - t0) / ms);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+        window.scrollTo({ top: from + dist * e, behavior: 'instant' });
+        if (t < 1) animFrame = window.requestAnimationFrame(frame);
+        else {
+          c.gliding = false;
+          done();
+        }
+      };
+      animFrame = window.requestAnimationFrame(frame);
+    };
+    // Dari galeri ruangan (Balkon) turun ke slide 1 dalam satu kali scroll, utuh satu layar.
+    const enterFromAbove = () => {
+      if (c.gliding) return;
+      c.gestureUsed = true;
+      glideTo(sectionTop(), () => lockIn(1));
+    };
+
     const leave = (dir, nudge = 0) => {
+      if (dir < 0) {
+        // Dari slide 1 naik kembali utuh ke ruangan terakhir galeri (Balkon).
+        glideTo(Math.max(0, sectionTop() - window.innerHeight), () => {
+          c.locked = false;
+          c.exitDir = -1;
+          c.swallowRest = true; // sisa gerakan yang sama tidak ikut menggulir galeri ke ruangan lain
+          root.style.overflow = '';
+          pauseOtherSnaps(1500);
+        });
+        return;
+      }
       c.locked = false;
       c.exitDir = dir;
       root.style.overflow = '';
@@ -340,6 +382,7 @@ function BranchDeck({ products }) {
       const r = section.getBoundingClientRect();
       const prevTop = c.prevTop ?? r.top;
       c.prevTop = r.top;
+      if (c.gliding) return;
       if (c.locked) {
         if (Math.abs(r.top) > 2) window.scrollTo({ top: sectionTop(), behavior: 'instant' });
         return;
@@ -348,14 +391,19 @@ function BranchDeck({ products }) {
       if (c.exitDir && (r.top > vh * 0.95 || r.bottom < vh * 0.05)) c.exitDir = 0;
       if (c.exitDir && moveDir === c.exitDir) return;
       if (zoomedIn()) return;
-      if (moveDir > 0 && prevTop > 0 && r.top <= 0) lockIn(1);
+      // Bagian ini mulai muncul dari bawah layar (geser jari / scrollbar): langsung pindah utuh ke slide 1.
+      if (moveDir > 0 && r.top > 0 && r.top < vh - 4 && prevTop > r.top) enterFromAbove();
+      else if (moveDir > 0 && prevTop > 0 && r.top <= 0) lockIn(1);
       else if (moveDir < 0 && prevTop < 0 && r.top >= 0) lockIn(-1);
     };
 
     const onWheel = (e) => {
       // Cubit dua jari di touchpad / Ctrl + scroll = zoom browser: jangan ditahan dan jangan dihitung slide.
       if (e.ctrlKey || zoomedIn()) return;
-      if (Math.abs(e.deltaY) < 2) return;
+      if (Math.abs(e.deltaY) < 2) {
+        if (c.gliding) e.preventDefault();
+        return;
+      }
       const dir = e.deltaY > 0 ? 1 : -1;
       const now = performance.now();
       const abs = Math.abs(e.deltaY);
@@ -380,9 +428,28 @@ function BranchDeck({ products }) {
       c.lastEvent = now;
       c.lastAbs = abs;
       c.lastDir = dir;
+      // Halaman sedang bergeser sendiri: tahan scroll, tapi tetap dicatat sebagai bagian gerakan yang sama.
+      if (c.gliding) {
+        e.preventDefault();
+        c.gestureUsed = true;
+        return;
+      }
       if (!c.locked) {
+        if (c.swallowRest) {
+          if (!fresh) {
+            e.preventDefault();
+            return;
+          }
+          c.swallowRest = false;
+        }
         // Roda mouse: kalau gerakan ini akan melewati tepi atas bagian ini, berhenti PAS di tepinya (tanpa kebablasan).
         const top = section.getBoundingClientRect().top;
+        // Scroll ke bawah yang akan memunculkan bagian ini: pindah utuh ke slide 1 (tidak berbagi layar).
+        if (dir > 0 && top > 0 && top - e.deltaY < window.innerHeight && c.exitDir !== 1) {
+          e.preventDefault();
+          enterFromAbove();
+          return;
+        }
         const crossesDown = dir > 0 && top > 0 && top - e.deltaY <= 0 && !(c.exitDir === 1);
         const crossesUp = dir < 0 && top < 0 && top - e.deltaY >= 0 && !(c.exitDir === -1);
         if (crossesDown || crossesUp) {
@@ -421,7 +488,7 @@ function BranchDeck({ products }) {
     };
     const onTouchMove = (e) => {
       if (e.touches.length > 1 || c.multiTouch || zoomedIn()) return;
-      if (c.locked) e.preventDefault();
+      if (c.locked || c.gliding) e.preventDefault();
     };
     const onTouchEnd = (e) => {
       if (e.touches.length === 0) {
@@ -451,6 +518,8 @@ function BranchDeck({ products }) {
     return () => {
       io.disconnect();
       window.clearTimeout(pendingTimer);
+      window.cancelAnimationFrame(animFrame);
+      c.gliding = false;
       if (c.locked) root.style.overflow = '';
       c.locked = false;
       window.removeEventListener('scroll', onScroll);
