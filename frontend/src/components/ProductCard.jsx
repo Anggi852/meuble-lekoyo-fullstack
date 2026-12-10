@@ -12,11 +12,6 @@ const MAX_PHOTOS = 4;
 const HOVER_DELAY_MS = 500; // kursor diam sebentar dulu sebelum foto mulai berganti
 const CYCLE_MS = 1300; // lama tiap foto saat berganti otomatis
 
-// Foto memudar halus ke putih, jadi tidak ada garis batas tegas antara foto dan area nama.
-const PHOTO_FADE =
-  'linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.5) 42%, rgba(255,255,255,0.9) 72%, #fff 100%)';
-// Latar area nama ikut memudar lalu putih penuh, menutup tepi bawah foto agar tidak muncul garis tipis.
-const BODY_FADE = 'linear-gradient(to bottom, rgba(255,255,255,0) 0, #fff 20px)';
 const STATUS_SHADE = 'radial-gradient(ellipse at top left, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 70%)';
 
 /**
@@ -96,6 +91,9 @@ export default function ProductCard({ product, reveal }) {
         }}
         className="flex flex-1 flex-col focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#6E3F22]"
       >
+        {/* Bingkai kayu jati tipis di sekeliling foto (lihat .lk-frame di index.css) */}
+        <div className="px-3 pt-3 sm:px-3.5 sm:pt-3.5">
+        <div className="lk-frame relative">
         <div
           className="relative aspect-[4/5] w-full overflow-hidden bg-[#F1EEE8]"
           style={productPhotoStyle('p', product.id)}
@@ -160,13 +158,6 @@ export default function ProductCard({ product, reveal }) {
             />
           )}
 
-          {/* Foto memudar ke putih sebagai pembatas dengan area nama */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-[40%]"
-            style={{ backgroundImage: PHOTO_FADE }}
-          />
-
           {/* Bayangan halus di pojok kiri atas agar tulisan status tetap terbaca di foto yang terang */}
           <div
             aria-hidden="true"
@@ -187,9 +178,11 @@ export default function ProductCard({ product, reveal }) {
             {isPreOrder ? 'Pre-order' : 'Ready'}
           </span>
         </div>
+        </div>
+        </div>
 
-        {/* Area nama sedikit naik ke bagian foto yang sudah memudar */}
-        <div className="relative z-10 -mt-6 flex min-w-0 flex-1 flex-col px-4 pb-4 sm:-mt-8 sm:px-[18px] sm:pb-[18px]" style={{ backgroundImage: BODY_FADE }}>
+        {/* Area nama di bawah bingkai */}
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col px-4 pb-4 pt-3.5 sm:px-[18px] sm:pb-[18px] sm:pt-4">
           {product.category && (
             <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#6E3F22]">
               {product.category}
