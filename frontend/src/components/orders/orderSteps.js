@@ -9,7 +9,7 @@ export const isTabungOrder = (order) => String(order?.payment || '').toLowerCase
 export const isReadyStock = (order, product) =>
   !order?.custom && Boolean(product) && Boolean(product.stockStatus) && product.stockStatus !== 'Terjual';
 
-const lastVerifiedDate = (paySummary) => {
+export const lastVerifiedDate = (paySummary) => {
   const v = paySummary?.verifiedRecords || [];
   const last = v[v.length - 1];
   return last ? last.date || last.createdAt || null : null;
@@ -42,15 +42,23 @@ export function buildSteps({ order, displayStatus, isLocked, paySummary, readySt
 export function buyerStatus({ displayStatus, isLocked, paySummary, readyStock, hasFinalPrice }) {
   if (displayStatus === 'Dibatalkan') return { label: 'Dibatalkan', tone: 'cancel' };
   if (displayStatus === 'Selesai') return { label: 'Selesai', tone: 'done' };
-  if (displayStatus === 'Diproses') return { label: 'Sedang dikerjakan', tone: 'progress' };
+  // Barang stok tidak dibuat lagi: setelah diproses owner artinya sedang disiapkan untuk diantar.
+  if (displayStatus === 'Diproses') return readyStock ? { label: 'Disiapkan', tone: 'progress' } : { label: 'Sedang dikerjakan', tone: 'progress' };
   if (!hasFinalPrice) return { label: 'Menunggu harga', tone: 'wait' };
   if (!isLocked) return { label: 'Menunggu keputusan Anda', tone: 'action' };
   if (paySummary.pendingAmount > 0 && !paySummary.isPaidOff) return { label: 'Pembayaran dicek', tone: 'wait' };
   if (!paySummary.isPaidOff) {
     return paySummary.isTabung ? { label: 'Menabung', tone: 'progress' } : { label: 'Menunggu pelunasan', tone: 'action' };
   }
-  return readyStock ? { label: 'Lunas, siap diantar', tone: 'done' } : { label: 'Lunas, antre dikerjakan', tone: 'progress' };
+  return readyStock ? { label: 'Disiapkan', tone: 'progress' } : { label: 'Lunas, antre dikerjakan', tone: 'progress' };
 }
+
+/** Seberapa banyak foto sudah berwarna (0..1) menurut tahap: tiap tahap yang dilalui menambah seperempat. */
+export const progressLevel = (current, stepCount) => {
+  if (current < 0) return 0;
+  if (current >= stepCount) return 1;
+  return current / stepCount;
+};
 
 /** Batas pelunasan tunai (Date) atau null bila tidak berlaku. */
 export function cashDeadlineOf(order, paySummary, isLocked) {

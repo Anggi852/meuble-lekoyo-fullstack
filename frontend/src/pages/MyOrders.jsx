@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   ClipboardList,
   Crown,
   MapPin,
   MessageCircle,
-  Clock,
   ArrowRight,
   ArrowUpRight,
   Package,
@@ -33,9 +32,21 @@ import { extractApiError } from '../services/api';
 import { WA_BASE } from '../services/whatsapp';
 import { formatRupiah } from '../utils/format';
 import { compressImageFile, getProductImages } from '../utils/image';
-import { CompactOrderRow, OrderStepper, StatusPill } from '../components/orders/OrderParts';
+import { CompactOrderRow, DeadlineRing, OrderStepper, StatusPill } from '../components/orders/OrderParts';
 import CustomDesignVisual from '../components/orders/CustomDesignVisual';
-import { buildSteps, buyerStatus, cashDeadlineOf, hasCustomVisual, isReadyStock, sketchOf, statusKeyOf } from '../components/orders/orderSteps';
+import ProgressVisual from '../components/orders/ProgressVisual';
+import ShopStamp from '../components/orders/ShopStamp';
+import {
+  buildSteps,
+  buyerStatus,
+  cashDeadlineOf,
+  hasCustomVisual,
+  isReadyStock,
+  lastVerifiedDate,
+  progressLevel,
+  sketchOf,
+  statusKeyOf,
+} from '../components/orders/orderSteps';
 import { getPaymentSummary } from '../utils/payment';
 
 const hasActivePayments = (order) =>
@@ -108,6 +119,7 @@ export default function MyOrders() {
   const [openDetails, setOpenDetails] = useState(() => new Set());
   // Waktu saat halaman dibuka, untuk hitung mundur pelunasan.
   const [now] = useState(() => Date.now());
+  const reduceMotion = useReducedMotion();
   // Status saat kunjungan sebelumnya, untuk penanda "Baru" (diambil sekali saat halaman dibuka).
   const [seenBefore] = useState(() => {
     try {
@@ -416,18 +428,18 @@ export default function MyOrders() {
     });
 
   const BTN_PRIMARY =
-    'group inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1B130D] px-4 text-[14px] font-medium text-[#FAF6F0] transition-colors hover:bg-[#3A2A1E] disabled:opacity-60';
+    'group inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1B130D] px-4 text-[14px] font-medium text-[#FAF6F0] transition-colors duration-300 hover:bg-[#6E3F22] disabled:opacity-60';
   const BTN_SECONDARY =
-    'group inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1B130D]/18 bg-white/60 px-4 text-[14px] text-[#1B130D] transition-colors hover:border-[#1B130D]/45 hover:bg-white';
-  const arrow = <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />;
+    'group inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD3C5] bg-transparent px-4 text-[14px] text-[#1B130D] transition-colors duration-300 hover:border-[#C8B9A6] hover:bg-[#EAE1D4]';
+  const arrow = <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-1" />;
   const outArrow = (
-    <ArrowUpRight size={15} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+    <ArrowUpRight size={15} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
   );
 
   // Kotak "Langkah berikutnya": isinya mengikuti tahap pesanan.
   const renderNextStep = (order, c) => {
-    const chat = (label = 'Chat Pak Nanang', intro = '') => (
-      <a href={buildWaLink(order, intro)} target="_blank" rel="noreferrer" className={BTN_SECONDARY}>
+    const chat = (label = 'Chat Pak Nanang', intro = '', primary = false) => (
+      <a href={buildWaLink(order, intro)} target="_blank" rel="noreferrer" className={primary ? BTN_PRIMARY : BTN_SECONDARY}>
         {label} {outArrow}
       </a>
     );
@@ -559,12 +571,15 @@ export default function MyOrders() {
         body: (
           <>
             {c.deadline ? (
-              <p className="flex flex-wrap items-center gap-2 text-[15px] text-[#1B130D]">
-                Lunasi sebelum <strong className="font-semibold">{fmtDate(c.deadline)}</strong>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#1B130D] px-2.5 py-0.5 text-[12px] text-[#FAF6F0]">
-                  <Clock size={12} /> {daysLeft > 0 ? `Sisa ${daysLeft} hari` : 'Hari terakhir'}
-                </span>
-              </p>
+              <div className="flex items-center gap-3">
+                <DeadlineRing daysLeft={daysLeft} />
+                <div>
+                  <p className="text-[15px] text-[#1B130D]">
+                    Lunasi sebelum <strong className="font-semibold">{fmtDate(c.deadline)}</strong>
+                  </p>
+                  <p className="text-[13px] tabular-nums text-[#6B5E52]">{daysLeft > 0 ? `Sisa ${daysLeft} hari` : 'Hari terakhir'}</p>
+                </div>
+              </div>
             ) : (
               <p className="text-[15px] text-[#1B130D]">{ps.isTabung ? 'Setor tabungan kapan saja sampai lunas.' : 'Lanjutkan pembayaran.'}</p>
             )}
@@ -609,7 +624,7 @@ export default function MyOrders() {
           text: 'Pembayaran lunas. Atur jadwal antar atau ambil barang lewat WhatsApp.',
           actions: (
             <>
-              {chat('Atur pengantaran', 'Halo Pak Nanang, pesanan saya sudah lunas. Saya ingin mengatur jadwal antar / ambil:')}
+              {chat('Atur pengantaran', 'Halo Pak Nanang, pesanan saya sudah lunas. Saya ingin mengatur jadwal antar / ambil:', true)}
               {receiptBtn}
             </>
           ),
@@ -694,300 +709,295 @@ export default function MyOrders() {
       ? [custom.size, custom.finish, `${order.quantity || 1} unit`, order.payment].filter((x) => typeof x === 'string' && x)
       : [`${order.quantity || 1} unit`, `Pembayaran ${order.payment || '—'}`];
     const showCustomVisual = Boolean(custom) && !(isDone && order.finishedPhotos?.[0]?.url) && hasCustomVisual(custom);
+    const visual = showCustomVisual ? (
+      <CustomDesignVisual custom={custom} alt={title} />
+    ) : photo ? (
+      <img src={photo} alt={order.product} loading="lazy" className="h-full w-full object-cover" />
+    ) : null;
+    const level = progressLevel(current, steps.length);
+    const stampKind = isCancelled ? null : isDone ? 'selesai' : paySummary.isPaidOff ? 'lunas' : null;
+    const priceText = hasFinalPrice ? formatRupiah(order.finalPrice) : estPrice > 0 ? `Est. ${formatRupiah(estPrice)}` : '';
 
     return (
-      <motion.article
+      <motion.div
         key={order.id}
-        initial={{ opacity: 0, y: 26 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 26 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="group/card grid gap-5 rounded-[1.75rem] bg-[#F2ECE3]/85 p-3 transition-shadow duration-500 sm:p-4 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] [@media(hover:hover)]:hover:shadow-[0_28px_60px_-34px_rgba(27,19,13,0.45)]"
       >
-        {/* Satu gambar: foto hasil jadi bila selesai; custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog */}
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-[#E8DFD2] md:sticky md:top-24 md:aspect-auto md:h-[21rem] md:self-start">
-          {showCustomVisual ? (
-            <motion.div
-              className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.04]"
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <CustomDesignVisual custom={custom} alt={title} />
-            </motion.div>
-          ) : photo ? (
-            <div className="absolute inset-0 transition-transform duration-700 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.04]">
-              <motion.img
-                src={photo}
-                alt={order.product}
-                loading="lazy"
-                className="h-full w-full object-cover"
-                initial={{ scale: 1.12, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </div>
-          ) : (
-            <div className="absolute inset-0 grid place-items-center text-[#6E3F22]/50">
-              <Package size={34} strokeWidth={1.3} />
-            </div>
-          )}
-          <span className="absolute left-3 top-3 rounded-full bg-[#1B130D]/55 px-3 py-1 text-[12px] text-[#FAF6F0] backdrop-blur-md">
-            {custom ? (sketchSent ? 'Custom · Sketsa Anda' : 'Custom · Rancangan Anda') : typeBadge}
-          </span>
-        </div>
-
-        <div className="flex min-w-0 flex-col px-1 pb-1 sm:px-0 sm:py-2 sm:pr-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-[13px] text-[#1B130D]/55">
-              {order.orderCode || `#${order.id}`}
-              {order.createdAt && <> · {fmtDate(order.createdAt)}</>}
-              {isNew && (
-                <motion.span
-                  initial={{ scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 16, delay: 0.5 }}
-                  className="rounded-full bg-[#C69B3A] px-2 py-0.5 text-[11px] font-semibold text-[#1B130D]"
-                >
-                  Baru
-                </motion.span>
-              )}
-            </p>
-            <StatusPill label={status.label} tone={status.tone} pulse={status.tone === 'action'} />
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <div className="min-w-0">
-              <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[#1B130D] sm:text-[22px]">{title}</h2>
-              <p className="mt-1 text-[13.5px] text-[#1B130D]/60">{subParts.join(' · ')}</p>
-            </div>
-            {hasFinalPrice || estPrice > 0 ? (
-              <p className="text-[18px] font-semibold text-[#1B130D] sm:text-[20px]">
-                {hasFinalPrice ? formatRupiah(order.finalPrice) : `Est. ${formatRupiah(estPrice)}`}
-              </p>
-            ) : (
-              <p className="text-[13.5px] text-[#1B130D]/50">Harga menyusul</p>
-            )}
-          </div>
-
-          <div className="mt-6">
-            <OrderStepper steps={steps} current={current} />
-          </div>
-
-          <div className="mt-5 border-t border-[#1B130D]/10 pt-5">
-            <AnimatePresence mode="wait" initial={false}>
+        <article className="group/card grid gap-5 rounded-[1.75rem] border border-[#E8DFD2] bg-[#F2ECE3]/85 p-3 transition-[transform,box-shadow,border-color] duration-300 sm:p-4 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-[#D7C9B7] [@media(hover:hover)]:hover:shadow-[0_12px_32px_-12px_rgba(27,19,13,0.10)]">
+          {/* Satu gambar: foto hasil jadi bila selesai; custom = sketsa pembeli atau gambar 2D rancangan; selain itu foto katalog.
+              Bagian berwarna naik sesuai tahap pesanan, sisanya monokrom hangat. */}
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-[#E8DFD2] md:sticky md:top-24 md:aspect-auto md:h-[21rem] md:self-start">
+            {visual ? (
               <motion.div
-                key={next.key}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                key={stampKind || 'polos'}
+                className="absolute inset-0"
+                animate={stampKind && !reduceMotion ? { scale: [1, 0.992, 1] } : undefined}
+                transition={{ delay: 1.05, duration: 0.3, ease: 'easeOut' }}
               >
-                {next.body || <p className="text-[15px] leading-relaxed text-[#1B130D]">{next.text}</p>}
-                <div className="mt-4 flex flex-wrap gap-2.5">{next.actions}</div>
+                <div className="absolute inset-0 transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover/card:scale-[1.025]">
+                  <ProgressVisual level={level} crisp={showCustomVisual && !sketchSent}>
+                    {visual}
+                  </ProgressVisual>
+                </div>
               </motion.div>
-            </AnimatePresence>
+            ) : (
+              <div className="absolute inset-0 grid place-items-center text-[#6E3F22]/50">
+                <Package size={34} strokeWidth={1.3} />
+              </div>
+            )}
+            {stampKind && <ShopStamp kind={stampKind} date={stampKind === 'lunas' ? lastVerifiedDate(paySummary) : null} />}
+            <span className="absolute left-3 top-3 z-[3] rounded-full bg-[#1B130D]/55 px-3 py-1 text-[12px] text-[#FAF6F0] backdrop-blur-md">
+              {custom ? (sketchSent ? 'Custom · Sketsa Anda' : 'Custom · Rancangan Anda') : typeBadge}
+            </span>
           </div>
 
-          <div className="mt-auto pt-5">
-            <div className="flex items-center justify-between gap-3 border-t border-[#1B130D]/10 pt-4">
-              {collapsible ? (
-                <button type="button" onClick={() => toggleOpen(order.id)} className="text-[13px] text-[#1B130D]/60 hover:text-[#1B130D]">
-                  Tutup
-                </button>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={() => toggleDetail(order.id)}
-                aria-expanded={detailOpen}
-                className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1B130D]"
-              >
-                Detail pesanan
-                <motion.span animate={{ rotate: detailOpen ? 180 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }}>
-                  <ChevronDown size={16} />
-                </motion.span>
-              </button>
+          <div className="flex min-w-0 flex-col px-1 pb-1 sm:px-0 sm:py-2 sm:pr-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-[13px] text-[#1B130D]/55">
+                {order.orderCode || `#${order.id}`}
+                {order.createdAt && <> · {fmtDate(order.createdAt)}</>}
+              </p>
+              <StatusPill label={status.label} tone={status.tone} pulse={isNew} />
             </div>
 
-            <AnimatePresence initial={false}>
-              {detailOpen && (
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+              <div className="min-w-0">
+                <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[#1B130D] sm:text-[22px]">{title}</h2>
+                <p className="mt-1 text-[13.5px] text-[#1B130D]/60">{subParts.join(' · ')}</p>
+              </div>
+              <motion.p
+                key={priceText || 'menyusul'}
+                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+                className={priceText ? 'text-[18px] font-semibold tabular-nums text-[#1B130D] sm:text-[20px]' : 'text-[13.5px] text-[#6B5E52]'}
+              >
+                {priceText || 'Harga menyusul'}
+              </motion.p>
+            </div>
+
+            <div className="mt-6">
+              <OrderStepper steps={steps} current={current} />
+            </div>
+
+            <div className="mt-5 border-t border-[#1B130D]/10 pt-5">
+              <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key="detail"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
+                  key={next.key}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.22 }}
                 >
-                  <div className="space-y-5 pt-5 text-sm">
-                    {custom && (
-                      <div>
-                        <p className="text-[12px] text-[#1B130D]/50">Spesifikasi rancangan</p>
-                        <dl className="mt-1 divide-y divide-[#1B130D]/10">
-                          {[
-                            ['Jenis', custom.categoryLabel],
-                            ['Ukuran', custom.size],
-                            ['Warna & hasil akhir', custom.finish],
-                            ['Pilihan', Array.isArray(custom.detailsList) && custom.detailsList.length ? custom.detailsList.join(' · ') : ''],
-                            ['Dibutuhkan sebelum', custom.needBy ? fmtDate(custom.needBy) : ''],
-                            ['Catatan', custom.note],
-                          ]
-                            .filter(([, v]) => typeof v === 'string' && v.trim())
-                            .map(([k, v]) => (
-                              <div key={k} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                                <dt className="text-[13px] text-[#1B130D]/55">{k}</dt>
-                                <dd className="text-[13px] text-[#1B130D]">{v}</dd>
-                              </div>
-                            ))}
-                        </dl>
-                        {sketchSent && (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {custom.referencePhotos
-                              .filter((ph) => ph?.dataUrl)
-                              .map((ph, idx) => (
-                                <button
-                                  key={`${ph.name || 'sketsa'}-${idx}`}
-                                  type="button"
-                                  onClick={() => setZoomPhoto({ src: ph.dataUrl, label: ph.name || `Sketsa ${idx + 1}` })}
-                                  className="size-16 overflow-hidden rounded-lg bg-[#E8DFD2]"
-                                >
-                                  <img src={ph.dataUrl} alt={ph.name || `Sketsa ${idx + 1}`} className="h-full w-full object-cover transition duration-300 hover:scale-105" />
-                                </button>
+                  {next.body || <p className="text-[15px] leading-relaxed text-[#1B130D]">{next.text}</p>}
+                  <div className="mt-4 flex flex-wrap gap-2.5">{next.actions}</div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            <div className="mt-auto pt-5">
+              <div className="flex items-center justify-between gap-3 border-t border-[#1B130D]/10 pt-4">
+                {collapsible ? (
+                  <button type="button" onClick={() => toggleOpen(order.id)} className="text-[13px] text-[#1B130D]/60 hover:text-[#1B130D]">
+                    Tutup
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => toggleDetail(order.id)}
+                  aria-expanded={detailOpen}
+                  className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1B130D]"
+                >
+                  Detail pesanan
+                  <motion.span animate={{ rotate: detailOpen ? 180 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }}>
+                    <ChevronDown size={16} />
+                  </motion.span>
+                </button>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {detailOpen && (
+                  <motion.div
+                    key="detail"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="space-y-5 pt-5 text-sm">
+                      {custom && (
+                        <div>
+                          <p className="text-[12px] text-[#1B130D]/50">Spesifikasi rancangan</p>
+                          <dl className="mt-1 divide-y divide-[#1B130D]/10">
+                            {[
+                              ['Jenis', custom.categoryLabel],
+                              ['Ukuran', custom.size],
+                              ['Warna & hasil akhir', custom.finish],
+                              ['Pilihan', Array.isArray(custom.detailsList) && custom.detailsList.length ? custom.detailsList.join(' · ') : ''],
+                              ['Dibutuhkan sebelum', custom.needBy ? fmtDate(custom.needBy) : ''],
+                              ['Catatan', custom.note],
+                            ]
+                              .filter(([, v]) => typeof v === 'string' && v.trim())
+                              .map(([k, v]) => (
+                                <div key={k} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                                  <dt className="text-[13px] text-[#1B130D]/55">{k}</dt>
+                                  <dd className="text-[13px] text-[#1B130D]">{v}</dd>
+                                </div>
                               ))}
+                          </dl>
+                          {sketchSent && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {custom.referencePhotos
+                                .filter((ph) => ph?.dataUrl)
+                                .map((ph, idx) => (
+                                  <button
+                                    key={`${ph.name || 'sketsa'}-${idx}`}
+                                    type="button"
+                                    onClick={() => setZoomPhoto({ src: ph.dataUrl, label: ph.name || `Sketsa ${idx + 1}` })}
+                                    className="size-16 overflow-hidden rounded-lg bg-[#E8DFD2]"
+                                  >
+                                    <img src={ph.dataUrl} alt={ph.name || `Sketsa ${idx + 1}`} className="h-full w-full object-cover transition duration-300 hover:scale-105" />
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {order.ownerNote && !noteShownAbove && (
+                        <div className="rounded-xl bg-[#FAF6F0] p-3.5">
+                          <p className="text-[12px] text-[#6E3F22]">Catatan dari Pak Nanang</p>
+                          <p className="mt-1 text-[#1B130D]">{order.ownerNote}</p>
+                        </div>
+                      )}
+
+                      {showLedger && (
+                        <div>
+                          <p className="text-[12px] text-[#1B130D]/50">{paySummary.isTabung ? 'Buku tabungan' : 'Riwayat pembayaran'}</p>
+                          <ul className="mt-1 divide-y divide-[#1B130D]/10">
+                            {paySummary.ledger.map((rec, idx) => (
+                              <li key={rec.id || idx} className="flex items-start justify-between gap-3 py-2">
+                                <div className="min-w-0">
+                                  <p className="text-[13px] text-[#1B130D]/75">
+                                    {fmtDate(rec.date || rec.createdAt)} ·{' '}
+                                    {rec.note ||
+                                      (rec.stepNumber
+                                        ? `${paySummary.isTabung ? 'Setoran' : 'Pembayaran'} #${rec.stepNumber}`
+                                        : 'Pengajuan bayar')}
+                                  </p>
+                                  {rec.status !== 'Terverifikasi' && (
+                                    <p className={`text-[11.5px] ${rec.status === 'Ditolak' ? 'text-red-600' : 'text-amber-700'}`}>
+                                      {rec.status}
+                                      {rec.status === 'Ditolak' && rec.rejectReason ? ` · ${rec.rejectReason}` : ''}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span className={`text-[13px] font-semibold ${rec.status === 'Terverifikasi' ? 'text-[#1B130D]' : 'text-[#1B130D]/45'}`}>
+                                    {formatRupiah(rec.amount)}
+                                  </span>
+                                  {rec.proofImage && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setZoomPhoto({ src: rec.proofImage, label: `Bukti Bayar ${formatRupiah(rec.amount)}` })}
+                                      className="rounded-md p-1 text-[#1B130D]/50 hover:bg-white hover:text-[#1B130D]"
+                                      title="Lihat bukti"
+                                    >
+                                      <ZoomIn size={13} />
+                                    </button>
+                                  )}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="text-[12px] text-[#1B130D]/50">Alamat pengiriman</p>
+                          <p className="mt-0.5 text-[#1B130D]">{order.address || '—'}</p>
+                          {order.latitude != null && order.longitude != null && (
+                            <a
+                              href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-xs text-[#6E3F22] underline"
+                            >
+                              <MapPin size={12} /> Lihat titik Maps
+                            </a>
+                          )}
+                        </div>
+                        {priceHistory.length > 0 && (
+                          <div>
+                            <p className="inline-flex items-center gap-1 text-[12px] text-[#1B130D]/50">
+                              <History size={12} /> Perubahan harga disetujui
+                            </p>
+                            {priceHistory.map((h, i) => (
+                              <p key={h.id || i} className="text-[13px] text-[#1B130D]/80">
+                                {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
+                                <span className="text-[#1B130D]/50">({h.reason})</span>
+                              </p>
+                            ))}
                           </div>
                         )}
                       </div>
-                    )}
 
-                    {order.ownerNote && !noteShownAbove && (
-                      <div className="rounded-xl bg-[#FAF6F0] p-3.5">
-                        <p className="text-[12px] text-[#6E3F22]">Catatan dari Pak Nanang</p>
-                        <p className="mt-1 text-[#1B130D]">{order.ownerNote}</p>
-                      </div>
-                    )}
-
-                    {showLedger && (
-                      <div>
-                        <p className="text-[12px] text-[#1B130D]/50">{paySummary.isTabung ? 'Buku tabungan' : 'Riwayat pembayaran'}</p>
-                        <ul className="mt-1 divide-y divide-[#1B130D]/10">
-                          {paySummary.ledger.map((rec, idx) => (
-                            <li key={rec.id || idx} className="flex items-start justify-between gap-3 py-2">
-                              <div className="min-w-0">
-                                <p className="text-[13px] text-[#1B130D]/75">
-                                  {fmtDate(rec.date || rec.createdAt)} ·{' '}
-                                  {rec.note ||
-                                    (rec.stepNumber
-                                      ? `${paySummary.isTabung ? 'Setoran' : 'Pembayaran'} #${rec.stepNumber}`
-                                      : 'Pengajuan bayar')}
-                                </p>
-                                {rec.status !== 'Terverifikasi' && (
-                                  <p className={`text-[11.5px] ${rec.status === 'Ditolak' ? 'text-red-600' : 'text-amber-700'}`}>
-                                    {rec.status}
-                                    {rec.status === 'Ditolak' && rec.rejectReason ? ` · ${rec.rejectReason}` : ''}
-                                  </p>
-                                )}
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                <span className={`text-[13px] font-semibold ${rec.status === 'Terverifikasi' ? 'text-[#1B130D]' : 'text-[#1B130D]/45'}`}>
-                                  {formatRupiah(rec.amount)}
-                                </span>
-                                {rec.proofImage && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setZoomPhoto({ src: rec.proofImage, label: `Bukti Bayar ${formatRupiah(rec.amount)}` })}
-                                    className="rounded-md p-1 text-[#1B130D]/50 hover:bg-white hover:text-[#1B130D]"
-                                    title="Lihat bukti"
-                                  >
-                                    <ZoomIn size={13} />
-                                  </button>
-                                )}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <p className="text-[12px] text-[#1B130D]/50">Alamat pengiriman</p>
-                        <p className="mt-0.5 text-[#1B130D]">{order.address || '—'}</p>
-                        {order.latitude != null && order.longitude != null && (
-                          <a
-                            href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 text-xs text-[#6E3F22] underline"
-                          >
-                            <MapPin size={12} /> Lihat titik Maps
-                          </a>
-                        )}
-                      </div>
-                      {priceHistory.length > 0 && (
+                      {Array.isArray(order.finishedPhotos) && order.finishedPhotos.length > 0 && (
                         <div>
-                          <p className="inline-flex items-center gap-1 text-[12px] text-[#1B130D]/50">
-                            <History size={12} /> Perubahan harga disetujui
+                          <p className="mb-2 inline-flex items-center gap-1.5 text-[12px] text-[#1B130D]/50">
+                            <Camera size={13} /> Foto hasil jadi
                           </p>
-                          {priceHistory.map((h, i) => (
-                            <p key={h.id || i} className="text-[13px] text-[#1B130D]/80">
-                              {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
-                              <span className="text-[#1B130D]/50">({h.reason})</span>
-                            </p>
-                          ))}
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                            {order.finishedPhotos.map((ph, idx) => (
+                              <button
+                                key={`${ph.url?.slice(0, 24)}-${idx}`}
+                                type="button"
+                                onClick={() => setZoomPhoto({ src: ph.url, label: ph.label || `Hasil Jadi ${idx + 1}` })}
+                                className="overflow-hidden rounded-lg bg-[#E8DFD2]"
+                              >
+                                <img src={ph.url} alt={ph.label || `Foto hasil jadi ${idx + 1}`} className="aspect-square w-full object-cover transition duration-300 hover:scale-105" />
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
+
+                      {existingReview && (
+                        <div className="rounded-xl bg-[#FAF6F0] p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12px] text-emerald-800">Ulasan Anda</span>
+                            <span className="flex gap-0.5">
+                              {[...Array(5)].map((_, k) => (
+                                <Star
+                                  key={k}
+                                  size={13}
+                                  fill={k < existingReview.rating ? 'currentColor' : 'none'}
+                                  className={k < existingReview.rating ? 'text-gold' : 'text-line'}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          <p className="mt-1 italic text-[#1B130D]/75">&ldquo;{existingReview.text}&rdquo;</p>
+                        </div>
+                      )}
+
+                      <a href={buildWaLink(order)} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 text-[13px] text-[#1B130D] underline underline-offset-4">
+                        <MessageCircle size={14} /> Hubungi Pak Nanang soal pesanan ini
+                      </a>
                     </div>
-
-                    {Array.isArray(order.finishedPhotos) && order.finishedPhotos.length > 0 && (
-                      <div>
-                        <p className="mb-2 inline-flex items-center gap-1.5 text-[12px] text-[#1B130D]/50">
-                          <Camera size={13} /> Foto hasil jadi
-                        </p>
-                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                          {order.finishedPhotos.map((ph, idx) => (
-                            <button
-                              key={`${ph.url?.slice(0, 24)}-${idx}`}
-                              type="button"
-                              onClick={() => setZoomPhoto({ src: ph.url, label: ph.label || `Hasil Jadi ${idx + 1}` })}
-                              className="overflow-hidden rounded-lg bg-[#E8DFD2]"
-                            >
-                              <img src={ph.url} alt={ph.label || `Foto hasil jadi ${idx + 1}`} className="aspect-square w-full object-cover transition duration-300 hover:scale-105" />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {existingReview && (
-                      <div className="rounded-xl bg-[#FAF6F0] p-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[12px] text-emerald-800">Ulasan Anda</span>
-                          <span className="flex gap-0.5">
-                            {[...Array(5)].map((_, k) => (
-                              <Star
-                                key={k}
-                                size={13}
-                                fill={k < existingReview.rating ? 'currentColor' : 'none'}
-                                className={k < existingReview.rating ? 'text-gold' : 'text-line'}
-                              />
-                            ))}
-                          </span>
-                        </div>
-                        <p className="mt-1 italic text-[#1B130D]/75">&ldquo;{existingReview.text}&rdquo;</p>
-                      </div>
-                    )}
-
-                    <a href={buildWaLink(order)} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 text-[13px] text-[#1B130D] underline underline-offset-4">
-                      <MessageCircle size={14} /> Hubungi Pak Nanang soal pesanan ini
-                    </a>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
-        </div>
-      </motion.article>
+        </article>
+      </motion.div>
     );
   };
 
