@@ -50,14 +50,15 @@ export const LAYOUTS = {
       { left: 680, top: 948, width: 300 },
     ],
     cta: { left: 150, top: 1340, width: 340 },
-    productWidth: 76,
+    // Slide 3: foto produk besar dalam dua baris (atas tergantung di batang, bawah di ujung cabang).
+    productWidth: 124,
     spec: [
       // Batang utama: SATU path mulus dari slide 1 sampai 3; tumbuh bertahap per slide (stops).
       {
         id: 'TR', trunk: 1, w0: 34, w1: 4,
         d: 'M-340 440 C-110 420 110 390 250 412 S470 470 490 545 S470 640 360 650 S120 690 150 760 S330 900 480 880 S720 760 830 790 S1000 840 990 960 S560 1120 490 1200 S560 1290 640 1300 S770 1280 840 1268 S930 1272 962 1300',
         stops: [{ s: 0, y: 600, dur: 1.5 }, { s: 1, y: 1200, dur: 2.2 }, { s: 2, dur: 1.7 }],
-        hang: [{ atX: 840, yMin: 1200, slot: 0 }], prod: 3,
+        hang: [{ atX: 700, yMin: 1200, slot: 0 }, { atX: 905, yMin: 1200, slot: 3 }],
       },
       { id: 'T', s: 0, t0: 0.1, dur: 1.4, w0: 24, w1: 6, d: 'M1340 30 C1120 52 990 44 870 86 S690 138 590 116', leaf: [2, 0.48] },
       { parent: 'T', atX: 880, dir: -80, len: 62, bend: -25, w0: 8, w1: 2, leaf: [1, 0.4] },
@@ -71,10 +72,10 @@ export const LAYOUTS = {
       { parent: 'TR', atX: 420, yMin: 620, yMax: 690, dir: -120, len: 34, bend: -20, w0: 5, w1: 1.5, leaf: [3, 0.3] },
       { parent: 'TR', atX: 760, yMin: 1040, yMax: 1200, dir: -60, len: 32, bend: 20, w0: 4, w1: 1.5, leaf: [0, 0.28] },
 
-      { id: 'C1', parent: 'TR', atX: 660, yMin: 1200, to: [790, 1398], bend: 12, w0: 11, w1: 3, prod: 1 },
-      { parent: 'TR', atX: 610, yMin: 1200, to: [642, 1418], bend: -4, w0: 10, w1: 3, prod: 2 },
-      { parent: 'TR', atX: 720, yMin: 1200, dir: -70, len: 40, bend: -20, w0: 5, w1: 1.5, leaf: [1, 0.32] },
-      { parent: 'TR', atX: 780, yMin: 1200, dir: -110, len: 36, bend: 15, w0: 5, w1: 1.5, leaf: [5, 0.36] },
+      { id: 'C1', parent: 'TR', atX: 800, yMin: 1200, to: [800, 1500], bend: 8, w0: 11, w1: 3, prod: 1 },
+      { parent: 'TR', atX: 600, yMin: 1200, to: [590, 1496], bend: -6, w0: 10, w1: 3, prod: 2 },
+      { parent: 'TR', atX: 750, yMin: 1200, dir: -70, len: 40, bend: -20, w0: 5, w1: 1.5, leaf: [1, 0.32] },
+      { parent: 'TR', atX: 850, yMin: 1200, dir: -110, len: 36, bend: 15, w0: 5, w1: 1.5, leaf: [5, 0.36] },
       { parent: 'C1', at: 0.55, dir: -20, len: 30, bend: -15, w0: 4, w1: 1.5, leaf: [2, 0.26] },
       { parent: 'TR', atX: 930, yMin: 1200, dir: -75, len: 30, bend: -20, w0: 4, w1: 1.5, leaf: [0, 0.24] },
     ],
@@ -93,7 +94,7 @@ export const LAYOUTS = {
       { left: 8, top: 1206, width: 150, align: 'right', branch: 'v3' },
     ],
     cta: { left: 24, top: 1466, width: 286 },
-    productWidth: 70,
+    productWidth: 86,
     spec: [
       {
         id: 'TR', trunk: 1, w0: 26, w1: 3,
@@ -116,7 +117,7 @@ export const LAYOUTS = {
       { parent: 'TR', atY: 1100, dir: -145, len: 26, bend: -20, w0: 4, w1: 1.5, leaf: [3, 0.24] },
       { parent: 'TR', atY: 1350, dir: -40, len: 26, bend: 20, w0: 4, w1: 1.5, leaf: [0, 0.24] },
 
-      { parent: 'TR', atY: 1690, to: [320, 1762], bend: 8, w0: 8, w1: 3, prod: 0 },
+      { parent: 'TR', atY: 1690, to: [334, 1756], bend: 8, w0: 8, w1: 3, prod: 0 },
       { id: 'C1', parent: 'TR', atY: 1712, to: [236, 1836], bend: 8, w0: 9, w1: 3, prod: 1 },
       { parent: 'TR', atY: 1722, to: [140, 1880], bend: -8, w0: 9, w1: 3, prod: 2 },
       { parent: 'TR', atY: 1520, dir: -40, len: 30, bend: -15, w0: 4, w1: 1.5, leaf: [1, 0.26] },
