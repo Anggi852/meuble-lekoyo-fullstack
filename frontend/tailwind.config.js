@@ -16,8 +16,8 @@ export default {
         gold: { DEFAULT: '#C69B3A', light: '#E6C97A', dark: '#946F1D' },
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'Georgia', 'serif'],
-        body: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        display: ['Aspekta', 'system-ui', 'sans-serif'],
+        body: ['Aspekta', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         soft: '0 1px 2px rgba(28,19,14,.04), 0 10px 28px -14px rgba(28,19,14,.16)',
