@@ -202,7 +202,7 @@ export default function Navbar() {
               <LogoMark size={32} introTarget />
             </span>
             <span data-intro="brand" className="leading-tight">
-              <span className="font-heading block whitespace-nowrap text-[16px] font-bold tracking-tight text-espresso sm:text-[17px] lg:text-[19px]">
+              <span className="font-brand block whitespace-nowrap text-[16px] font-bold tracking-tight text-espresso sm:text-[17px] lg:text-[19px]">
                 Meuble <span className="text-teak">Le&apos;Koyo</span>
               </span>
               <span className="hidden text-[9.5px] font-semibold uppercase tracking-[0.22em] text-gold-dark md:block">

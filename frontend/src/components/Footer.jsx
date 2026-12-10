@@ -46,7 +46,7 @@ export default function Footer() {
               <div className="flex items-center gap-3.5">
                 <LogoMark size={44} />
                 <div>
-                  <h3 className="font-heading text-2xl font-bold text-cream">{STORE.name}</h3>
+                  <h3 className="font-brand text-2xl font-bold tracking-tight text-cream">{STORE.name}</h3>
                   <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-light">
                     Galeri Jati Solid Jambi
                   </p>

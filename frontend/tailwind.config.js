@@ -18,6 +18,7 @@ export default {
       fontFamily: {
         display: ['Aspekta', 'system-ui', 'sans-serif'],
         body: ['Aspekta', 'system-ui', 'sans-serif'],
+        brand: ['"Playfair Display"', 'Georgia', 'serif'],
       },
       boxShadow: {
         soft: '0 1px 2px rgba(28,19,14,.04), 0 10px 28px -14px rgba(28,19,14,.16)',
