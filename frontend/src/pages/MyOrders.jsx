@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import {
   ClipboardList,
   Crown,
-  RefreshCw,
   MapPin,
   MessageCircle,
   Clock,
@@ -79,7 +78,6 @@ export default function MyOrders() {
     products,
   } = useApp();
 
-  const [refreshing, setRefreshing] = useState(false);
   const [agreeingId, setAgreeingId] = useState(null);
   const [respondingAdjId, setRespondingAdjId] = useState(null);
   const [rejectAdjOrderId, setRejectAdjOrderId] = useState(null);
@@ -105,7 +103,6 @@ export default function MyOrders() {
 
   const [receiptOrder, setReceiptOrder] = useState(null);
 
-  const [tab, setTab] = useState('semua');
   const [openIds, setOpenIds] = useState(() => new Set());
   const [openDetails, setOpenDetails] = useState(() => new Set());
   // Waktu saat halaman dibuka, untuk hitung mundur pelunasan.
@@ -146,13 +143,6 @@ export default function MyOrders() {
     }, 15000);
     return () => clearInterval(timer);
   }, [user, isOwner, loadMyOrders]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadMyOrders();
-    setRefreshing(false);
-    toast.success('Daftar pesanan diperbarui.');
-  };
 
   const handleGoogleSuccess = async (res) => {
     try {
@@ -404,15 +394,9 @@ export default function MyOrders() {
     return s !== 'Selesai' && s !== 'Dibatalkan';
   };
   const activeOrders = myOrders.filter(isActiveOrder);
-  const doneOrders = myOrders.filter((o) => normalizeStatus(o) === 'Selesai');
   const pastOrders = myOrders.filter((o) => !isActiveOrder(o));
-  const tabs = [
-    { id: 'semua', label: 'Semua', count: myOrders.length },
-    { id: 'berjalan', label: 'Berjalan', count: activeOrders.length },
-    { id: 'selesai', label: 'Selesai', count: doneOrders.length },
-  ];
-  const cardList = tab === 'selesai' ? [] : activeOrders;
-  const rowList = tab === 'berjalan' ? [] : tab === 'selesai' ? doneOrders : pastOrders;
+  const cardList = activeOrders;
+  const rowList = pastOrders;
 
   const toggleOpen = (id) =>
     setOpenIds((prev) => {
@@ -944,54 +928,9 @@ export default function MyOrders() {
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <h1 className="font-heading text-[30px] font-semibold tracking-[-0.02em] text-[#1B130D] sm:text-[36px]">
-            Pesanan Saya
-          </h1>
-          <p className="mt-1 text-sm text-[#1B130D]/60">
-            {[user.name, user.email].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          <div role="tablist" aria-label="Saring pesanan" className="flex">
-            {tabs.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(t.id)}
-                  className={`relative px-3 py-2 text-[13px] transition-colors ${
-                    active ? 'font-semibold text-[#1B130D]' : 'text-[#1B130D]/55 hover:text-[#1B130D]'
-                  }`}
-                >
-                  {t.label} ({t.count})
-                  {active && (
-                    <motion.span
-                      layoutId="myorders-tab"
-                      className="absolute inset-x-1 -bottom-px h-[2px] rounded-full bg-[#1B130D]"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#1B130D]/15 bg-white/70 px-3.5 text-[13px] text-[#1B130D] transition-colors hover:border-[#1B130D]/40 disabled:opacity-60"
-          >
-            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-            {refreshing ? 'Memuat...' : 'Segarkan'}
-          </button>
-        </div>
-      </div>
+      <h1 className="font-heading text-[30px] font-semibold tracking-[-0.02em] text-[#1B130D] sm:text-[36px]">
+        Pesanan Saya
+      </h1>
 
       {myOrders.length === 0 ? (
         <div className="mt-8 rounded-[1.75rem] bg-[#F2ECE3]/80 p-10 text-center">
@@ -1010,12 +949,6 @@ export default function MyOrders() {
         </div>
       ) : (
         <div className="mt-8">
-          {cardList.length === 0 && rowList.length === 0 && (
-            <p className="rounded-[1.5rem] bg-[#F2ECE3]/60 p-8 text-center text-sm text-[#1B130D]/60">
-              {tab === 'berjalan' ? 'Tidak ada pesanan yang sedang berjalan.' : 'Belum ada pesanan yang selesai.'}
-            </p>
-          )}
-
           <div className="space-y-5">{cardList.map((order) => renderOrderCard(order))}</div>
 
           {rowList.length > 0 && (
