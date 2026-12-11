@@ -40,7 +40,6 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const {
     products,
-    customPortfolio,
     testimonials,
     wishlist,
     toggleWishlist,
@@ -54,9 +53,8 @@ export default function ProductDetail() {
   const isCustomItem = String(id || '').startsWith('custom-');
   const numericId = parseInt(String(id || '').replace(/^custom-/, ''), 10);
 
-  const customItem = isCustomItem
-    ? customPortfolio.find((c) => c.id === numericId && (c.isPublished !== false || isOwner))
-    : null;
+  // Karya custom tidak lagi ditampilkan ke pembeli; tautan lama /product/custom-… dianggap tidak ada.
+  const customItem = null;
   const product = !isCustomItem ? products.find((p) => p.id === numericId) : null;
   const activeItem = customItem || product;
 
@@ -189,14 +187,7 @@ export default function ProductDetail() {
       (p) => normalizeCat(p.category) === currentNormCat && (isCustomItem || p.id !== product.id),
     )
     .slice(0, 4);
-  const relatedCustom = customPortfolio
-    .filter(
-      (c) =>
-        c.isPublished !== false &&
-        normalizeCat(c.category) === currentNormCat &&
-        (!isCustomItem || c.id !== customItem.id),
-    )
-    .slice(0, 4);
+  const relatedCustom = [];
 
   const productWaLink = isCustomItem
     ? `${WA_BASE}?text=${encodeURIComponent(

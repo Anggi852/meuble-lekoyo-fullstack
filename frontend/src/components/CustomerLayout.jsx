@@ -13,11 +13,11 @@ export default function CustomerLayout() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 160, damping: 28, restDelta: 0.001 });
 
-  // Hitung kunjungan sekali per sesi untuk ringkasan owner
+  // Hitung pengunjung sekali per perangkat/browser: datang lagi esok hari tidak dihitung ulang.
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('lekoyo_visit_counted')) return;
-      sessionStorage.setItem('lekoyo_visit_counted', '1');
+      if (localStorage.getItem('lekoyo_visitor_counted')) return;
+      localStorage.setItem('lekoyo_visitor_counted', '1');
     } catch { /* abaikan */ }
     registerVisit();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

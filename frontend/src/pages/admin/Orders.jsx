@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useApp } from '../../context/AppContext';
-import { PageHeader, confirmDelete } from '../../components/admin/ui';
+import { confirmDelete } from '../../components/admin/ui';
 import PhotoUploader from '../../components/admin/PhotoUploader';
 import FurniturePreview from '../../components/FurniturePreview';
 import PaymentReceiptModal from '../../components/PaymentReceiptModal';
@@ -2093,7 +2093,11 @@ export default function Orders() {
   } = useApp();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filter, setFilter] = useState('Belum Direspon');
+  // ?status=… (dari kartu Ringkasan) langsung membuka tab yang sesuai.
+  const [filter, setFilter] = useState(() => {
+    const q = searchParams.get('status');
+    return TAB_ITEMS.some((t) => t.key === q) ? q : 'Belum Direspon';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [stockPrompt, setStockPrompt] = useState(null);
@@ -2224,10 +2228,7 @@ export default function Orders() {
 
   return (
     <div>
-      <PageHeader
-        title="Pesanan Masuk"
-        desc="Pesanan baru tampil di Belum Direspon. Begitu Anda menetapkan harga, status otomatis maju dan tidak dapat dikembalikan mundur."
-        action={
+      <div className="mb-6 flex justify-end">
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
@@ -2244,8 +2245,7 @@ export default function Orders() {
               </span>
             </span>
           </button>
-        }
-      />
+      </div>
 
       {pendingPaymentAlerts.length > 0 && (
         <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 shadow-soft">

@@ -3,10 +3,10 @@ import Faqs from './Faqs';
 import Testimonials from './Testimonials';
 
 const TABS = [
+  { key: 'ulasan', label: 'Ulasan pelanggan', Component: Testimonials },
   { key: 'faq', label: 'FAQ', Component: Faqs },
-  { key: 'testimoni', label: 'Testimoni', Component: Testimonials },
 ];
 
 export default function Content() {
-  return <AdminSection label="Konten Website" tabs={TABS} />;
+  return <AdminSection label="Ulasan & FAQ" tabs={TABS} />;
 }

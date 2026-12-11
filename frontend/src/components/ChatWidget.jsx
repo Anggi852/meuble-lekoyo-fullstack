@@ -188,7 +188,6 @@ export default function ChatWidget() {
   const {
     products,
     faqs,
-    customPortfolio = [],
     addChatLog,
     sendKoyoMessage,
     addOrder,
@@ -713,7 +712,8 @@ export default function ChatWidget() {
                       {msg.products && msg.products.length > 0 && (
                         <div className="mt-3 space-y-2.5">
                           {msg.products.map((p, pIdx) => {
-                            const resolved = resolveCatalogItem(p, products, customPortfolio);
+                            // Karya custom tidak lagi ditampilkan ke pembeli, jadi hanya barang katalog yang dicocokkan.
+                            const resolved = resolveCatalogItem(p, products, []);
                             const target = resolved?.item || p;
                             const detailUrl =
                               resolved?.type === 'custom'

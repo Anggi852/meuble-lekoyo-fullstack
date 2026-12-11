@@ -20,6 +20,7 @@ import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../data/custom';
 import { navigateWithTransition } from '../utils/viewTransition';
 
 const ITEMS_PER_PAGE = 12;
+const NO_CUSTOM_WORKS = [];
 const EASE = [0.22, 1, 0.36, 1];
 
 // Jumlah kolom grid per lebar layar (harus sama dengan kelas grid-cols di bawah).
@@ -109,7 +110,7 @@ function matchesCustomItem(customCategory, selectedCategory) {
 }
 
 export default function Catalog() {
-  const { products, customPortfolio, isOwner, apiLoading } = useApp();
+  const { products, isOwner, apiLoading } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const topRef = useRef(null);
@@ -140,13 +141,9 @@ export default function Catalog() {
 
   const safeProducts = useMemo(() => (Array.isArray(products) ? products : []), [products]);
 
-  const publicCustomPortfolio = useMemo(
-    () =>
-      Array.isArray(customPortfolio)
-        ? customPortfolio.filter((item) => item.isPublished !== false)
-        : [],
-    [customPortfolio],
-  );
+  // Karya custom tidak lagi ditampilkan ke pembeli: pesanan custom yang selesai ditambahkan
+  // owner sebagai barang biasa (Ready / Pre-Order).
+  const publicCustomPortfolio = NO_CUSTOM_WORKS;
 
   const categoryItems = useMemo(() => {
     const productOrder = defaultCatalogCategories.filter((c) => c !== 'Semua');

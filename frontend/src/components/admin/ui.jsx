@@ -33,7 +33,7 @@ export function RowActions({ onEdit, onDelete, name }) {
 }
 
 export function PageHeader({ title, desc, action, kicker = 'Manajemen Galeri' }) {
-  // Di dalam menu bertab (Laporan, Konten Website): nama menu jadi kicker dan tab tampil di bawah judul.
+  // Di dalam menu bertab (Ulasan & FAQ): nama menu jadi kicker dan tab tampil di bawah judul.
   const section = useContext(AdminSectionContext);
   const head = (
     <>
@@ -118,3 +118,72 @@ export const confirmDelete = (label, fn) => {
     toast.success('Berhasil dihapus');
   }
 };
+
+// ---- Gaya flat bento (halaman Analitik) ----
+export const BENTO_CARD = 'rounded-2xl border border-[#E6DDD0] bg-white transition hover:border-[#D2C3AE]';
+
+export function KpiCard({ icon: Icon, label, value, focus = false }) {
+  if (focus) {
+    return (
+      <div className="rounded-2xl border border-[#2E241B] bg-gradient-to-br from-[#18120E] to-[#261C14] p-5 text-[#FAF7F2]">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#B6A798]">{label}</p>
+          {Icon && (
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/[0.06] text-[#E2B366]">
+              <Icon size={17} strokeWidth={1.75} />
+            </span>
+          )}
+        </div>
+        <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+      </div>
+    );
+  }
+  return (
+    <div className={`${BENTO_CARD} p-5`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-medium uppercase tracking-wider text-[#7D7166]">{label}</p>
+        {Icon && (
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F6F1E9] text-[#6B3F22]">
+            <Icon size={17} strokeWidth={1.75} />
+          </span>
+        )}
+      </div>
+      <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-[#1A1410]">{value}</p>
+    </div>
+  );
+}
+
+export function BentoEmpty({ children }) {
+  return (
+    <div className="mt-4 flex flex-col items-center justify-center gap-2 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] py-8 text-center">
+      <span className="h-7 w-7 rounded-full border border-[#D9CDBC]" aria-hidden="true" />
+      <p className="text-sm text-[#7D7166]">{children}</p>
+    </div>
+  );
+}
+
+export function BentoBars({ rows, empty, max: maxIn }) {
+  if (!rows.length) return <BentoEmpty>{empty}</BentoEmpty>;
+  const max = maxIn || Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <ul className="mt-5 space-y-4">
+      {rows.map((r, i) => (
+        <li key={r.label}>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="truncate font-medium text-[#1A1410]">{r.label}</span>
+            <span className="shrink-0 tabular-nums text-[#6E6258]">{r.text ?? r.value}</span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-[#EFE8DC]">
+            <div
+              className={`h-full rounded-full ${i % 2 ? 'bg-[#B8874D]' : 'bg-[#6B3F22]'}`}
+              style={{ width: `${(r.value / max) * 100}%` }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const BENTO_BTN =
+  'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DFD5C7] bg-white px-3 text-sm font-medium text-[#1A1410] transition hover:bg-[#F5EFE6] disabled:opacity-60';

@@ -64,16 +64,16 @@ function App() {
           <Route index element={<Overview />} />
           <Route path="orders" element={<Orders />} />
           <Route path="products" element={<Products />} />
-          <Route path="custom-gallery" element={<Navigate to="/admin/products?tab=custom" replace />} />
-          <Route path="reports" element={<Reports />} />
+          <Route path="custom-gallery" element={<Navigate to="/admin/products" replace />} />
+          <Route path="analytics" element={<Reports />} />
           <Route path="content" element={<Content />} />
           <Route path="activities" element={<Activities />} />
           {/* Alamat lama tetap berlaku, diarahkan ke tab yang sesuai */}
-          <Route path="sales" element={<Navigate to="/admin/reports" replace />} />
-          <Route path="analytics" element={<Navigate to="/admin/reports?tab=analitik" replace />} />
-          <Route path="chats" element={<Navigate to="/admin/reports?tab=chat" replace />} />
-          <Route path="faqs" element={<Navigate to="/admin/content" replace />} />
-          <Route path="testimonials" element={<Navigate to="/admin/content?tab=testimoni" replace />} />
+          <Route path="sales" element={<Navigate to="/admin/analytics" replace />} />
+          <Route path="reports" element={<Navigate to="/admin/analytics" replace />} />
+          <Route path="chats" element={<Navigate to="/admin/analytics" replace />} />
+          <Route path="faqs" element={<Navigate to="/admin/content?tab=faq" replace />} />
+          <Route path="testimonials" element={<Navigate to="/admin/content" replace />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

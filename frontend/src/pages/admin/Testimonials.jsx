@@ -83,7 +83,7 @@ export default function Testimonials() {
   return (
     <div>
       <PageHeader
-        title="Testimoni & Ulasan"
+        title="Ulasan pelanggan"
         desc="Kelola testimoni toko untuk Beranda sekaligus ulasan pembeli terverifikasi per produk."
         action={<AddButton onClick={openNew}>Tambah testimoni</AddButton>}
       />

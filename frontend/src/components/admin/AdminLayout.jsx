@@ -5,13 +5,14 @@ import {
   ShoppingBag,
   Package,
   BarChart2,
-  Globe,
+  MessagesSquare,
   ExternalLink,
   LogOut,
   CalendarDays,
   Activity,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useApp } from '../../context/AppContext';
 import { LogoMark } from '../Navbar';
 import NotificationBell from './NotificationBell';
@@ -46,20 +47,11 @@ function AccountMenu({ user, initials, onLogout }) {
         aria-label="Menu akun"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="rounded-full transition hover:ring-2 hover:ring-gold/40"
+        className="rounded-full transition hover:ring-2 hover:ring-[#D8A85A]/40"
       >
-        {user?.picture ? (
-          <img
-            src={user.picture}
-            alt={user.name || 'Owner'}
-            className="h-9 w-9 rounded-full border border-gold/50 object-cover"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <span className="grid h-9 w-9 place-items-center rounded-full border border-gold/45 bg-espresso font-heading text-sm font-bold text-gold-light">
-            {initials || 'NS'}
-          </span>
-        )}
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#1A1410] text-sm font-semibold text-[#FAF7F2]">
+          {initials || 'NS'}
+        </span>
       </button>
       {open && (
         <div
@@ -96,6 +88,9 @@ export default function AdminLayout() {
   const { user, isLoggedIn, logoutAdmin, backendOnline, orders } = useApp();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const reduceMotion = useReducedMotion();
+  // Sorotan hover yang meluncur di antara tombol sidebar (posisi tombol yang sedang disorot).
+  const [hoverY, setHoverY] = useState(null);
   if (!isLoggedIn) return <Navigate to="/admin/login" replace />;
 
   const status = getShopStatus();
@@ -126,9 +121,11 @@ export default function AdminLayout() {
     { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, end: true },
     { to: '/admin/orders', label: 'Pesanan', icon: ShoppingBag, badge: newOrders },
     { to: '/admin/products', label: 'Katalog & Karya', icon: Package },
-    { to: '/admin/reports', label: 'Laporan', icon: BarChart2 },
-    { to: '/admin/content', label: 'Konten Website', icon: Globe },
+    { to: '/admin/analytics', label: 'Analitik', icon: BarChart2 },
+    { to: '/admin/content', label: 'Ulasan & FAQ', icon: MessagesSquare },
   ];
+
+  const activeIndex = items.findIndex((it) => (it.end ? pathname === it.to : pathname.startsWith(it.to)));
 
   // Riwayat aktivitas dibuka dari menu akun, tidak ada di sidebar.
   const currentItem = pathname.startsWith('/admin/activities')
@@ -161,65 +158,89 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-cream lg:grid lg:grid-cols-[272px_1fr]">
-      <aside className="luxury-dark sticky top-0 hidden h-screen flex-col border-r border-gold/25 p-5 text-cream/80 lg:flex">
-        <div className="pb-5">{Brand}</div>
-        <div className="gold-divider mb-5" aria-hidden="true" />
+    <div className="min-h-[100dvh] bg-cream lg:grid lg:grid-cols-[auto_1fr]">
+      {/* Sidebar kaca espresso: penuh (~268px) atau kapsul ringkas (~72px) */}
+      <aside className="sticky top-0 z-40 hidden h-screen p-3 lg:block">
+        {/* Sidebar kapsul kaca espresso (selalu ringkas) */}
+        <div className="flex h-full w-[72px] flex-col items-center rounded-[36px] border border-[#4A3A2D]/45 bg-[#19130F]/[0.92] py-4 shadow-[0_20px_50px_-15px_rgba(20,14,10,0.35)] backdrop-blur-xl">
+          <Link to="/admin" aria-label="Ringkasan" className="rounded-full transition hover:scale-105">
+            <LogoMark size={40} />
+          </Link>
 
-        <nav className="flex-1 space-y-1.5 overflow-y-auto pr-1" aria-label="Menu admin">
-          {items.map((it) => (
-            <NavLink
-              key={it.to}
-              to={it.to}
-              end={it.end}
-              className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-4 py-3 text-[14.5px] font-medium transition ${
-                  isActive
-                    ? 'border border-gold/45 bg-gradient-to-r from-teak to-teak-dark/90 font-semibold text-cream shadow-soft'
-                    : 'border border-transparent text-cream/75 hover:border-white/10 hover:bg-white/[0.06] hover:text-cream'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <it.icon
-                    size={18}
-                    className={
-                      isActive ? 'text-gold-light' : 'text-gold-light/65 group-hover:text-gold-light'
-                    }
-                  />
-                  <span className="flex-1">{it.label}</span>
-                  {it.badge > 0 && (
-                    <span className="grid h-6 min-w-6 place-items-center rounded-full bg-gold px-1.5 text-xs font-bold text-espresso shadow-gold">
-                      {it.badge}
-                    </span>
+          <div
+            className="relative mt-6 flex flex-1 flex-col items-center"
+            onMouseLeave={() => setHoverY(null)}
+          >
+            {/* pil putih menu aktif: meluncur ke menu yang diklik (tiap tombol 44px + jarak 8px) */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-0 z-0 h-11 w-11 rounded-2xl bg-[#FFFFFF] shadow-md transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                transform: `translate(-50%, ${Math.max(activeIndex, 0) * 52}px)`,
+                opacity: activeIndex < 0 ? 0 : 1,
+              }}
+            />
+            {/* sorotan yang berpindah halus ke tombol yang disorot */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-0 h-11 w-11 -translate-x-1/2 rounded-2xl bg-white/[0.08] transition-[transform,opacity] duration-300 ease-out"
+              style={{
+                transform: `translate(-50%, ${hoverY ?? 0}px)`,
+                opacity: hoverY == null ? 0 : 1,
+              }}
+            />
+            <nav className="flex flex-col items-center gap-2" aria-label="Menu admin">
+              {items.map((it) => (
+                <NavLink
+                  key={it.to}
+                  to={it.to}
+                  end={it.end}
+                  aria-label={it.label}
+                  className="group relative"
+                  onMouseEnter={(e) => setHoverY(e.currentTarget.offsetTop)}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={`relative z-10 grid h-11 w-11 place-items-center rounded-2xl transition-[color,transform] duration-300 group-active:scale-90 ${
+                          isActive ? 'text-[#1A1410] delay-100' : 'text-[#B6A798] group-hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <it.icon size={19} strokeWidth={1.75} />
+                      </span>
+                      {it.badge > 0 && (
+                        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#D8A85A] ring-2 ring-[#19130F]" />
+                      )}
+                      <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#1A1410] px-2.5 py-1 text-xs font-medium text-[#FAF6F0] opacity-0 shadow-lg transition group-hover:opacity-100">
+                        {it.label}
+                        {it.badge > 0 ? ` (${it.badge})` : ''}
+                      </span>
+                    </>
                   )}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
+                </NavLink>
+              ))}
+            </nav>
 
-        <div className="mt-5 space-y-1.5 border-t border-white/10 pt-4">
-          <a
-            href="/"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-cream/80 transition hover:bg-white/10 hover:text-gold-light"
-          >
-            <ExternalLink size={17} className="text-gold-light/80" /> Lihat Website Galeri
-          </a>
-          <button
-            onClick={logout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-medium text-cream/70 transition hover:bg-red-500/15 hover:text-red-200"
-          >
-            <LogOut size={17} /> Keluar
-          </button>
+            <div className="mt-auto flex flex-col items-center">
+              <div className="mb-3 h-px w-8 bg-white/10" aria-hidden="true" />
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Lihat Website Galeri"
+                onMouseEnter={(e) => setHoverY(e.currentTarget.offsetTop)}
+                className="group relative grid h-11 w-11 place-items-center rounded-2xl text-[#B6A798] transition-colors duration-300 hover:text-[#FAF6F0]"
+              >
+                <ExternalLink size={18} strokeWidth={1.75} />
+                <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#1A1410] px-2.5 py-1 text-xs font-medium text-[#FAF6F0] opacity-0 shadow-lg transition group-hover:opacity-100">Lihat Website Galeri</span>
+              </a>
+            </div>
+          </div>
         </div>
       </aside>
 
       <div className="min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-gold/20 bg-cream/90 px-8 py-3.5 backdrop-blur-md lg:flex">
+        <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-[#E6DDD0] bg-[#FAF7F2]/90 px-8 py-3 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2.5 text-sm">
             <span className="font-heading text-base font-bold text-espresso">
               {currentItem.label}
@@ -232,20 +253,20 @@ export default function AdminLayout() {
           <div className="flex items-center gap-2.5">
             <NotificationBell />
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold shadow-soft ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${
                 backendOnline
-                  ? 'border-sage/35 bg-sage/10 text-sage'
-                  : 'border-red-300 bg-red-50 text-red-700'
+                  ? 'border-[#E6DDD0] bg-white/70 text-[#574C43]'
+                  : 'border-red-200 bg-red-50 text-red-700'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${backendOnline ? 'bg-sage' : 'bg-red-500'}`}
+                className={`h-1.5 w-1.5 rounded-full ${backendOnline ? 'bg-emerald-500' : 'bg-red-500'}`}
               />
               {backendOnline ? 'API Terhubung' : 'API Offline'}
             </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-bark shadow-soft">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E6DDD0] bg-white/70 px-3 text-xs font-medium text-[#574C43]">
               <span
-                className={`h-2 w-2 rounded-full ${status.open ? 'bg-sage' : 'bg-wood/60'}`}
+                className={`h-1.5 w-1.5 rounded-full ${status.open ? 'bg-emerald-500' : 'bg-[#B6A798]'}`}
               />
               {status.label}
             </span>
@@ -253,7 +274,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <header className="luxury-dark safe-pt sticky top-0 z-30 border-b border-gold/30 lg:hidden">
+        <header className="safe-pt sticky top-0 z-30 border-b border-[#4A3A2D]/45 bg-[#19130F]/[0.92] backdrop-blur-xl lg:hidden">
           <div className="flex items-center justify-between px-4 py-3.5">
             {Brand}
             <div className="flex items-center gap-1.5 text-cream/85">
@@ -293,16 +314,16 @@ export default function AdminLayout() {
                 to={it.to}
                 end={it.end}
                 className={({ isActive }) =>
-                  `flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                  `flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-medium transition ${
                     isActive
-                      ? 'border-gold bg-gold text-espresso shadow-gold'
-                      : 'border-white/15 bg-white/10 text-cream/85'
+                      ? 'border-transparent bg-[#FFFFFF] font-semibold text-[#1A1410] shadow-sm'
+                      : 'border-transparent text-[#B6A798] hover:bg-white/[0.06] hover:text-[#FAF6F0]'
                   }`
                 }
               >
                 {it.label}
                 {it.badge > 0 && (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-espresso px-1 text-[10px] font-bold text-gold-light">
+                  <span className="rounded-full bg-[#D8A85A] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#19130F]">
                     {it.badge}
                   </span>
                 )}
@@ -311,8 +332,23 @@ export default function AdminLayout() {
           </nav>
         </header>
 
-        <main className="safe-pb mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          <Outlet />
+        {/* Katalog & Karya memakai grid kartu, jadi diberi area lebih lebar dari halaman lain */}
+        <main
+          className={`safe-pb mx-auto w-full flex-1 ${
+            pathname.startsWith('/admin/analytics')
+              ? 'max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8'
+              : `px-4 py-6 sm:px-8 sm:py-8 ${pathname.startsWith('/admin/products') ? 'max-w-[1320px]' : 'max-w-5xl'}`
+          }`}
+        >
+          {/* Isi halaman masuk halus setiap kali pindah menu */}
+          <motion.div
+            key={pathname}
+            initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>

@@ -146,8 +146,8 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
       ? 'border-gold/60 bg-gold/20 text-gold-light hover:bg-gold/30'
       : 'border-white/15 bg-white/10 text-cream/85 hover:bg-white/20'
     : hasNotif
-      ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 shadow-soft'
-      : 'border-gold/30 bg-white text-bark hover:border-gold shadow-soft';
+      ? 'border-[#E8CF9E] bg-[#FBF3E3] text-[#6B4A1E] hover:bg-[#F7EBD3]'
+      : 'border-[#E6DDD0] bg-white/70 text-[#574C43] hover:border-[#D2C3AE]';
 
   return (
     <div ref={boxRef} className="relative">
@@ -155,8 +155,8 @@ export default function NotificationBell({ onSelectItem, compact = false, dark =
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifikasi pembayaran dan pesanan"
-        className={`relative inline-flex items-center justify-center gap-2 rounded-full border font-bold transition ${
-          compact ? 'h-10 w-10 p-0' : 'h-9 px-3.5 text-xs'
+        className={`relative inline-flex items-center justify-center gap-1.5 rounded-full border font-medium transition ${
+          compact ? 'h-10 w-10 p-0' : 'h-8 px-3 text-xs'
         } ${btnClass}`}
       >
         <Bell
