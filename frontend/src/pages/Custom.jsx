@@ -262,21 +262,40 @@ function resolveInitialState(navState) {
   };
 }
 
-const CATEGORY_MAP = {
+// Kategori yang dikenal model prediksi tim Data Science (GET /api/v1/model-info → valid_categories).
+// Jenis yang tidak ada di data latih dipetakan ke kategori terdekat; selain itu ditolak (422).
+const ESTIMATE_CATEGORY = {
   kursi: 'Kursi Tamu',
   sofa: 'Kursi Tamu',
   set_tamu: 'Kursi Tamu',
-  meja: 'Meja Makan',
   set_makan: 'Meja Makan',
   lemari: 'Lemari Pakaian',
-  kamar: 'Tempat Tidur',
-  set_kamar: 'Tempat Tidur',
-  buffet: 'Bufet TV',
-  kitchen: 'Kitchen Set',
-  cermin: 'Cermin / Hiasan',
-  mimbar: 'Mimbar',
-  partisi: 'Partisi / Pintu',
+  kamar: 'Kamar Set',
+  set_kamar: 'Kamar Set',
+  buffet: 'Lemari Hias & Bufet',
+  partisi: 'Bangunan Kayu',
+  kitchen: 'Custom / Nempa',
+  cermin: 'Custom / Nempa',
+  mimbar: 'Custom / Nempa',
 };
+
+function estimateCategory(type, opts) {
+  if (type === 'meja') {
+    if (opts?.versi === 'Meja Makan') return 'Meja Makan';
+    if (opts?.versi === 'Meja Belajar / Kerja') return 'Meja Kerja & Kantor';
+    if (opts?.versi === 'Meja Tamu') return 'Kursi Tamu';
+    return 'Custom / Nempa';
+  }
+  if (type === 'lainnya') {
+    const s = String(opts?.jenisBebas || '').toLowerCase();
+    if (/(gazebo|saung|pendopo|bale|tangga|railing|pintu|kusen|partisi)/.test(s)) return 'Bangunan Kayu';
+    if (/(tingkat|susun|dipan|ranjang)/.test(s)) return 'Kamar Set';
+    if (/(rak|buku|display|bufet|buffet)/.test(s)) return 'Lemari Hias & Bufet';
+    if (/(teras|taman|outdoor)/.test(s)) return 'Kursi Teras';
+    return 'Custom / Nempa';
+  }
+  return ESTIMATE_CATEGORY[type] || 'Custom / Nempa';
+}
 
 function formatEstimateRange(val, isMoney = false) {
   if (val == null) return '-';
@@ -532,7 +551,7 @@ export default function Custom() {
     setEstimateError('');
     try {
       const payload = {
-        kategori_produk: CATEGORY_MAP[type] || spec.categoryLabel || 'Kursi Tamu',
+        kategori_produk: estimateCategory(type, opts),
         nama_produk: spec.title || t.name,
         jenis_pesanan: estInput.jenis_pesanan,
         bahan_kayu: estInput.bahan_kayu,

@@ -127,8 +127,13 @@ export function OrderStepper({ steps, current }) {
   const last = steps.length - 1;
   const items = steps.map((s, i) => {
     const reached = current >= 0 && (current > last || i <= current);
-    // Barang stok: dompet selama menunggu pelunasan, kotak saat sudah lunas & disiapkan.
-    const tool = s.label === 'Diproses' ? { icon: s.paid ? Package : Wallet } : STEP_TOOL[s.label] || {};
+    // Diproses: palu bila barang sedang dibuat (custom); barang stok dompet saat menunggu lunas, kotak saat disiapkan.
+    const tool =
+      s.label === 'Diproses'
+        ? s.making
+          ? STEP_TOOL.Dikerjakan
+          : { icon: s.paid ? Package : Wallet }
+        : STEP_TOOL[s.label] || {};
     return { label: s.label, ...tool, sub: reached && s.date ? shortDate(s.date) : '' };
   });
   return <WoodRuler items={items} current={current} ariaLabel="Tahap pesanan" />;
