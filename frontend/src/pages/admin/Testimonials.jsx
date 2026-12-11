@@ -98,7 +98,7 @@ export default function Testimonials() {
       )}
 
       <div className="space-y-3">
-        {testimonials.map((t) => {
+        {testimonials.map((t, ti) => {
           const stars = Math.min(5, Math.max(1, Number(t.rating) || 5));
           const isCustomer = t.source === 'customer';
           const shownHome = t.showOnHome !== false;
@@ -106,7 +106,8 @@ export default function Testimonials() {
           return (
             <div
               key={t.id}
-              className="luxury-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between"
+              style={{ '--i': ti }}
+              className="admin-rise admin-lift luxury-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

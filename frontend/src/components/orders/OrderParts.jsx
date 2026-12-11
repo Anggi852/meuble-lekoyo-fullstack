@@ -115,12 +115,13 @@ const STEP_TOOL = {
   'Cek harga': { icon: Pencil, motion: 'pencil' },
   Lunas: { icon: Wallet },
   Dikerjakan: { icon: Hammer, motion: 'hammer' },
-  Selesai: { icon: Truck },
+  Dikirim: { icon: Truck },
+  Selesai: { icon: Check },
 };
 
 /**
  * Meteran tahap pesanan (pensil saat cek harga, dompet saat menunggu bayar, palu saat dikerjakan,
- * truk saat barang disiapkan, centang saat selesai), dengan tanggal di bawah tahap yang sudah tercatat.
+ * truk saat barang disiapkan / dikirim ke rumah, centang saat selesai), dengan tanggal di bawah tahap yang sudah tercatat.
  * `current` = indeks tahap berjalan; steps.length = semua selesai; -1 = dibatalkan.
  */
 export function OrderStepper({ steps, current }) {

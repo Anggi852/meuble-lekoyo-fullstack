@@ -20,8 +20,8 @@ export default function Faqs() {
     <div>
       <PageHeader title="FAQ" desc="Jawaban di sini dipakai chat asisten dan ditampilkan di beranda website." action={<AddButton onClick={() => setModal({ title: '', question: '', answer: '' })}>Tambah FAQ</AddButton>} />
       <div className="space-y-3">
-        {faqs.map((f) => (
-          <div key={f.id} className="luxury-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
+        {faqs.map((f, fi) => (
+          <div key={f.id} style={{ '--i': fi }} className="admin-rise admin-lift luxury-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
             <div><p className="text-sm font-semibold text-wood">{f.title}</p><p className="mt-0.5 font-semibold">{f.question}</p><p className="mt-1 text-[15px] text-muted">{f.answer}</p></div>
             <RowActions name={f.title} onEdit={() => setModal(f)} onDelete={() => confirmDelete(f.title, () => removeFaq(f.id))} />
           </div>

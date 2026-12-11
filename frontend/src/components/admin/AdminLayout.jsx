@@ -127,10 +127,6 @@ export default function AdminLayout() {
 
   const activeIndex = items.findIndex((it) => (it.end ? pathname === it.to : pathname.startsWith(it.to)));
 
-  // Riwayat aktivitas dibuka dari menu akun, tidak ada di sidebar.
-  const currentItem = pathname.startsWith('/admin/activities')
-    ? { label: 'Riwayat Aktivitas' }
-    : items.find((it) => (it.end ? pathname === it.to : pathname.startsWith(it.to))) || items[0];
 
   const ownerInitials = (user?.name || 'NS')
     .split(' ')
@@ -241,11 +237,7 @@ export default function AdminLayout() {
 
       <div className="min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-[#E6DDD0] bg-[#FAF7F2]/90 px-8 py-3 backdrop-blur-md lg:flex">
-          <div className="flex items-center gap-2.5 text-sm">
-            <span className="font-heading text-base font-bold text-espresso">
-              {currentItem.label}
-            </span>
-            <span className="text-gold">✦</span>
+          <div className="flex items-center text-sm">
             <span className="inline-flex items-center gap-1.5 text-muted">
               <CalendarDays size={14} className="text-gold-dark" /> {todayText}
             </span>

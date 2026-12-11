@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Eye,
   Hammer,
-  Plus,
   ShoppingBag,
   Tag,
   Wallet,
@@ -33,6 +32,7 @@ const STAGE_STYLE = {
   'Belum Direspon': 'bg-amber-100 text-amber-900',
   'Harga Ditetapkan': 'bg-sky-100 text-sky-900',
   Diproses: 'bg-violet-100 text-violet-900',
+  Dikirim: 'bg-teal-100 text-teal-900',
   Selesai: 'bg-emerald-100 text-emerald-800',
   Dibatalkan: 'bg-stone-200 text-stone-700',
 };
@@ -103,7 +103,7 @@ export default function Overview() {
   return (
     <div className="space-y-8">
       {/* Sapaan */}
-      <section className="luxury-dark relative overflow-hidden rounded-[1.5rem] border border-gold/35 px-6 py-6 text-cream shadow-lift sm:px-8">
+      <section className="admin-rise luxury-dark relative overflow-hidden rounded-[1.5rem] border border-gold/35 px-6 py-6 text-cream shadow-lift sm:px-8">
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-gold/20 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-teak/40 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
@@ -121,17 +121,6 @@ export default function Overview() {
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link to="/admin/orders" className="btn-gold !min-h-[44px] !px-4 text-sm">
-              <ShoppingBag size={16} /> Lihat pesanan
-            </Link>
-            <Link
-              to="/admin/products"
-              className="btn !min-h-[44px] border border-gold/35 bg-white/10 !px-4 text-sm text-cream hover:bg-white/20"
-            >
-              <Plus size={16} className="text-gold-light" /> Tambah barang
-            </Link>
-          </div>
         </div>
       </section>
 
@@ -139,13 +128,14 @@ export default function Overview() {
       <section>
         <h2 className="font-heading mb-3 text-lg font-bold text-espresso">Perlu dikerjakan</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {tasks.map(({ icon: Icon, count, label, hint, to }) => {
+          {tasks.map(({ icon: Icon, count, label, hint, to }, ti) => {
             const active = count > 0;
             return (
               <Link
                 key={label}
                 to={to}
-                className={`group relative flex flex-col gap-3 rounded-2xl border p-4 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift ${
+                style={{ '--i': ti + 1 }}
+                className={`admin-rise admin-lift group relative flex flex-col gap-3 rounded-2xl border p-4 ${
                   active
                     ? 'border-gold/60 bg-gradient-to-br from-[#FFF7E6] to-white shadow-soft'
                     : 'border-line bg-white/80'
@@ -187,7 +177,7 @@ export default function Overview() {
 
       {/* Pesanan terbaru & paling dilihat */}
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr] lg:gap-6">
-        <section className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <section style={{ '--i': 5 }} className="admin-rise rounded-2xl border border-line bg-white p-5 shadow-soft">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-bold text-espresso">Pesanan terbaru</h2>
             <Link to="/admin/orders" className="inline-flex items-center gap-1 text-sm font-semibold text-teak hover:text-espresso">
@@ -230,7 +220,7 @@ export default function Overview() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <section style={{ '--i': 6 }} className="admin-rise rounded-2xl border border-line bg-white p-5 shadow-soft">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-bold text-espresso">Paling sering dilihat</h2>
             <Eye size={16} className="text-teak/60" aria-hidden="true" />

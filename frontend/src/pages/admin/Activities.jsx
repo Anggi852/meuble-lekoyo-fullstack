@@ -292,7 +292,7 @@ export default function Activities() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((item) => {
+          {filtered.map((item, ai) => {
             const cfg = ACTION_CONFIG[item.action] || {
               label: item.action,
               icon: Activity,
@@ -305,7 +305,8 @@ export default function Activities() {
             return (
               <article
                 key={item.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm transition hover:border-gold/45"
+                style={{ '--i': ai }}
+                className="admin-rise admin-lift flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm hover:border-gold/45"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sand text-espresso">

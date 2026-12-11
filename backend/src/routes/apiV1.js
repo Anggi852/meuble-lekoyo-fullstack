@@ -475,7 +475,7 @@ async function cleanupExpiredCashOrders(orders) {
 
   for (const order of orders) {
     const isTabung = String(order.payment || '').toLowerCase().includes('tabung');
-    if (isTabung || !order.priceAgreedAt || order.status === 'Selesai') {
+    if (isTabung || !order.priceAgreedAt || order.status === 'Selesai' || order.status === 'Dikirim') {
       activeOrders.push(order);
       continue;
     }
@@ -630,10 +630,17 @@ router.patch(
 
     const patch = { ...req.body };
     if (patch.status && patch.status !== existing.status) {
-      if (existing.status === 'Diproses' && patch.status !== 'Selesai') {
+      // Diproses hanya boleh maju ke Dikirim (diantar ke rumah) atau langsung Selesai (diambil di toko).
+      if (existing.status === 'Diproses' && !['Dikirim', 'Selesai'].includes(patch.status)) {
         return res.status(400).json({
           success: false,
           message: 'Pesanan yang sedang Diproses tidak dapat dibatalkan atau dikembalikan ke status sebelumnya.',
+        });
+      }
+      if (existing.status === 'Dikirim' && patch.status !== 'Selesai') {
+        return res.status(400).json({
+          success: false,
+          message: 'Pesanan yang sedang Dikirim hanya dapat diubah menjadi Selesai.',
         });
       }
       if (existing.status === 'Selesai' || existing.status === 'Dibatalkan') {
@@ -643,7 +650,7 @@ router.patch(
         });
       }
       if (
-        (patch.status === 'Diproses' || patch.status === 'Selesai') &&
+        ['Diproses', 'Dikirim', 'Selesai'].includes(patch.status) &&
         !existing.priceAgreedAt
       ) {
         return res.status(400).json({
@@ -661,7 +668,7 @@ router.patch(
     // Blokir maju ke Harga Ditetapkan / Diproses / Selesai sebelum Harga Final disimpan
     if (
       patch.status &&
-      ['Harga Ditetapkan', 'Diproses', 'Selesai'].includes(patch.status) &&
+      ['Harga Ditetapkan', 'Diproses', 'Dikirim', 'Selesai'].includes(patch.status) &&
       !willHaveFinal
     ) {
       return res.status(400).json({
@@ -712,6 +719,7 @@ router.patch(
       patch.finalPrice !== null &&
       !patch.status &&
       existing.status !== 'Diproses' &&
+      existing.status !== 'Dikirim' &&
       existing.status !== 'Selesai'
     ) {
       patch.status = 'Harga Ditetapkan';

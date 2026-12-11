@@ -79,7 +79,7 @@ export default function Sales({ embedded = false }) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpis.map((st, idx) => (
-            <KpiCard key={st.label} icon={st.icon} label={st.label} value={st.value} focus={idx === 0} />
+            <KpiCard key={st.label} icon={st.icon} label={st.label} value={st.value} focus={idx === 0} index={idx} />
           ))}
         </div>
 

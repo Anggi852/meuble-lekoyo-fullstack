@@ -94,6 +94,7 @@ export const orderUpdateSchema = Joi.object({
       'Menunggu Konfirmasi WA',
       'Baru',
       'Diproses',
+      'Dikirim',
       'Selesai',
       'Dibatalkan',
     )

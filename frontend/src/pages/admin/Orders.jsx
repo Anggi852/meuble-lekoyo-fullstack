@@ -41,6 +41,8 @@ import {
   RefreshCw,
   Clock,
   Package,
+  Hammer,
+  Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useApp } from '../../context/AppContext';
@@ -59,18 +61,20 @@ const ALL_STATUSES = [
   'Menunggu Harga Owner',
   'Harga Ditetapkan',
   'Diproses',
+  'Dikirim',
   'Selesai',
   'Dibatalkan',
 ];
 
-const FORWARD_STATUSES = ['Harga Ditetapkan', 'Diproses', 'Selesai', 'Dibatalkan'];
+const FORWARD_STATUSES = ['Harga Ditetapkan', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan'];
 
 const TAB_ITEMS = [
-  { key: 'Belum Direspon', label: 'Belum Direspon' },
-  { key: 'Harga Ditetapkan', label: 'Harga Ditetapkan' },
-  { key: 'Diproses', label: 'Diproses' },
-  { key: 'Selesai', label: 'Selesai' },
-  { key: 'Dibatalkan', label: 'Dibatalkan' },
+  { key: 'Belum Direspon', label: 'Belum Direspon', icon: Bell },
+  { key: 'Harga Ditetapkan', label: 'Harga Ditetapkan', icon: Tag },
+  { key: 'Diproses', label: 'Diproses', icon: Hammer },
+  { key: 'Dikirim', label: 'Dikirim', icon: Truck },
+  { key: 'Selesai', label: 'Selesai', icon: CheckCircle2 },
+  { key: 'Dibatalkan', label: 'Dibatalkan', icon: XCircle },
 ];
 
 const CATEGORY_OPTIONS = CUSTOM_CATEGORIES.filter((c) => c !== 'Semua');
@@ -290,8 +294,9 @@ function MoveStockPromptModal({ prompt, onConfirmMove, onKeepReady }) {
 function PaymentSettingsModal({ settings, onSave, onClose }) {
   const [accounts, setAccounts] = useState(settings?.accounts || []);
   const [qrisImage, setQrisImage] = useState(settings?.qrisImage || '');
-  const [cashNote, setCashNote] = useState(settings?.cashNote || '');
-  const [tabungNote, setTabungNote] = useState(settings?.tabungNote || '');
+  // Catatan tunai/tabung tidak lagi diubah di sini; nilai lama tetap ikut tersimpan.
+  const [cashNote] = useState(settings?.cashNote || '');
+  const [tabungNote] = useState(settings?.tabungNote || '');
   const [saving, setSaving] = useState(false);
   const [uploadingQris, setUploadingQris] = useState(false);
 
@@ -602,48 +607,10 @@ function PaymentSettingsModal({ settings, onSave, onClose }) {
               )}
             </section>
 
-            {/* SEKSI 3: PANDUAN PEMBAYARAN (FULL-WIDTH, LEGA) */}
-            <section className="space-y-4">
-              <div className="flex items-center gap-2">
-                <FileText size={15} className="text-gold-dark" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-espresso">
-                  Catatan Panduan untuk Pelanggan
-                </h3>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-bark">
-                  Keterangan Pembayaran Tunai
-                </label>
-                <textarea
-                  rows={3}
-                  value={cashNote}
-                  onChange={(e) => setCashNote(e.target.value)}
-                  placeholder="Contoh: Pembayaran tunai dapat dibayarkan langsung di showroom Meuble Le'Koyo atau transfer penuh sesuai tagihan."
-                  className="field !py-2.5 text-sm leading-relaxed"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-bark">
-                  Keterangan Sistem Tabung
-                </label>
-                <textarea
-                  rows={3}
-                  value={tabungNote}
-                  onChange={(e) => setTabungNote(e.target.value)}
-                  placeholder="Contoh: Sistem Tabung fleksibel: Anda dapat menyetor bertahap sesuai kemampuan hingga LUNAS."
-                  className="field !py-2.5 text-sm leading-relaxed"
-                />
-              </div>
-            </section>
           </div>
 
           {/* Footer Modal */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-cream/70 px-5 py-4 sm:px-7">
-            <p className="text-xs text-muted">
-              Perubahan langsung aktif di halaman <strong>Pesanan Saya</strong>.
-            </p>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line bg-cream/70 px-5 py-4 sm:px-7">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -1709,6 +1676,7 @@ function FinishedTabPanel({
 /* ==================== KARTU PESANAN RINGKAS DENGAN TAB BERSIH ==================== */
 function OrderCard({
   order,
+  riseIndex = 0,
   orders,
   review,
   linkedPortfolio,
@@ -1738,7 +1706,9 @@ function OrderCard({
   const isAgreed = Boolean(order.priceAgreedAt) || isLocked;
   const allowedStatuses =
     resolvedStatus === 'Diproses'
-      ? ['Diproses', 'Selesai']
+      ? ['Diproses', 'Dikirim', 'Selesai']
+      : resolvedStatus === 'Dikirim'
+        ? ['Dikirim', 'Selesai']
       : resolvedStatus === 'Selesai'
         ? ['Selesai']
         : resolvedStatus === 'Dibatalkan'
@@ -1767,7 +1737,8 @@ function OrderCard({
   return (
     <article
       id={`order-card-${order.id}`}
-      className={`overflow-hidden rounded-2xl border bg-white shadow-soft transition-all duration-300 ${
+      style={{ '--i': riseIndex }}
+      className={`admin-rise overflow-hidden rounded-2xl border bg-white shadow-soft transition-all duration-300 ${
         isHighlighted
           ? 'border-gold ring-4 ring-gold/30'
           : 'border-line hover:border-gold/50'
@@ -1921,6 +1892,7 @@ function OrderCard({
                 if (
                   (nextStatus === 'Harga Ditetapkan' ||
                     nextStatus === 'Diproses' ||
+                    nextStatus === 'Dikirim' ||
                     nextStatus === 'Selesai') &&
                   !hasFinal
                 ) {
@@ -1943,7 +1915,7 @@ function OrderCard({
               className="field !min-h-[36px] !w-auto !py-1.5 text-xs font-semibold"
             >
               {allowedStatuses.map((s) => {
-                const needPrice =!hasFinal &&(s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Selesai');
+                const needPrice = !hasFinal && (s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Dikirim' || s === 'Selesai');
                 const lockedPriceOption = s === 'Harga Ditetapkan' && isLocked;
                 return (
                     <option key={s} value={s} disabled={needPrice || lockedPriceOption}>
@@ -2129,7 +2101,7 @@ export default function Orders() {
       await updateOrderStatus(order.id, nextStatus);
       toast.success(`Status diubah ke ${nextStatus}`);
 
-      if (nextStatus === 'Diproses' || nextStatus === 'Selesai') {
+      if (nextStatus === 'Diproses' || nextStatus === 'Dikirim' || nextStatus === 'Selesai') {
         const readyProduct = findLinkedReadyProduct(order);
         if (readyProduct) {
           setStockPrompt({ product: readyProduct, order, nextStatus });
@@ -2228,7 +2200,8 @@ export default function Orders() {
 
   return (
     <div>
-      <div className="mb-6 flex justify-end">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#1A1410]">Pesanan</h1>
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
@@ -2318,22 +2291,44 @@ export default function Orders() {
 
       {/* Filter Status Terpisah */}
       {!trimmedQuery && (
-        <div className="no-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+        <div
+          role="group"
+          aria-label="Saring status pesanan"
+          className="no-scrollbar mb-5 flex items-stretch gap-1 overflow-x-auto border-y border-[#1B130D]/12"
+        >
           {TAB_ITEMS.map((t) => {
             const count = countForTab(t.key);
             const active = filter === t.key;
+            const Icon = t.icon;
             return (
               <button
                 key={t.key}
+                type="button"
                 onClick={() => setFilter(t.key)}
                 aria-pressed={active}
-                className={`min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-semibold transition sm:text-sm ${
+                className={`group relative flex min-w-[96px] shrink-0 flex-1 flex-col items-center justify-center gap-2 border-b-2 px-3 py-3 text-center transition-colors duration-200 sm:py-4 ${
                   active
-                    ? 'border border-gold/40 bg-espresso text-gold-light shadow-soft'
-                    : 'border border-line bg-white text-muted hover:border-gold hover:text-espresso'
+                    ? 'border-[#6E3F22] text-[#1B130D]'
+                    : `border-transparent hover:text-[#1B130D] ${count ? 'text-[#1B130D]/55' : 'text-[#1B130D]/30'}`
                 }`}
               >
-                {t.label} ({count})
+                <span className="relative">
+                  <Icon
+                    size={22}
+                    strokeWidth={1.6}
+                    className={`transition-transform duration-300 ease-out group-hover:-translate-y-0.5 ${
+                      active ? 'text-[#6E3F22]' : 'text-current'
+                    }`}
+                  />
+                  {count > 0 && (
+                    <span className="absolute -right-3 -top-2 rounded-full bg-[#D8A85A] px-1.5 text-[10px] font-semibold tabular-nums text-[#19130F]">
+                      {count}
+                    </span>
+                  )}
+                </span>
+                <span className={`whitespace-nowrap text-[11.5px] tracking-wide ${active ? 'font-semibold' : 'font-medium'}`}>
+                  {t.label}
+                </span>
               </button>
             );
           })}
@@ -2360,7 +2355,7 @@ export default function Orders() {
         </div>
       ) : (
         <div className="space-y-3.5">
-          {list.map((o) => {
+          {list.map((o, oi) => {
             const orderReview = testimonials.find((t) => Number(t.orderId) === Number(o.id));
             const linkedPortfolio =
               customPortfolio.find((c) => Number(c.id) === Number(o.publishedPortfolioId)) ||
@@ -2372,6 +2367,7 @@ export default function Orders() {
               <OrderCard
                 key={`${o.id}-${isFocused ? focusState.stamp : 0}`}
                 order={o}
+                riseIndex={oi}
                 orders={orders}
                 review={orderReview}
                 linkedPortfolio={linkedPortfolio}

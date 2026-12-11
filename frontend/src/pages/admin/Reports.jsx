@@ -3,8 +3,6 @@ import { ExternalLink } from 'lucide-react';
 import { STREAMLIT_ENV_URL } from '../../services/api';
 import { BENTO_BTN } from '../../components/admin/ui';
 import DsDashboard from './DsDashboard';
-import Sales from './Sales';
-import Analytics from './Analytics';
 
 const STREAMLIT_URL = (STREAMLIT_ENV_URL || 'https://meuble-lekoyo-analytics.streamlit.app').replace(/\/$/, '');
 const STREAMLIT_EMBED = STREAMLIT_URL.includes('?') ? `${STREAMLIT_URL}&embed=true` : `${STREAMLIT_URL}/?embed=true`;
@@ -12,11 +10,9 @@ const STREAMLIT_EMBED = STREAMLIT_URL.includes('?') ? `${STREAMLIT_URL}&embed=tr
 const VIEWS = [
   { key: 'kita', label: 'Versi kita' },
   { key: 'streamlit', label: 'Streamlit asli' },
-  { key: 'website', label: 'Data website' },
 ];
 
-// Analitik: dasbor tim Data Science dalam dua tampilan (versi kita & Streamlit asli),
-// plus data penjualan asli dari website.
+// Analitik: dasbor tim Data Science dalam dua tampilan (versi kita & Streamlit asli).
 export default function Reports() {
   const [params, setParams] = useSearchParams();
   const view = VIEWS.some((v) => v.key === params.get('view')) ? params.get('view') : 'kita';
@@ -66,13 +62,6 @@ export default function Reports() {
             />
           </div>
         </section>
-      )}
-
-      {view === 'website' && (
-        <div className="space-y-10">
-          <Sales embedded />
-          <Analytics embedded />
-        </div>
       )}
     </div>
   );

@@ -236,7 +236,7 @@ export const openApiSpec = {
               schema: {
                 type: 'object',
                 properties: {
-                  status: { type: 'string', enum: ['Menunggu Konfirmasi WA', 'Diproses', 'Selesai', 'Dibatalkan'] },
+                  status: { type: 'string', enum: ['Menunggu Konfirmasi WA', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan'] },
                   madeBefore: { type: 'boolean' },
                   madeNote: { type: 'string' },
                 },

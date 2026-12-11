@@ -120,12 +120,15 @@ export const confirmDelete = (label, fn) => {
 };
 
 // ---- Gaya flat bento (halaman Analitik) ----
-export const BENTO_CARD = 'rounded-2xl border border-[#E6DDD0] bg-white transition hover:border-[#D2C3AE]';
+export const BENTO_CARD = 'admin-rise rounded-2xl border border-[#E6DDD0] bg-white transition hover:border-[#D2C3AE]';
 
-export function KpiCard({ icon: Icon, label, value, focus = false }) {
+export function KpiCard({ icon: Icon, label, value, focus = false, index = 0 }) {
   if (focus) {
     return (
-      <div className="rounded-2xl border border-[#2E241B] bg-gradient-to-br from-[#18120E] to-[#261C14] p-5 text-[#FAF7F2]">
+      <div
+        style={{ '--i': index }}
+        className="admin-rise admin-lift rounded-2xl border border-[#2E241B] bg-gradient-to-br from-[#18120E] to-[#261C14] p-5 text-[#FAF7F2]"
+      >
         <div className="flex items-start justify-between gap-3">
           <p className="text-[11px] font-medium uppercase tracking-wider text-[#B6A798]">{label}</p>
           {Icon && (
@@ -139,7 +142,7 @@ export function KpiCard({ icon: Icon, label, value, focus = false }) {
     );
   }
   return (
-    <div className={`${BENTO_CARD} p-5`}>
+    <div style={{ '--i': index }} className={`${BENTO_CARD} admin-lift p-5`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-medium uppercase tracking-wider text-[#7D7166]">{label}</p>
         {Icon && (

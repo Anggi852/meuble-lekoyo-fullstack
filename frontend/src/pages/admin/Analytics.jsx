@@ -78,10 +78,11 @@ export default function Analytics({ embedded = false }) {
 
         {kpi && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard icon={Wallet} label="Omzet Tercatat" value={formatRupiah(kpi.estimatedRevenue)} focus />
-            <KpiCard icon={BarChart2} label="Total Unit Terjual" value={`${kpi.unitsSold} unit`} />
-            <KpiCard icon={MessageSquare} label="Total Chat Koyo (DB)" value={kpi.totalChats} />
+            <KpiCard icon={Wallet} label="Omzet Tercatat" value={formatRupiah(kpi.estimatedRevenue)} focus index={0} />
+            <KpiCard icon={BarChart2} label="Total Unit Terjual" value={`${kpi.unitsSold} unit`} index={1} />
+            <KpiCard icon={MessageSquare} label="Total Chat Koyo (DB)" value={kpi.totalChats} index={2} />
             <KpiCard
+              index={3}
               icon={Database}
               label="Mode Penyimpanan"
               value={analyticsSummary.databaseMode === 'postgresql' ? 'PostgreSQL' : 'JSON Disk'}

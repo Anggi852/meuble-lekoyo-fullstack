@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   AlertCircle,
@@ -384,6 +384,7 @@ export default function Products() {
     addSale,
     setStock,
   } = useApp();
+  const reduceMotion = useReducedMotion();
 
 
   const [modal, setModal] = useState(null);
@@ -642,7 +643,10 @@ export default function Products() {
   };
 
   // Kartu seperti Katalog pembeli: foto + label, jenis, nama, lalu ikon ubah & hapus.
-  const renderCard = (item) => {
+  // Kartu muncul bertahap saat halaman dibuka atau saringan berubah.
+  const gridKey = `${catFilter}|${sort}`;
+
+  const renderCard = (item, index) => {
     const isPreOrder = item.stockStatus === 'Terjual';
     const label = LABEL_STYLE[isPreOrder ? 'po' : 'ready'];
     const photos = getProductImages(item);
@@ -662,9 +666,13 @@ export default function Products() {
     ];
 
     return (
-      <article
+      <motion.article
         key={item.id}
-        className="group flex flex-col rounded-xl border border-line bg-white shadow-soft transition hover:border-gold/55"
+        initial={reduceMotion ? false : { opacity: 0, y: 22, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: reduceMotion ? 0 : Math.min(index, 14) * 0.04 }}
+        whileHover={reduceMotion ? undefined : { y: -6, transition: { duration: 0.25, ease: 'easeOut' } }}
+        className="group flex flex-col rounded-xl border border-line bg-white shadow-soft transition-[border-color,box-shadow] duration-300 hover:border-gold/60 hover:shadow-[0_18px_40px_-18px_rgba(60,38,20,0.45)]"
       >
         <div className="relative aspect-[4/5] overflow-hidden rounded-t-xl bg-sand">
           <ResponsiveImage
@@ -717,7 +725,7 @@ export default function Products() {
             <RowMenu label={item.name} items={moreItems} />
           </div>
         </div>
-      </article>
+      </motion.article>
     );
   };
 
@@ -861,7 +869,7 @@ export default function Products() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[1400px]:grid-cols-6">
+            <div key={gridKey} className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[1400px]:grid-cols-6">
               {sortedProducts.map(renderCard)}
             </div>
           )}

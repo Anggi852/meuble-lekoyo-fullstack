@@ -18,7 +18,8 @@ export const lastVerifiedDate = (paySummary) => {
 /**
  * Tahap pesanan. `current` = tahap yang sedang berjalan; semua sebelum itu sudah selesai.
  * current = steps.length berarti semua selesai; -1 berarti dibatalkan.
- * Barang stok siap: Masuk → Cek harga → Lunas → Selesai. Custom / pre-order: Masuk → Cek harga → Dikerjakan → Selesai.
+ * Barang stok siap: Masuk → Cek harga → Lunas → Dikirim → Selesai.
+ * Custom / pre-order: Masuk → Cek harga → Dikerjakan → Dikirim → Selesai.
  */
 export function buildSteps({ order, displayStatus, isLocked, paySummary, readyStock }) {
   const steps = [
@@ -27,11 +28,13 @@ export function buildSteps({ order, displayStatus, isLocked, paySummary, readySt
     readyStock
       ? { label: 'Lunas', date: paySummary.isPaidOff ? lastVerifiedDate(paySummary) : null }
       : { label: 'Dikerjakan', date: null },
+    { label: 'Dikirim', date: null },
     { label: 'Selesai', date: null },
   ];
   let current;
   if (displayStatus === 'Dibatalkan') current = -1;
   else if (displayStatus === 'Selesai') current = steps.length;
+  else if (displayStatus === 'Dikirim') current = 3;
   else if (!isLocked) current = 1;
   else if (readyStock) current = paySummary.isPaidOff ? 3 : 2;
   else current = 2;
@@ -42,6 +45,7 @@ export function buildSteps({ order, displayStatus, isLocked, paySummary, readySt
 export function buyerStatus({ displayStatus, isLocked, paySummary, readyStock, hasFinalPrice }) {
   if (displayStatus === 'Dibatalkan') return { label: 'Dibatalkan', tone: 'cancel' };
   if (displayStatus === 'Selesai') return { label: 'Selesai', tone: 'done' };
+  if (displayStatus === 'Dikirim') return { label: 'Sedang dikirim', tone: 'progress' };
   // Barang stok tidak dibuat lagi: setelah diproses owner artinya sedang disiapkan untuk diantar.
   if (displayStatus === 'Diproses') return readyStock ? { label: 'Disiapkan', tone: 'progress' } : { label: 'Sedang dikerjakan', tone: 'progress' };
   if (!hasFinalPrice) return { label: 'Menunggu harga', tone: 'wait' };
@@ -64,12 +68,12 @@ export function cashDeadlineOf(order, paySummary, isLocked) {
 
 /**
  * Seberapa banyak foto sudah berwarna (sisanya sketsa pensil) menurut tahap berjalan.
- * Cek harga 22% · menunggu bayar / dikerjakan 48% · disiapkan 76% · selesai penuh · dibatalkan sketsa saja.
+ * Cek harga 22% · menunggu bayar / dikerjakan 48% · disiapkan / dikirim 80% · selesai penuh · dibatalkan sketsa saja.
  */
 export const sketchLevel = (current, stepCount) => {
   if (current < 0) return 0;
   if (current >= stepCount) return 1;
-  return [0.12, 0.22, 0.48, 0.76][current] ?? current / stepCount;
+  return [0.12, 0.22, 0.48, 0.8][current] ?? current / stepCount;
 };
 
 /** Kunci status untuk penanda "Baru" (berubah sejak kunjungan terakhir). */

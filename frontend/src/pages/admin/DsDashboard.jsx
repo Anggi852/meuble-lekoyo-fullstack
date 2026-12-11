@@ -152,13 +152,14 @@ function Insight({ title, children, green = false }) {
   );
 }
 
-function Kpi({ label, value, sub, focus = false }) {
+function Kpi({ label, value, sub, focus = false, index = 0 }) {
   return (
     <div
+      style={{ '--i': index }}
       className={
         focus
-          ? 'rounded-2xl border border-[#2E241B] bg-gradient-to-br from-[#18120E] to-[#261C14] p-5 text-[#FAF7F2]'
-          : `${BENTO_CARD} p-5`
+          ? 'admin-rise admin-lift rounded-2xl border border-[#2E241B] bg-gradient-to-br from-[#18120E] to-[#261C14] p-5 text-[#FAF7F2]'
+          : `${BENTO_CARD} admin-lift p-5`
       }
     >
       <p className={`text-[11px] font-medium uppercase tracking-wider ${focus ? 'text-[#B6A798]' : 'text-[#7D7166]'}`}>{label}</p>
@@ -581,10 +582,10 @@ export default function DsDashboard({ streamlitUrl }) {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi focus label="Total Omzet" value={fmtRp(m.totalOmzet)} sub={`${activeCats.length} kategori aktif`} />
-            <Kpi label="Unit Terjual" value={`${m.totalUnit.toLocaleString('id-ID')} unit`} sub={`${m.totalTrx} transaksi`} />
-            <Kpi label="Rata-rata Order (AOV)" value={fmtRp(m.aov)} sub={`Sistem Tabung ${fmtPct(m.pctTabung)}`} />
-            <Kpi label="Pembeli Luar Jambi" value={fmtPct(m.pctLuar)} sub={`${m.luar} pesanan`} />
+            <Kpi focus index={0} label="Total Omzet" value={fmtRp(m.totalOmzet)} sub={`${activeCats.length} kategori aktif`} />
+            <Kpi index={1} label="Unit Terjual" value={`${m.totalUnit.toLocaleString('id-ID')} unit`} sub={`${m.totalTrx} transaksi`} />
+            <Kpi index={2} label="Rata-rata Order (AOV)" value={fmtRp(m.aov)} sub={`Sistem Tabung ${fmtPct(m.pctTabung)}`} />
+            <Kpi index={3} label="Pembeli Luar Jambi" value={fmtPct(m.pctLuar)} sub={`${m.luar} pesanan`} />
           </div>
 
           {/* Tab analitik */}

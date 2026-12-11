@@ -625,6 +625,18 @@ export default function MyOrders() {
     }
 
     if (!c.isDone) {
+      if (c.displayStatus === 'Dikirim') {
+        return {
+          key: 'kirim',
+          text: 'Pesanan sedang dikirim ke alamat Anda.',
+          actions: (
+            <>
+              {chat('Tanya pengiriman', 'Halo Pak Nanang, saya ingin menanyakan pengiriman pesanan saya:', true)}
+              {receiptBtn}
+            </>
+          ),
+        };
+      }
       if (c.readyStock) {
         return {
           key: 'antar',
