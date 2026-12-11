@@ -27,8 +27,9 @@ import Modal from '../../components/Modal';
 import PhotoUploader from '../../components/admin/PhotoUploader';
 import ResponsiveImage from '../../components/ResponsiveImage';
 import { AddButton, PageHeader, RowActions, confirmDelete } from '../../components/admin/ui';
+import { CUSTOM_WORK_CATEGORIES, buildCustomWork, customWorkBlank, customWorkFields } from './customWorkForm';
 
-const CATEGORY_OPTIONS = CUSTOM_CATEGORIES.filter((c) => c !== 'Semua');
+const CATEGORY_OPTIONS = CUSTOM_WORK_CATEGORIES;
 
 const KEYWORD_CATEGORY_MAP = [
   ['kitchen', 'Kitchen Set'],
@@ -63,44 +64,8 @@ const KEYWORD_CATEGORY_MAP = [
   ['rias', 'Cermin & Rias'],
 ];
 
-const fields = [
-  { name: 'name', label: 'Nama karya custom', required: true, placeholder: 'Contoh: Kitchen Set Jati Huruf L + Minibar' },
-  { name: 'category', label: 'Jenis furnitur', type: 'select', options: CATEGORY_OPTIONS },
-  { name: 'size', label: 'Ukuran / Dimensi', required: true, placeholder: 'Contoh: P 320 × T 235 × D 62 cm' },
-  { name: 'finish', label: 'Warna finishing', required: true, placeholder: 'Contoh: Natural Jati (Doff)' },
-  { name: 'city', label: 'Kota pemesan', required: true, placeholder: 'Contoh: Telanaipura, Kota Jambi' },
-  { name: 'year', label: 'Tahun pembuatan', placeholder: '2026' },
-  { name: 'price', label: 'Referensi harga (Rp, opsional)', type: 'number', placeholder: '4500000' },
-  { name: 'description', label: 'Deskripsi singkat', type: 'textarea', required: true },
-  {
-    name: 'images',
-    label: 'Foto hasil jadi (maks. 4 foto)',
-    type: 'photos',
-    max: 4,
-    required: true,
-    hint: 'Upload langsung foto hasil jadi dari galeri HP/laptop (depan, samping, belakang, detail).',
-  },
-  { name: 'customerName', label: 'Nama pemesan (opsional)', placeholder: 'Contoh: Ibu Rina' },
-  { name: 'customerFeedback', label: 'Feedback pemesan (opsional)', type: 'textarea', placeholder: 'Ulasan singkat dari pemesan...' },
-  { name: 'showFeedback', label: 'Tampilkan nama & feedback pemesan ke publik', type: 'checkbox' },
-  { name: 'isPublished', label: 'Setujui & tampilkan di Katalog Publik', type: 'checkbox' },
-];
-
-const blank = {
-  name: '',
-  category: 'Kitchen Set',
-  size: '',
-  finish: 'Natural Jati (Doff)',
-  city: 'Kota Jambi',
-  year: String(new Date().getFullYear()),
-  price: '',
-  description: '',
-  images: [],
-  customerName: '',
-  customerFeedback: '',
-  showFeedback: true,
-  isPublished: true,
-};
+const fields = customWorkFields;
+const blank = customWorkBlank;
 
 function guessCategory(order) {
   const designType = order?.custom?.design?.type;
@@ -138,7 +103,7 @@ function guessCity(address = '') {
   return parts[parts.length - 1] || 'Kota Jambi';
 }
 
-export default function CustomGallery({ embedded = false, addSignal = 0, onAddConsumed }) {
+export default function CustomGallery({ embedded = false, pendingOnly = false, addSignal = 0, onAddConsumed }) {
   const {
     customPortfolio,
     orders,
@@ -208,16 +173,7 @@ export default function CustomGallery({ embedded = false, addSignal = 0, onAddCo
   }, [list]);
 
   const submit = (v) => {
-    const typeKey = CUSTOM_TYPE_KEYS.find((k) => TYPES[k].label === v.category) || 'lainnya';
-    const imgs = getProductImages(v);
-    const numPrice = v.price !== '' && v.price != null ? Number(v.price) : null;
-    saveCustomPortfolio({
-      ...v,
-      typeKey,
-      price: Number.isFinite(numPrice) && numPrice > 0 ? numPrice : null,
-      images: imgs,
-      image: imgs[0]?.url || '',
-    });
+    saveCustomPortfolio(buildCustomWork(v));
     setModal(null);
     toast.success(v.id ? 'Karya custom diperbarui' : 'Karya custom ditambahkan ke galeri');
   };
@@ -416,16 +372,9 @@ export default function CustomGallery({ embedded = false, addSignal = 0, onAddCo
     );
   };
 
-  return (
-    <div>
-      {!embedded && (
-        <PageHeader
-          title="Karya Pernah Dicustom"
-          desc="Kelola foto hasil jadi pesanan custom, tinjau feedback pemesan, dan setujui karya mana yang boleh tayang di Katalog Publik."
-          action={<AddButton onClick={() => setModal(blank)}>Tambah karya custom</AddButton>}
-        />
-      )}
-
+  // Kotak "Menunggu Persetujuan" + modal persetujuannya; di Katalog & Karya hanya bagian ini yang dipakai.
+  const pendingSection = (
+    <>
       {pendingCompletedOrders.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-gold/50 bg-gradient-to-br from-amber-50/80 via-cream to-sand/50 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -516,92 +465,11 @@ export default function CustomGallery({ embedded = false, addSignal = 0, onAddCo
           </div>
         </section>
       )}
+    </>
+  );
 
-      <div className="relative mb-4 sm:max-w-sm">
-        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama karya, pemesan, atau kota..."
-          className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            aria-label="Hapus pencarian"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-sand hover:text-espresso"
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
-
-      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-        {CUSTOM_CATEGORIES.map((cat) => {
-          const count = cat === 'Semua' ? customPortfolio.length : customPortfolio.filter((x) => x.category === cat).length;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilter(cat)}
-              aria-pressed={filter === cat}
-              className={`min-h-[38px] shrink-0 rounded-full px-4 text-sm font-medium transition ${
-                filter === cat
-                  ? 'border border-gold/40 bg-espresso text-gold-light shadow-soft'
-                  : 'border border-line bg-white text-muted hover:border-gold hover:text-espresso'
-              }`}
-            >
-              {cat} ({count})
-            </button>
-          );
-        })}
-      </div>
-
-      {list.length === 0 ? (
-        <p className="luxury-panel p-10 text-center text-muted">Belum ada karya custom yang sesuai filter.</p>
-      ) : filter !== 'Semua' ? (
-        <div className="grid gap-4 sm:grid-cols-2">{list.map(renderCard)}</div>
-      ) : (
-        <div className="space-y-6">
-          {grouped.map(([cat, items]) => {
-            const isCollapsed = Boolean(collapsed[cat]);
-            return (
-              <section key={cat} className="rounded-2xl border border-gold/25 bg-sand/35 p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }))}
-                    className="flex items-center gap-2 text-left"
-                  >
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-espresso text-gold-light">
-                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-                    </span>
-                    <h2 className="font-heading text-lg font-bold text-espresso">{cat}</h2>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teak shadow-soft">
-                      {items.length} karya
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setModal({ ...blank, category: CATEGORY_OPTIONS.includes(cat) ? cat : 'Kitchen Set' })}
-                    className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-white px-3 py-1 text-xs font-semibold text-teak transition hover:bg-espresso hover:text-gold-light"
-                  >
-                    <Plus size={13} /> Tambah {cat}
-                  </button>
-                </div>
-
-                {!isCollapsed && (
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">{items.map(renderCard)}</div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-      )}
-
+  const approveModal = (
+    <>
       {/* Modal Persetujuan Publikasi Pesanan Selesai (bisa ubah Nama & Kategori langsung) */}
       <AnimatePresence>
         {approveOrder && (
@@ -689,6 +557,116 @@ export default function CustomGallery({ embedded = false, addSignal = 0, onAddCo
           </Modal>
         )}
       </AnimatePresence>
+    </>
+  );
+
+  if (pendingOnly) {
+    return (
+      <>
+        {pendingSection}
+        {approveModal}
+      </>
+    );
+  }
+
+  return (
+    <div>
+      {!embedded && (
+        <PageHeader
+          title="Karya Pernah Dicustom"
+          desc="Kelola foto hasil jadi pesanan custom, tinjau feedback pemesan, dan setujui karya mana yang boleh tayang di Katalog Publik."
+          action={<AddButton onClick={() => setModal(blank)}>Tambah karya custom</AddButton>}
+        />
+      )}
+
+      {pendingSection}
+
+      <div className="relative mb-4 sm:max-w-sm">
+        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari nama karya, pemesan, atau kota..."
+          className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Hapus pencarian"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-sand hover:text-espresso"
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+        {CUSTOM_CATEGORIES.map((cat) => {
+          const count = cat === 'Semua' ? customPortfolio.length : customPortfolio.filter((x) => x.category === cat).length;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setFilter(cat)}
+              aria-pressed={filter === cat}
+              className={`min-h-[38px] shrink-0 rounded-full px-4 text-sm font-medium transition ${
+                filter === cat
+                  ? 'border border-gold/40 bg-espresso text-gold-light shadow-soft'
+                  : 'border border-line bg-white text-muted hover:border-gold hover:text-espresso'
+              }`}
+            >
+              {cat} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {list.length === 0 ? (
+        <p className="luxury-panel p-10 text-center text-muted">Belum ada karya custom yang sesuai filter.</p>
+      ) : filter !== 'Semua' ? (
+        <div className="grid gap-4 sm:grid-cols-2">{list.map(renderCard)}</div>
+      ) : (
+        <div className="space-y-6">
+          {grouped.map(([cat, items]) => {
+            const isCollapsed = Boolean(collapsed[cat]);
+            return (
+              <section key={cat} className="rounded-2xl border border-gold/25 bg-sand/35 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }))}
+                    className="flex items-center gap-2 text-left"
+                  >
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-espresso text-gold-light">
+                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                    </span>
+                    <h2 className="font-heading text-lg font-bold text-espresso">{cat}</h2>
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teak shadow-soft">
+                      {items.length} karya
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setModal({ ...blank, category: CATEGORY_OPTIONS.includes(cat) ? cat : 'Kitchen Set' })}
+                    className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-white px-3 py-1 text-xs font-semibold text-teak transition hover:bg-espresso hover:text-gold-light"
+                  >
+                    <Plus size={13} /> Tambah {cat}
+                  </button>
+                </div>
+
+                {!isCollapsed && (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">{items.map(renderCard)}</div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {approveModal}
 
       <AnimatePresence>
         {modal && (

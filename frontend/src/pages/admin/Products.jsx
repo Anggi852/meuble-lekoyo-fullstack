@@ -5,7 +5,10 @@ import { toast } from 'sonner';
 import {
   AlertCircle,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  EyeOff,
+  Globe,
   Clock,
   MoreHorizontal,
   Pencil,
@@ -16,7 +19,6 @@ import {
   Star,
   Tags,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { categories } from '../../data/products';
@@ -25,9 +27,17 @@ import { getProductImages } from '../../utils/image';
 import FormModal from '../../components/FormModal';
 import Modal from '../../components/Modal';
 import ResponsiveImage from '../../components/ResponsiveImage';
+import CategoryIcon from '../../components/CategoryIcon';
 import { AddButton, PageHeader, confirmDelete } from '../../components/admin/ui';
 import { todayISO } from '../../utils/sales';
 import CustomGallery from './CustomGallery';
+import {
+  CUSTOM_WORK_CATEGORIES,
+  buildCustomWork,
+  customWorkBlank,
+  customWorkFields,
+  customWorkToForm,
+} from './customWorkForm';
 
 const HIDDEN_CATS_KEY = 'lekoyo_hidden_categories';
 
@@ -376,41 +386,48 @@ function RowMenu({ label, items }) {
   );
 }
 
-export default function Products() {
-  const { products, customPortfolio, saveProduct, removeProduct, soldOf, addSale, setStock } = useApp();
-  const [searchParams, setSearchParams] = useSearchParams();
+const LABEL_SUFFIX = { ready: ' berlabel Ready', po: ' berlabel Pre-Order', custom: ' berlabel Karya Custom' };
 
-  // Satu daftar barang toko (status Ready / Pre-Order jadi label per barang) + tab Karya Custom.
-  // Alamat lama ?tab=made&sub=custom tetap membuka Karya Custom.
+export default function Products() {
+  const {
+    products,
+    customPortfolio,
+    saveProduct,
+    removeProduct,
+    soldOf,
+    addSale,
+    setStock,
+    saveCustomPortfolio,
+    removeCustomPortfolio,
+    togglePortfolioPublish,
+  } = useApp();
+  const [searchParams] = useSearchParams();
+
+  // Satu daftar: barang toko (label Ready / Pre-Order) dan karya custom pelanggan (label Karya Custom).
+  // Alamat lama ?tab=custom / ?sub=custom langsung menyaring ke karya custom.
   const rawTab = searchParams.get('tab');
   const isCustomTab = rawTab === 'custom' || searchParams.get('sub') === 'custom';
 
   const [modal, setModal] = useState(null);
   const [saleFor, setSaleFor] = useState(null);
   const [showCatManager, setShowCatManager] = useState(false);
-  const [addCustomSignal, setAddCustomSignal] = useState(0);
+  const [customModal, setCustomModal] = useState(null);
 
   const [hiddenDefaults, setHiddenDefaults] = useState(() => readHiddenCategories());
   const [catFilter, setCatFilter] = useState('Semua');
   const [query, setQuery] = useState('');
-  const [collapsed, setCollapsed] = useState({});
-  const [statusFilter, setStatusFilter] = useState('semua');
+  // Urutan & saringan label dalam satu pilihan: default | asc | desc | ready | po | custom
+  const [sort, setSort] = useState(() => (isCustomTab ? 'custom' : 'default'));
+  const catScrollRef = useRef(null);
 
   const readyCount = useMemo(() => products.filter((p) => p.stockStatus !== 'Terjual').length, [products]);
-  const activeProductPool = useMemo(
-    () =>
-      statusFilter === 'semua'
-        ? products
-        : products.filter((p) => (p.stockStatus === 'Terjual') === (statusFilter === 'po')),
-    [products, statusFilter],
-  );
-
-  const switchTab = (nextTab) => {
-    setAddCustomSignal(0);
-    setCatFilter('Semua');
-    setQuery('');
-    setSearchParams(nextTab === 'custom' ? { tab: 'custom' } : {}, { replace: true });
-  };
+  const activeProductPool = useMemo(() => {
+    if (sort === 'custom') return [];
+    if (sort === 'ready' || sort === 'po') {
+      return products.filter((p) => (p.stockStatus === 'Terjual') === (sort === 'po'));
+    }
+    return products;
+  }, [products, sort]);
 
   const allCategories = useMemo(() => {
     const hiddenSet = new Set(hiddenDefaults.map((h) => h.toLowerCase()));
@@ -424,7 +441,7 @@ export default function Products() {
         }
       });
 
-    products.forEach((p) => {
+    [...products, ...customPortfolio].forEach((p) => {
       const clean = String(p?.category || '').replace(/\s+/g, ' ').trim();
       if (clean && !seen.has(clean.toLowerCase())) {
         seen.set(clean.toLowerCase(), clean);
@@ -436,7 +453,7 @@ export default function Products() {
     }
 
     return ['Semua', ...seen.values()];
-  }, [products, hiddenDefaults]);
+  }, [products, customPortfolio, hiddenDefaults]);
 
   const productCategoryOptions = useMemo(
     () => allCategories.filter((c) => c !== 'Semua'),
@@ -579,40 +596,61 @@ export default function Products() {
     });
   }, [activeProductPool, catFilter, query]);
 
+  const sortedProducts = useMemo(() => {
+    if (sort === 'asc') return [...filteredProducts].sort((a, b) => a.price - b.price);
+    if (sort === 'desc') return [...filteredProducts].sort((a, b) => b.price - a.price);
+    // Unggulan: barang unggulan dulu, lalu yang Ready, lalu Pre-Order.
+    const rank = (p) => (p.featured ? 0 : 2) + (p.stockStatus === 'Terjual' ? 1 : 0);
+    return [...filteredProducts].sort((a, b) => rank(a) - rank(b));
+  }, [filteredProducts, sort]);
+
+  const sameCat = (item, cat) => String(item.category || '').trim().toLowerCase() === cat.toLowerCase();
+
+  const filteredCustom = useMemo(() => {
+    if (sort === 'ready' || sort === 'po') return [];
+    const q = query.trim().toLowerCase();
+    const list = customPortfolio.filter((item) => {
+      if (catFilter !== 'Semua' && !sameCat(item, catFilter)) return false;
+      if (q) {
+        const hay = `${item.name} ${item.category} ${item.city || ''} ${item.customerName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const price = (x) => (Number(x.price) > 0 ? Number(x.price) : null);
+    if (sort === 'asc') return list.sort((a, b) => (price(a) ?? Infinity) - (price(b) ?? Infinity));
+    if (sort === 'desc') return list.sort((a, b) => (price(b) ?? -1) - (price(a) ?? -1));
+    return list;
+  }, [customPortfolio, catFilter, query, sort]);
+
+  const countIn = (cat) =>
+    cat === 'Semua'
+      ? products.length + customPortfolio.length
+      : products.filter((p) => sameCat(p, cat)).length + customPortfolio.filter((c) => sameCat(c, cat)).length;
+  const totalShown = sortedProducts.length + filteredCustom.length;
+
+  // Dikelompokkan per kategori (hanya yang ada isinya): barang toko dulu, lalu karya custom.
   const groupedProducts = useMemo(() => {
     const order = productCategoryOptions;
     const map = new Map();
-    for (const p of filteredProducts) {
-      const raw = String(p.category || 'Lainnya').trim();
+    const put = (item, kind) => {
+      const raw = String(item.category || 'Lainnya').trim();
       const canonical =
         order.find((o) => o.toLowerCase() === raw.toLowerCase()) || raw || 'Lainnya';
       if (!map.has(canonical)) map.set(canonical, []);
-      map.get(canonical).push(p);
-    }
-    return [...map.entries()].sort((a, b) => {
-      const ia = order.indexOf(a[0]);
-      const ib = order.indexOf(b[0]);
+      map.get(canonical).push({ kind, item });
+    };
+    sortedProducts.forEach((p) => put(p, 'product'));
+    filteredCustom.forEach((c) => put(c, 'custom'));
+    return [...map.entries()].sort((x, y) => {
+      const ia = order.indexOf(x[0]);
+      const ib = order.indexOf(y[0]);
       return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     });
-  }, [filteredProducts, productCategoryOptions]);
+  }, [sortedProducts, filteredCustom, productCategoryOptions]);
 
-  const searching = query.trim() !== '';
-  const groups = useMemo(() => {
-    // Saat mencari atau menyaring label, kategori tanpa hasil tidak ditampilkan.
-    if (searching || statusFilter !== 'semua') return groupedProducts;
-    const map = new Map(groupedProducts);
-    const extra = groupedProducts.map(([c]) => c).filter((c) => !productCategoryOptions.includes(c));
-    return [...productCategoryOptions, ...extra].map((c) => [c, map.get(c) || []]);
-  }, [groupedProducts, productCategoryOptions, searching, statusFilter]);
-
-  // Kategori kosong terlipat sampai dibuka; saat mencari semua hasil terbuka.
-  const isGroupCollapsed = (cat, count) => (searching ? false : (collapsed[cat] ?? count === 0));
-  const toggleGroup = (cat, count) => {
-    setCollapsed((prev) => ({ ...prev, [cat]: !(prev[cat] ?? count === 0) }));
-  };
-  const allCollapsed = groups.every(([cat, list]) => isGroupCollapsed(cat, list.length));
-  const setAllCollapsed = (value) => {
-    setCollapsed(Object.fromEntries(groups.map(([cat]) => [cat, value])));
+  const scrollCategories = (dir) => {
+    catScrollRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
   };
 
   const submitSale = (v) => {
@@ -659,7 +697,94 @@ export default function Products() {
     setModal({ ...blank, category: validCat, stockStatus: defaultStatus });
   };
 
-  const isCustomSubTab = isCustomTab;
+  const openAddCustom = (cat) => {
+    const validCat = CUSTOM_WORK_CATEGORIES.find((c) => c.toLowerCase() === String(cat || '').toLowerCase());
+    setCustomModal({ ...customWorkBlank, category: validCat || customWorkBlank.category });
+  };
+
+  const submitCustom = (v) => {
+    saveCustomPortfolio(buildCustomWork(v));
+    setCustomModal(null);
+    toast.success(v.id ? 'Karya custom diperbarui' : 'Karya custom ditambahkan');
+  };
+
+  const renderCustomRow = (item) => {
+    const photos = getProductImages(item);
+    const isPublished = item.isPublished !== false;
+    return (
+      <div
+        key={`custom-${item.id}`}
+        className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line/70 px-3 py-2.5 sm:grid-cols-[48px_minmax(0,1fr)_140px_auto] sm:px-4"
+      >
+        <div className="h-12 w-12 overflow-hidden rounded-lg bg-sand">
+          <ResponsiveImage
+            src={photos[0]?.url || item.image}
+            alt={item.name}
+            widths={[96, 160]}
+            sizes="48px"
+            defaultWidth={96}
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-espresso" title={item.name}>
+            {item.name}
+          </p>
+          <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+            <span className="shrink-0 rounded-full bg-[#EDE3F4] px-2 py-0.5 text-[10.5px] font-bold text-[#5B3B7A]">
+              Karya Custom
+            </span>
+            {!isPublished && (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-900">
+                Disembunyikan
+              </span>
+            )}
+            <span className="truncate">
+              {[item.customerName, item.city].filter(Boolean).join(' · ') || item.size}
+            </span>
+          </p>
+          <p className="text-sm font-bold text-teak sm:hidden">
+            {item.price > 0 ? formatRupiah(item.price) : '—'}
+          </p>
+        </div>
+
+        <p className="hidden text-sm font-bold text-teak sm:block">
+          {item.price > 0 ? formatRupiah(item.price) : '—'}
+        </p>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCustomModal(customWorkToForm(item))}
+            aria-label={`Ubah ${item.name}`}
+            className="btn-soft !min-h-[34px] !px-2 !py-1"
+          >
+            <Pencil size={14} />
+          </button>
+          <RowMenu
+            label={item.name}
+            items={[
+              {
+                label: isPublished ? 'Sembunyikan dari katalog' : 'Tayangkan di katalog',
+                icon: isPublished ? EyeOff : Globe,
+                onClick: async () => {
+                  await togglePortfolioPublish(item, !isPublished);
+                  toast.success(isPublished ? `${item.name} disembunyikan` : `${item.name} ditayangkan`);
+                },
+              },
+              {
+                label: 'Hapus',
+                icon: Trash2,
+                danger: true,
+                onClick: () => confirmDelete(item.name, () => removeCustomPortfolio(item.id)),
+              },
+            ]}
+          />
+        </div>
+      </div>
+    );
+  };
 
   const renderProductRow = (p) => {
     const sold = soldOf(p.id);
@@ -756,184 +881,197 @@ export default function Products() {
     <div>
       <PageHeader
         title="Katalog & Karya"
-        desc="Semua barang toko dalam satu daftar. Label Ready berarti barang ada di showroom; Pre-Order berarti dibuatkan baru."
         action={
-          isCustomSubTab ? (
-            <AddButton onClick={() => setAddCustomSignal((n) => n + 1)}>
-              Tambah karya custom
-            </AddButton>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCatManager(true)}
-                className="btn-soft !min-h-[42px] text-xs sm:text-sm"
-              >
-                <Tags size={15} className="text-gold-dark" /> Kelola Kategori
-              </button>
-              <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah Barang</AddButton>
-            </div>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCatManager(true)}
+              className="btn-soft !min-h-[42px] text-xs sm:text-sm"
+            >
+              <Tags size={15} className="text-gold-dark" /> Kelola Kategori
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddCustom(catFilter)}
+              className="btn-soft !min-h-[42px] text-xs sm:text-sm"
+            >
+              <Plus size={15} className="text-gold-dark" /> Karya Custom
+            </button>
+            <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah Barang</AddButton>
+          </div>
         }
       />
 
-      {/* Barang toko vs arsip karya custom pelanggan */}
-      <div role="tablist" aria-label="Jenis isi katalog" className="mb-5 flex gap-1 border-b border-line">
-        {[
-          ['produk', 'Barang Toko', products.length],
-          ['custom', 'Karya Custom Pelanggan', customPortfolio.length],
-        ].map(([key, label, count]) => {
-          const active = (key === 'custom') === isCustomTab;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchTab(key)}
-              className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition sm:px-4 ${
-                active ? 'border-espresso text-espresso' : 'border-transparent text-muted hover:text-espresso'
-              }`}
-            >
-              {label}
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  active ? 'bg-espresso text-gold-light' : 'bg-sand text-teak'
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Pesanan custom selesai yang menunggu persetujuan tayang */}
+      <CustomGallery pendingOnly />
 
-      {isCustomSubTab ? (
-        <CustomGallery
-          embedded
-          addSignal={addCustomSignal}
-          onAddConsumed={() => setAddCustomSignal(0)}
-        />
-      ) : (
         <>
-          {/* Bar Pencarian */}
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-md">
-              <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          {/* Cari + urutan, lalu deretan kategori berikon (sama dengan Katalog pembeli) */}
+          <div className="flex gap-2.5 sm:gap-3">
+            <label className="group relative flex min-w-0 flex-1 items-center">
+              <Search
+                size={17}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 text-[#1B130D]/45 transition-colors group-focus-within:text-[#6E3F22]"
+              />
               <input
-                type="text"
+                type="search"
+                aria-label="Cari barang"
+                placeholder="Cari kursi, meja…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari barang..."
-                className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
+                className="h-12 w-full border border-[#1B130D]/15 bg-white pl-11 pr-4 text-[14px] text-[#1B130D] placeholder:text-[#1B130D]/40 transition focus:border-[#6E3F22] focus:outline-none focus:ring-2 focus:ring-[#6E3F22]/10 sm:h-[52px] sm:text-[15px]"
               />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Hapus pencarian"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-sand hover:text-espresso"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Saring menurut label"
-              className="field !min-h-[42px] !w-auto !py-2 text-sm"
-            >
-              <option value="semua">Semua label ({products.length})</option>
-              <option value="ready">Ready ({readyCount})</option>
-              <option value="po">Pre-Order ({products.length - readyCount})</option>
-            </select>
-            {!searching && (
-              <button
-                type="button"
-                onClick={() => setAllCollapsed(!allCollapsed)}
-                className="btn-soft !min-h-[42px] self-start text-xs sm:self-auto sm:text-sm"
+            </label>
+            <label className="relative flex shrink-0 items-center">
+              <select
+                aria-label="Urutkan atau saring barang"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-12 cursor-pointer appearance-none border border-[#1B130D]/15 bg-white pl-3.5 pr-9 text-[13px] font-medium text-[#1B130D] transition focus:border-[#6E3F22] focus:outline-none focus:ring-2 focus:ring-[#6E3F22]/10 sm:h-[52px] sm:pl-4 sm:pr-10 sm:text-[14px]"
               >
-                {allCollapsed ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                {allCollapsed ? 'Buka semua' : 'Lipat semua'}
-              </button>
-            )}
-            </div>
+                <optgroup label="Urutkan">
+                  <option value="default">Unggulan</option>
+                  <option value="asc">Harga terendah</option>
+                  <option value="desc">Harga tertinggi</option>
+                </optgroup>
+                <optgroup label="Label">
+                  <option value="ready">Hanya Ready ({readyCount})</option>
+                  <option value="po">Hanya Pre-Order ({products.length - readyCount})</option>
+                  <option value="custom">Hanya Karya Custom ({customPortfolio.length})</option>
+                </optgroup>
+              </select>
+              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3.5 text-[#1B130D]/55" />
+            </label>
           </div>
 
-          {/* Daftar Produk Terkelompok per Kategori (bisa dilipat) */}
-          {(searching || statusFilter !== 'semua') && filteredProducts.length === 0 ? (
-            <div className="luxury-panel p-10 text-center text-muted">
-              <p className="font-semibold text-espresso">
-                {searching
-                  ? `Tidak ada barang yang cocok dengan “${query.trim()}”.`
-                  : `Belum ada barang berlabel ${statusFilter === 'po' ? 'Pre-Order' : 'Ready'}.`}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setStatusFilter('semua');
-                }}
-                className="btn-soft mt-4 text-xs"
-              >
-                Tampilkan semua barang
-              </button>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-line bg-white shadow-soft">
-              {groups.map(([cat, list], gi) => {
-                const isCollapsed = isGroupCollapsed(cat, list.length);
+          <div className="mt-5 mb-5 flex items-center gap-2 border-y border-[#1B130D]/12">
+            <button
+              type="button"
+              onClick={() => scrollCategories(-1)}
+              aria-label="Geser kategori ke kiri"
+              className="hidden h-8 w-8 shrink-0 place-items-center text-[#1B130D]/45 transition hover:text-[#1B130D] lg:grid"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div
+              ref={catScrollRef}
+              role="group"
+              aria-label="Pilih kategori"
+              className="no-scrollbar flex flex-1 items-stretch gap-1 overflow-x-auto"
+            >
+              {allCategories.map((cat) => {
+                const active = catFilter.toLowerCase() === cat.toLowerCase();
+                const count = countIn(cat);
                 return (
-                  <section key={cat} className={gi > 0 ? 'border-t border-line' : ''}>
-                    <div
-                      className={`flex items-center justify-between gap-2 bg-sand/40 px-3 py-2 sm:px-4 ${
-                        gi === 0 ? 'rounded-t-2xl' : ''
-                      } ${gi === groups.length - 1 && isCollapsed ? 'rounded-b-2xl' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(cat, list.length)}
-                        aria-expanded={!isCollapsed}
-                        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
-                      >
-                        {isCollapsed ? (
-                          <ChevronRight size={16} className="shrink-0 text-teak" />
-                        ) : (
-                          <ChevronDown size={16} className="shrink-0 text-teak" />
-                        )}
-                        <h2 className={`truncate text-sm font-bold ${list.length ? 'text-espresso' : 'text-muted'}`}>
-                          {cat}
-                        </h2>
-                        <span className="text-xs font-semibold text-muted">{list.length}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openAddInCategory(cat)}
-                        aria-label={`Tambah ${cat}`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-white px-3 py-1 text-xs font-semibold text-teak transition hover:bg-espresso hover:text-gold-light"
-                      >
-                        <Plus size={13} /> Tambah
-                      </button>
-                    </div>
-
-                    {!isCollapsed &&
-                      (list.length ? (
-                        list.map(renderProductRow)
-                      ) : (
-                        <p className="border-t border-line/70 px-4 py-3 text-xs text-muted">
-                          Belum ada barang di kategori ini.
-                        </p>
-                      ))}
-                  </section>
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCatFilter(cat)}
+                    aria-pressed={active}
+                    className={`group relative flex min-w-[80px] shrink-0 flex-col items-center justify-center gap-2 border-b-2 px-3 py-3 text-center transition-colors sm:min-w-[92px] sm:py-4 ${
+                      active
+                        ? 'border-[#6E3F22] text-[#1B130D]'
+                        : `border-transparent hover:text-[#1B130D] ${count ? 'text-[#1B130D]/55' : 'text-[#1B130D]/30'}`
+                    }`}
+                  >
+                    <CategoryIcon
+                      name={cat}
+                      className={`h-[22px] w-[22px] transition-transform duration-300 ease-out group-hover:-translate-y-0.5 sm:h-6 sm:w-6 ${
+                        active ? 'text-[#6E3F22]' : 'text-current'
+                      }`}
+                    />
+                    <span className={`whitespace-nowrap text-[11.5px] tracking-wide ${active ? 'font-semibold' : 'font-medium'}`}>
+                      {cat} <span className="text-[#1B130D]/40">{count}</span>
+                    </span>
+                  </button>
                 );
               })}
             </div>
+            <button
+              type="button"
+              onClick={() => scrollCategories(1)}
+              aria-label="Geser kategori ke kanan"
+              className="hidden h-8 w-8 shrink-0 place-items-center text-[#1B130D]/45 transition hover:text-[#1B130D] lg:grid"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          {totalShown === 0 ? (
+            <div className="luxury-panel p-10 text-center text-muted">
+              <p className="font-semibold text-espresso">
+                {query.trim()
+                  ? `Tidak ada barang yang cocok dengan “${query.trim()}”.`
+                  : catFilter !== 'Semua'
+                    ? `Belum ada barang ${catFilter}${LABEL_SUFFIX[sort] || ''}.`
+                    : `Belum ada barang${LABEL_SUFFIX[sort] || ''}.`}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {(query.trim() || LABEL_SUFFIX[sort]) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setSort('default');
+                    }}
+                    className="btn-soft text-xs"
+                  >
+                    Tampilkan semua barang
+                  </button>
+                )}
+                {catFilter !== 'Semua' && (
+                  <button type="button" onClick={() => openAddInCategory(catFilter)} className="btn-primary text-xs">
+                    <Plus size={14} className="text-gold-light" /> Tambah {catFilter}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-line bg-white shadow-soft">
+              {groupedProducts.map(([cat, list], gi) => (
+                <section key={cat} className={gi > 0 ? 'border-t border-line' : ''}>
+                  <div
+                    className={`flex items-center justify-between gap-2 bg-sand/40 px-3 py-2 sm:px-4 ${
+                      gi === 0 ? 'rounded-t-2xl' : ''
+                    }`}
+                  >
+                    <h2 className="flex min-w-0 items-baseline gap-2 py-1">
+                      <span className="truncate text-sm font-bold text-espresso">{cat}</span>
+                      <span className="text-xs font-semibold text-muted">{list.length} barang</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        productCategoryOptions.some((o) => o.toLowerCase() === cat.toLowerCase())
+                          ? openAddInCategory(cat)
+                          : openAddCustom(cat)
+                      }
+                      aria-label={`Tambah ${cat}`}
+                      title={`Tambah ${cat}`}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-gold/40 bg-white text-teak transition hover:bg-espresso hover:text-gold-light"
+                    >
+                      <Plus size={15} />
+                    </button>
+                  </div>
+                  {list.map(({ kind, item }) => (kind === 'custom' ? renderCustomRow(item) : renderProductRow(item)))}
+                </section>
+              ))}
+            </div>
           )}
         </>
-      )}
+
+      <AnimatePresence>
+        {customModal && (
+          <FormModal
+            title={customModal.id ? 'Ubah karya custom' : 'Tambah karya custom'}
+            fields={customWorkFields}
+            initial={customModal}
+            onClose={() => setCustomModal(null)}
+            onSubmit={submitCustom}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showCatManager && (
