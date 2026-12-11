@@ -1,16 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
-  History,
-  Images,
   Layers,
+  MoreHorizontal,
   Package,
   Pencil,
   Plus,
@@ -20,7 +18,6 @@ import {
   Star,
   Tags,
   Trash2,
-  Truck,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -30,7 +27,7 @@ import { getProductImages } from '../../utils/image';
 import FormModal from '../../components/FormModal';
 import Modal from '../../components/Modal';
 import ResponsiveImage from '../../components/ResponsiveImage';
-import { AddButton, PageHeader, RowActions, confirmDelete } from '../../components/admin/ui';
+import { AddButton, PageHeader, confirmDelete } from '../../components/admin/ui';
 import { todayISO } from '../../utils/sales';
 import CustomGallery from './CustomGallery';
 
@@ -321,6 +318,66 @@ function CategoryManagerModal({
   );
 }
 
+// Menu "⋯" per baris: aksi yang jarang dipakai (pindah tab, hapus) agar baris tetap ringkas.
+function RowMenu({ label, items }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={`Aksi lain untuk ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="btn-soft !min-h-[34px] !px-2 !py-1"
+      >
+        <MoreHorizontal size={16} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lift"
+        >
+          {items.map(({ label: itemLabel, icon: Icon, danger, onClick }) => (
+            <button
+              key={itemLabel}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onClick();
+              }}
+              className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition ${
+                danger ? 'text-red-700 hover:bg-red-50' : 'text-espresso hover:bg-sand/60'
+              }`}
+            >
+              <Icon size={14} /> {itemLabel}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Products() {
   const { products, customPortfolio, saveProduct, removeProduct, soldOf, addSale, setStock } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -554,8 +611,22 @@ export default function Products() {
     });
   }, [filteredProducts, productCategoryOptions]);
 
-  const toggleGroup = (cat) => {
-    setCollapsed((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  const searching = query.trim() !== '';
+  const groups = useMemo(() => {
+    if (searching) return groupedProducts;
+    const map = new Map(groupedProducts);
+    const extra = groupedProducts.map(([c]) => c).filter((c) => !productCategoryOptions.includes(c));
+    return [...productCategoryOptions, ...extra].map((c) => [c, map.get(c) || []]);
+  }, [groupedProducts, productCategoryOptions, searching]);
+
+  // Kategori kosong terlipat sampai dibuka; saat mencari semua hasil terbuka.
+  const isGroupCollapsed = (cat, count) => (searching ? false : (collapsed[cat] ?? count === 0));
+  const toggleGroup = (cat, count) => {
+    setCollapsed((prev) => ({ ...prev, [cat]: !(prev[cat] ?? count === 0) }));
+  };
+  const allCollapsed = groups.every(([cat, list]) => isGroupCollapsed(cat, list.length));
+  const setAllCollapsed = (value) => {
+    setCollapsed(Object.fromEntries(groups.map(([cat]) => [cat, value])));
   };
 
   const submitSale = (v) => {
@@ -604,104 +675,88 @@ export default function Products() {
 
   const isCustomSubTab = activeTab === 'made' && madeSubTab === 'custom';
 
-  const renderProductCard = (p) => {
+  const renderProductRow = (p) => {
     const sold = soldOf(p.id);
     const isPreOrder = p.stockStatus === 'Terjual';
     const photos = getProductImages(p);
 
     return (
-      <article
+      <div
         key={p.id}
-        className="luxury-panel flex flex-col gap-3 p-4 transition hover:border-gold/55"
+        className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line/70 px-3 py-2.5 sm:grid-cols-[48px_minmax(0,1fr)_140px_auto] sm:px-4"
       >
-        <div className="flex gap-3.5">
-          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-sand">
-            <ResponsiveImage
-              src={photos[0]?.url || p.image}
-              alt={p.name}
-              widths={[160, 320]}
-              sizes="96px"
-              defaultWidth={240}
-              className="h-full w-full object-cover"
-            />
-            <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-espresso/85 px-1.5 py-0.5 text-[10px] font-bold text-gold-light">
-              <Images size={9} /> {photos.length}
-            </span>
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  isPreOrder ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'
-                }`}
-              >
-                {isPreOrder ? (
-                  <>
-                    <Clock size={10} /> Pernah Dibuat · PO ±{p.productionTime || '2 bulan'}
-                  </>
-                ) : (
-                  <>
-                    <Truck size={10} /> Ready di Toko · Siap Antar
-                  </>
-                )}
-              </span>
-              {p.featured && (
-                <span className="inline-flex items-center gap-0.5 rounded-full border border-gold/45 bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-teak">
-                  <Star size={10} fill="currentColor" className="text-gold-dark" /> Unggulan
-                </span>
-              )}
-            </div>
-
-            <h3 className="font-heading mt-1.5 truncate text-base font-bold text-espresso" title={p.name}>
-              {p.name}
-            </h3>
-            <p className="text-sm font-bold text-teak">{formatRupiah(p.price)}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              Terjual <strong className="text-espresso">{sold.total}×</strong> ({sold.online} online · {sold.offline} toko)
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSaleFor({ ...p })}
-              className="btn-primary !min-h-[36px] !px-3 !py-1.5 text-xs"
-            >
-              <ShoppingBag size={13} className="text-gold-light" /> Catat terjual
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStock(p.id, isPreOrder ? 'Tersedia' : 'Terjual');
-                toast.success(
-                  isPreOrder
-                    ? 'Dipindahkan ke tab "Ready di Toko" (Siap Antar)'
-                    : 'Dipindahkan ke tab "Pernah Dibuat" (Pre-Order)',
-                );
-              }}
-              className="btn-soft !min-h-[36px] !px-3 !py-1.5 text-xs"
-            >
-              {isPreOrder ? (
-                <>
-                  <RotateCcw size={13} /> Tandai Ready di Toko
-                </>
-              ) : (
-                <>
-                  <Clock size={13} /> Pindah ke Pernah Dibuat
-                </>
-              )}
-            </button>
-          </div>
-          <RowActions
-            name={p.name}
-            onEdit={() => openEdit(p)}
-            onDelete={() => confirmDelete(p.name, () => removeProduct(p.id))}
+        <div className="h-12 w-12 overflow-hidden rounded-lg bg-sand">
+          <ResponsiveImage
+            src={photos[0]?.url || p.image}
+            alt={p.name}
+            widths={[96, 160]}
+            sizes="48px"
+            defaultWidth={96}
+            className="h-full w-full object-cover"
           />
         </div>
-      </article>
+
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-espresso">
+            <span className="truncate" title={p.name}>
+              {p.name}
+            </span>
+            {p.featured && (
+              <Star size={12} fill="currentColor" className="shrink-0 text-gold-dark" aria-label="Unggulan" />
+            )}
+          </p>
+          <p className="truncate text-xs text-muted">
+            Terjual {sold.total}× ({sold.online} online · {sold.offline} toko)
+            {isPreOrder && ` · PO ±${p.productionTime || '2 bulan'}`}
+          </p>
+          <p className="text-sm font-bold text-teak sm:hidden">{formatRupiah(p.price)}</p>
+        </div>
+
+        <p className="hidden text-sm font-bold text-teak sm:block">{formatRupiah(p.price)}</p>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSaleFor({ ...p })}
+            aria-label={`Catat terjual ${p.name}`}
+            className="btn-primary !min-h-[34px] !px-2.5 !py-1 text-xs"
+          >
+            <ShoppingBag size={13} className="text-gold-light" />
+            <span className="hidden sm:inline">Catat terjual</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openEdit(p)}
+            aria-label={`Ubah ${p.name}`}
+            className="btn-soft !min-h-[34px] !px-2 !py-1"
+          >
+            <Pencil size={14} />
+          </button>
+          <RowMenu
+            label={p.name}
+            items={[
+              {
+                label: isPreOrder ? 'Tandai Ready di Toko' : 'Pindah ke Pernah Dibuat',
+                icon: isPreOrder ? RotateCcw : Clock,
+                onClick: () => {
+                  setStock(p.id, isPreOrder ? 'Tersedia' : 'Terjual');
+                  toast.success(
+                    isPreOrder
+                      ? 'Dipindahkan ke tab "Ready di Toko" (Siap Antar)'
+                      : 'Dipindahkan ke tab "Pernah Dibuat" (Pre-Order)',
+                  );
+                },
+              },
+              {
+                label: 'Hapus',
+                icon: Trash2,
+                danger: true,
+                onClick: () => confirmDelete(p.name, () => removeProduct(p.id)),
+              },
+            ]}
+          />
+        </div>
+      </div>
     );
   };
 
@@ -733,76 +788,37 @@ export default function Products() {
       />
 
       {/* 2 Tab Utama Admin — Selaras dengan Halaman Katalog Pembeli */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => switchMainTab('ready')}
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
-            activeTab === 'ready'
-              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
-              : 'border-line bg-white text-bark hover:border-gold'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <span
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                activeTab === 'ready' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
+      <div role="tablist" aria-label="Status barang" className="mb-5 flex gap-1 border-b border-line">
+        {[
+          ['ready', 'Ready di Toko', readyProducts.length],
+          ['made', 'Pernah Dibuat', totalMadeCount],
+        ].map(([key, label, count]) => {
+          const active = activeTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => switchMainTab(key)}
+              className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition sm:px-4 ${
+                active ? 'border-espresso text-espresso' : 'border-transparent text-muted hover:text-espresso'
               }`}
             >
-              <CheckCircle2 size={19} />
-            </span>
-            <div>
-              <p className={`text-sm font-bold sm:text-base ${activeTab === 'ready' ? 'text-gold-light' : 'text-espresso'}`}>
-                Ready di Toko
-              </p>
-              <p className={`text-xs ${activeTab === 'ready' ? 'text-cream/75' : 'text-muted'}`}>
-                Barang ada di showroom · siap langsung antar
-              </p>
-            </div>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
-              activeTab === 'ready' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
-            }`}
-          >
-            {readyProducts.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => switchMainTab('made')}
-          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${
-            activeTab === 'made'
-              ? 'border-gold/55 bg-espresso text-cream shadow-soft'
-              : 'border-line bg-white text-bark hover:border-gold'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <span
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                activeTab === 'made' ? 'bg-gold/20 text-gold-light' : 'bg-sand text-teak'
-              }`}
-            >
-              <History size={19} />
-            </span>
-            <div>
-              <p className={`text-sm font-bold sm:text-base ${activeTab === 'made' ? 'text-gold-light' : 'text-espresso'}`}>
-                Pernah Dibuat (Pre-Order)
-              </p>
-              <p className={`text-xs ${activeTab === 'made' ? 'text-cream/75' : 'text-muted'}`}>
-                Tidak ready di toko · model PO &amp; arsip custom
-              </p>
-            </div>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
-              activeTab === 'made' ? 'bg-gold text-espresso' : 'bg-sand text-teak'
-            }`}
-          >
-            {totalMadeCount}
-          </span>
-        </button>
+              <span>
+                {label}
+                {key === 'made' && <span className="hidden sm:inline"> (Pre-Order)</span>}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  active ? 'bg-espresso text-gold-light' : 'bg-sand text-teak'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Sub-Tab Khusus di Dalam "Pernah Dibuat": Model Toko (PO) vs Karya Custom Pelanggan */}
@@ -885,124 +901,71 @@ export default function Products() {
               )}
             </div>
 
-            <p className="text-xs font-medium text-muted">
-              {activeTab === 'ready' ? (
-                <span>
-                  Tampil di tab <strong className="text-emerald-700">Ready di Toko</strong> (tanpa estimasi ±2 bulan)
-                </span>
-              ) : (
-                <span>
-                  Tampil di tab <strong className="text-teak">Pernah Dibuat</strong> (Pre-Order ±2 bulan)
-                </span>
-              )}
-            </p>
+            {!searching && (
+              <button
+                type="button"
+                onClick={() => setAllCollapsed(!allCollapsed)}
+                className="btn-soft !min-h-[42px] self-start text-xs sm:self-auto sm:text-sm"
+              >
+                {allCollapsed ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                {allCollapsed ? 'Buka semua' : 'Lipat semua'}
+              </button>
+            )}
           </div>
 
-          {/* Filter Pill per Kategori (Menghitung jumlah di tab aktif) */}
-          <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-            {allCategories.map((cat) => {
-              const count =
-                cat === 'Semua'
-                  ? activeProductPool.length
-                  : activeProductPool.filter(
-                      (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
-                    ).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCatFilter(cat)}
-                  aria-pressed={catFilter === cat}
-                  className={`min-h-[38px] shrink-0 rounded-full px-4 text-sm font-medium transition ${
-                    catFilter === cat
-                      ? 'border border-gold/40 bg-espresso text-gold-light shadow-soft'
-                      : 'border border-line bg-white text-muted hover:border-gold hover:text-espresso'
-                  }`}
-                >
-                  {cat} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Daftar Produk Terkelompok per Kategori */}
-          {filteredProducts.length === 0 ? (
+          {/* Daftar Produk Terkelompok per Kategori (bisa dilipat) */}
+          {searching && filteredProducts.length === 0 ? (
             <div className="luxury-panel p-10 text-center text-muted">
-              <p className="font-semibold text-espresso">
-                {activeTab === 'ready'
-                  ? 'Belum ada barang Ready di Toko pada filter ini.'
-                  : 'Belum ada model Pernah Dibuat (Pre-Order) pada filter ini.'}
-              </p>
-              <p className="mx-auto mt-1 max-w-md text-xs">
-                {activeTab === 'ready'
-                  ? 'Klik "Tambah Barang Ready" untuk menginput barang yang sedang tersedia di showroom.'
-                  : 'Anda bisa menambah langsung lewat tombol "Tambah Pernah Dibuat", atau memindahkan barang dari tab Ready di Toko saat unitnya sudah terjual.'}
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {(catFilter !== 'Semua' || query) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCatFilter('Semua');
-                      setQuery('');
-                    }}
-                    className="btn-soft text-xs"
-                  >
-                    Reset Filter
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openAddInCategory(catFilter)}
-                  className="btn-primary text-xs"
-                >
-                  <Plus size={14} className="text-gold-light" />
-                  {activeTab === 'ready' ? 'Tambah Barang Ready' : 'Tambah Pernah Dibuat'}
-                </button>
-              </div>
-            </div>
-          ) : catFilter !== 'Semua' ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {filteredProducts.map(renderProductCard)}
+              <p className="font-semibold text-espresso">Tidak ada barang yang cocok dengan &ldquo;{query.trim()}&rdquo;.</p>
+              <button type="button" onClick={() => setQuery('')} className="btn-soft mt-4 text-xs">
+                Hapus pencarian
+              </button>
             </div>
           ) : (
-            <div className="space-y-6">
-              {groupedProducts.map(([cat, list]) => {
-                const isCollapsed = Boolean(collapsed[cat]);
+            <div className="rounded-2xl border border-line bg-white shadow-soft">
+              {groups.map(([cat, list], gi) => {
+                const isCollapsed = isGroupCollapsed(cat, list.length);
                 return (
-                  <section
-                    key={cat}
-                    className="rounded-2xl border border-gold/25 bg-sand/35 p-4 sm:p-5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <section key={cat} className={gi > 0 ? 'border-t border-line' : ''}>
+                    <div
+                      className={`flex items-center justify-between gap-2 bg-sand/40 px-3 py-2 sm:px-4 ${
+                        gi === 0 ? 'rounded-t-2xl' : ''
+                      } ${gi === groups.length - 1 && isCollapsed ? 'rounded-b-2xl' : ''}`}
+                    >
                       <button
                         type="button"
-                        onClick={() => toggleGroup(cat)}
-                        className="flex items-center gap-2 text-left"
+                        onClick={() => toggleGroup(cat, list.length)}
+                        aria-expanded={!isCollapsed}
+                        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
                       >
-                        <span className="grid h-7 w-7 place-items-center rounded-lg bg-espresso text-gold-light">
-                          {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-                        </span>
-                        <h2 className="font-heading text-lg font-bold text-espresso">{cat}</h2>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teak shadow-soft">
-                          {list.length} produk
-                        </span>
+                        {isCollapsed ? (
+                          <ChevronRight size={16} className="shrink-0 text-teak" />
+                        ) : (
+                          <ChevronDown size={16} className="shrink-0 text-teak" />
+                        )}
+                        <h2 className={`truncate text-sm font-bold ${list.length ? 'text-espresso' : 'text-muted'}`}>
+                          {cat}
+                        </h2>
+                        <span className="text-xs font-semibold text-muted">{list.length}</span>
                       </button>
-
                       <button
                         type="button"
                         onClick={() => openAddInCategory(cat)}
-                        className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-white px-3 py-1 text-xs font-semibold text-teak transition hover:bg-espresso hover:text-gold-light"
+                        aria-label={`Tambah ${cat}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-white px-3 py-1 text-xs font-semibold text-teak transition hover:bg-espresso hover:text-gold-light"
                       >
-                        <Plus size={13} /> Tambah {cat}
+                        <Plus size={13} /> Tambah
                       </button>
                     </div>
 
-                    {!isCollapsed && (
-                      <div className="mt-4 grid gap-4 md:grid-cols-2">
-                        {list.map(renderProductCard)}
-                      </div>
-                    )}
+                    {!isCollapsed &&
+                      (list.length ? (
+                        list.map(renderProductRow)
+                      ) : (
+                        <p className="border-t border-line/70 px-4 py-3 text-xs text-muted">
+                          Belum ada barang di kategori ini.
+                        </p>
+                      ))}
                   </section>
                 );
               })}
