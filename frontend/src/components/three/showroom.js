@@ -465,66 +465,6 @@ function paintRugCanvas() {
   return c;
 }
 
-function createArtTexture(anisotropy) {
-  return canvasTexture(cachedCanvas('art', paintArtCanvas), { repeat: false, anisotropy });
-}
-
-function paintArtCanvas() {
-  const W = 880;
-  const H = 1280;
-  const c = makeCanvas(W, H);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#efe5d3';
-  ctx.fillRect(0, 0, W, H);
-
-  // Matahari
-  ctx.fillStyle = '#c98f3d';
-  ctx.beginPath();
-  ctx.arc(W * 0.64, H * 0.3, W * 0.2, 0, TAU);
-  ctx.fill();
-
-  // Bukit / lengkung hijau tua
-  ctx.fillStyle = '#3f5545';
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  ctx.lineTo(0, H * 0.62);
-  ctx.bezierCurveTo(W * 0.25, H * 0.48, W * 0.5, H * 0.56, W * 0.62, H * 0.7);
-  ctx.bezierCurveTo(W * 0.74, H * 0.82, W * 0.9, H * 0.78, W, H * 0.72);
-  ctx.lineTo(W, H);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#a4593a';
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  ctx.lineTo(0, H * 0.84);
-  ctx.bezierCurveTo(W * 0.3, H * 0.74, W * 0.55, H * 0.9, W, H * 0.86);
-  ctx.lineTo(W, H);
-  ctx.closePath();
-  ctx.fill();
-
-  // Garis air
-  ctx.strokeStyle = '#2d2924';
-  ctx.lineWidth = 5;
-  for (let i = 0; i < 4; i += 1) {
-    const y = H * 0.12 + i * 26;
-    ctx.beginPath();
-    ctx.moveTo(W * 0.1, y);
-    ctx.bezierCurveTo(W * 0.2, y - 14, W * 0.3, y + 14, W * 0.42, y);
-    ctx.stroke();
-  }
-
-  const img = ctx.getImageData(0, 0, W, H);
-  for (let i = 0; i < W * H; i += 1) {
-    const n = (hash2(i, 91) - 0.5) * 18;
-    img.data[i * 4] += n;
-    img.data[i * 4 + 1] += n;
-    img.data[i * 4 + 2] += n;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
 function createLeafTexture(anisotropy) {
   return canvasTexture(cachedCanvas('leaf', paintLeafCanvas), { repeat: false, anisotropy });
 }
@@ -562,45 +502,6 @@ function paintLeafCanvas() {
     });
   }
   return c;
-}
-
-function createWindowViewTexture() {
-  return canvasTexture(cachedCanvas('window-view', paintWindowViewCanvas), { repeat: false, anisotropy: 4 });
-}
-
-function paintWindowViewCanvas() {
-  // Taman di luar jendela, sengaja buram seperti foto dengan fokus di dalam ruangan.
-  const sw = 96;
-  const sh = 128;
-  const small = makeCanvas(sw, sh);
-  const s = small.getContext('2d');
-  const sky = s.createLinearGradient(0, 0, 0, sh);
-  sky.addColorStop(0, '#bcd6e8');
-  sky.addColorStop(0.55, '#e9eee9');
-  sky.addColorStop(1, '#d9dccb');
-  s.fillStyle = sky;
-  s.fillRect(0, 0, sw, sh);
-  const rand = createRng(77);
-  const greens = ['#5f7f4d', '#6f8f57', '#4c6b40', '#86a066', '#3f5a36'];
-  for (let i = 0; i < 46; i += 1) {
-    s.fillStyle = greens[i % greens.length];
-    s.globalAlpha = 0.55 + rand() * 0.4;
-    s.beginPath();
-    s.arc(rand() * sw, sh * (0.42 + rand() * 0.5), 7 + rand() * 16, 0, TAU);
-    s.fill();
-  }
-  s.globalAlpha = 0.9;
-  s.fillStyle = '#b8b49b';
-  s.fillRect(0, sh * 0.9, sw, sh * 0.1);
-
-  const W = 768;
-  const H = 1024;
-  const big = makeCanvas(W, H);
-  const b = big.getContext('2d');
-  b.imageSmoothingEnabled = true;
-  b.imageSmoothingQuality = 'high';
-  b.drawImage(small, 0, 0, W, H);
-  return big;
 }
 
 function createContactShadowTexture() {
@@ -715,46 +616,7 @@ function createPlant(leafTex) {
   return { group, dispose: () => disposables.forEach((d) => d.dispose()) };
 }
 
-function createFramedArt(artTex) {
-  const group = new THREE.Group();
-  const W = 0.62;
-  const H = 0.84;
-  const T = 0.032;
-  const D = 0.035;
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a2617, roughness: 0.42, metalness: 0.02 });
-  const matMat = new THREE.MeshStandardMaterial({ color: 0xf3eee4, roughness: 0.95 });
-  const artMat = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.88 });
-  const geos = [];
-  const add = (geo, mat, x, y, z) => {
-    geos.push(geo);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    group.add(m);
-    return m;
-  };
-  add(new THREE.BoxGeometry(W, T, D), frameMat, 0, H / 2 - T / 2, D / 2);
-  add(new THREE.BoxGeometry(W, T, D), frameMat, 0, -H / 2 + T / 2, D / 2);
-  add(new THREE.BoxGeometry(T, H - 2 * T, D), frameMat, -W / 2 + T / 2, 0, D / 2);
-  add(new THREE.BoxGeometry(T, H - 2 * T, D), frameMat, W / 2 - T / 2, 0, D / 2);
-  add(new THREE.PlaneGeometry(W - 2 * T, H - 2 * T), matMat, 0, 0, 0.012);
-  const art = add(new THREE.PlaneGeometry(W - 0.15, (W - 0.15) * (1280 / 880)), artMat, 0, 0, 0.013);
-  art.castShadow = false;
-  return {
-    group,
-    width: W,
-    height: H,
-    dispose: () => {
-      geos.forEach((g) => g.dispose());
-      frameMat.dispose();
-      matMat.dispose();
-      artMat.dispose();
-    },
-  };
-}
-
-function createWindowUnit(viewTex) {
+function createWindowUnit() {
   const group = new THREE.Group();
   const WW = 1.3;
   const WH = 1.85;
@@ -763,8 +625,16 @@ function createWindowUnit(viewTex) {
   const geos = [];
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.5 });
   const sillMat = new THREE.MeshStandardMaterial({ color: 0xece6db, roughness: 0.35 });
-  const glassMat = new THREE.MeshBasicMaterial({ map: viewTex });
-  glassMat.color.setScalar(1.3);
+  // Kaca bening: taman di luar terlihat lewat lubang jendela di dinding.
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xe4eef2,
+    roughness: 0.05,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    envMapIntensity: 1.2,
+  });
   const curtainMat = new THREE.MeshStandardMaterial({
     color: 0xf6f2ea,
     roughness: 0.95,
@@ -811,6 +681,8 @@ function createWindowUnit(viewTex) {
   return {
     group,
     width: WW + 2 * F,
+    // lubang di dinding untuk kaca jendela (koordinat lokal grup jendela)
+    hole: { w: WW, y0: SILL, y1: SILL + WH },
     dispose: () => {
       geos.forEach((g) => g.dispose());
       [frameMat, sillMat, glassMat, curtainMat, rodMat].forEach((m) => m.dispose());
@@ -1449,6 +1321,10 @@ function createGazeboDecor() {
 }
 
 // onAssetLoaded: dipanggil saat model luar (pohon) selesai dimuat, supaya pratinjau digambar ulang.
+const ROOM_HALF_W = 3.6;
+const ROOM_DEPTH = 6.0;
+const ROOM_H = 3.2;
+
 export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }) {
   const root = new THREE.Group();
   root.name = 'showroom';
@@ -1458,9 +1334,7 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
   const plaster = createPlasterTextures(anisotropy);
   const grassTex = createGrassTexture(anisotropy);
   const rugTex = createRugTexture(anisotropy);
-  const artTex = createArtTexture(anisotropy);
   const leafTex = createLeafTexture(anisotropy);
-  const viewTex = createWindowViewTexture();
   const blobTex = createContactShadowTexture();
   const backdropTex = createGradientTexture([
     [0, '#efe8dd'],
@@ -1569,11 +1443,8 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
   const frontWall = makeWall('front', 0xefe8dd);
 
   // ---------- DEKORASI ----------
-  const windowUnit = createWindowUnit(viewTex);
+  const windowUnit = createWindowUnit();
   leftWall.group.add(windowUnit.group);
-
-  const art = createFramedArt(artTex);
-  backWall.group.add(art.group);
 
   const plant = createPlant(leafTex);
   root.add(plant.group);
@@ -1599,7 +1470,8 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
   };
 
   // opening (opsional): { x0, x1, top } dalam koordinat lokal dinding (x dari tengah dinding, y dari lantai).
-  const placeWall = (wall, { x, z, rotY, length, height, opening = null }) => {
+  // windowHole (opsional): { x0, x1, y0, y1 } lubang jendela yang tidak menyentuh lantai.
+  const placeWall = (wall, { x, z, rotY, length, height, opening = null, windowHole = null }) => {
     wall.group.position.set(x, 0, z);
     wall.group.rotation.y = rotY;
     wall.normal.set(Math.sin(rotY), 0, Math.cos(rotY));
@@ -1627,6 +1499,16 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
     shellShape.lineTo(E, height);
     shellShape.lineTo(-E, height);
     shellShape.closePath();
+    const holePath = (h) => {
+      const path = new THREE.Path();
+      path.moveTo(h.x0, h.y0);
+      path.lineTo(h.x0, h.y1);
+      path.lineTo(h.x1, h.y1);
+      path.lineTo(h.x1, h.y0);
+      path.closePath();
+      return path;
+    };
+    if (windowHole) shellShape.holes.push(holePath(windowHole));
     wall.shellGeo = new THREE.ExtrudeGeometry(shellShape, { depth: WALL_T, bevelEnabled: false, steps: 1 });
     wall.shellGeo.translate(0, 0, -WALL_T - 0.004);
     wall.shell.geometry = wall.shellGeo;
@@ -1659,6 +1541,26 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
       wall.skirting2.visible = true;
       wall.skirting2.scale.set(L2 - x1, 0.1, 0.018);
       wall.skirting2.position.set((x1 + L2) / 2, 0.05, 0.009);
+      return;
+    }
+    if (windowHole) {
+      // Dinding utuh dengan lubang jendela (taman di luar terlihat lewat kaca).
+      const shape = new THREE.Shape();
+      shape.moveTo(-L2, 0);
+      shape.lineTo(L2, 0);
+      shape.lineTo(L2, height);
+      shape.lineTo(-L2, height);
+      shape.closePath();
+      shape.holes.push(holePath(windowHole));
+      wall.holeGeo = new THREE.ShapeGeometry(shape);
+      wall.plane.geometry = wall.holeGeo;
+      wall.plane.scale.set(1, 1, 1);
+      wall.plane.position.set(0, 0, 0);
+      wall.mat.map.repeat.set(1 / 1.8, 1 / 1.8);
+      wall.mat.bumpMap.repeat.set(1 / 1.8, 1 / 1.8);
+      wall.skirting.scale.set(length, 0.1, 0.018);
+      wall.skirting.position.set(0, 0.05, 0.009);
+      wall.skirting2.visible = false;
       return;
     }
     wall.plane.geometry = unitPlane;
@@ -1738,16 +1640,18 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
     }
     house.group.visible = false;
 
-    const halfW = Math.max(size.x / 2 + 1.2, 2.35);
+    // Ruangan berukuran tetap 7,2 x 6 x 3,2 m: saat ukuran produk diubah, hanya produknya yang berubah.
+    // Ruangan baru ikut membesar bila produk sendiri lebih besar dari ruangan itu.
+    const halfW = Math.max(ROOM_HALF_W, size.x / 2 + 0.8);
     const cx = center.x;
     // inWall (pintu): dinding belakang melewati tengah tebal pintu, jadi pintu tampak terpasang di dinding.
     const backZ = inWall
       ? (furnitureBox.min.z + furnitureBox.max.z) / 2
       : furnitureBox.min.z - (hugWall ? 0.012 : 0.85);
-    const depth = Math.max(furnitureBox.max.z - backZ + 2.7, 4.8);
+    const depth = Math.max(ROOM_DEPTH, furnitureBox.max.z - backZ + 2.7);
     const frontZ = backZ + depth;
     const midZ = backZ + depth / 2;
-    const height = Math.max(2.95, size.y + 0.8);
+    const height = Math.max(ROOM_H, size.y + 0.5);
     const minX = cx - halfW;
     const maxX = cx + halfW;
 
@@ -1795,30 +1699,20 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
       backZ,
     });
     placeWall(frontWall, { x: cx, z: frontZ, rotY: Math.PI, length: halfW * 2, height });
-    placeWall(leftWall, { x: minX, z: midZ, rotY: Math.PI / 2, length: depth, height });
+    // Jendela di dinding kiri, sedikit ke depan dari tengah ruangan; dindingnya dilubangi agar tembus ke taman.
+    const winX = -0.3;
+    const { hole } = windowUnit;
+    placeWall(leftWall, {
+      x: minX,
+      z: midZ,
+      rotY: Math.PI / 2,
+      length: depth,
+      height,
+      windowHole: { x0: winX - hole.w / 2, x1: winX + hole.w / 2, y0: hole.y0, y1: hole.y1 },
+    });
     placeWall(rightWall, { x: maxX, z: midZ, rotY: -Math.PI / 2, length: depth, height });
 
-    // Jendela di dinding kiri, sedikit ke depan furnitur agar cahayanya terasa masuk.
-    const windowZ = Math.min(frontZ - 1.1, Math.max(backZ + 1.3, center.z + 0.9));
-    windowUnit.group.position.set(-(windowZ - midZ), 0, 0);
-
-    // Lukisan: di atas furnitur rendah, atau di samping furnitur tinggi bila muat.
-    const furnTop = furnitureBox.max.y;
-    const spaceRight = maxX - furnitureBox.max.x;
-    const spaceLeft = furnitureBox.min.x - minX;
-    art.group.visible = true;
-    if (furnTop < 1.08) {
-      art.group.position.set(0, Math.max(1.6, furnTop + 0.78), 0);
-    } else if (spaceRight >= 1.0) {
-      art.group.position.set(furnitureBox.max.x + spaceRight / 2 - cx, 1.55, 0);
-    } else if (spaceLeft >= 1.6) {
-      art.group.position.set(furnitureBox.min.x - spaceLeft * 0.62 - cx, 1.6, 0);
-    } else {
-      art.group.visible = false;
-    }
-    if (art.group.visible && art.group.position.y + art.height / 2 > height - 0.15) {
-      art.group.visible = false;
-    }
+    windowUnit.group.position.set(winX, 0, 0);
 
     // Tanaman di sudut belakang kiri
     plant.group.position.set(minX + 0.42, 0, backZ + 0.42);
@@ -1860,7 +1754,6 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
   const dispose = () => {
     scene.remove(root);
     windowUnit.dispose();
-    art.dispose();
     plant.dispose();
     walls.forEach((w) => {
       w.mat.map.dispose();
@@ -1883,9 +1776,7 @@ export function createShowroom({ scene, anisotropy = 8, quality, onAssetLoaded }
       plaster.bumpMap,
       grassTex,
       rugTex,
-      artTex,
       leafTex,
-      viewTex,
       blobTex,
       backdropTex,
       skyTex,

@@ -7,7 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Maximize2, Minimize2 } from 'lucide-react';
-import { CUSHION_COLORS, FINISHES, getKamarLayout } from '../data/custom';
+import { CUSHION_COLORS, FINISHES, chairHeights, effectiveTableOpts, getKamarLayout } from '../data/custom';
 import {
   createRng,
   createShowroom,
@@ -16,12 +16,12 @@ import {
   hash2,
 } from './three/showroom';
 
-const SITTABLE_TYPES = new Set(['kursi', 'sofa', 'kamar', 'set_tamu', 'set_makan']);
+const SITTABLE_TYPES = new Set(['kursi', 'sofa', 'kamar', 'set_kamar', 'set_tamu', 'set_makan']);
 
 // Jenis furnitur yang wajarnya menempel ke dinding & yang cocok diberi karpet di showroom.
-const WALL_HUGGING_TYPES = new Set(['lemari', 'kitchen', 'buffet', 'cermin', 'kamar', 'sofa']);
+const WALL_HUGGING_TYPES = new Set(['lemari', 'kitchen', 'buffet', 'cermin', 'kamar', 'set_kamar', 'sofa']);
 const WALL_HUGGING_KINDS = new Set(['rak', 'kabinet', 'dipan_tingkat', 'tangga']);
-const RUG_TYPES = new Set(['sofa', 'set_tamu', 'set_makan', 'meja', 'kursi', 'kamar']);
+const RUG_TYPES = new Set(['sofa', 'set_tamu', 'set_makan', 'meja', 'kursi', 'kamar', 'set_kamar']);
 
 // Anisotropi tekstur diisi sesuai kemampuan GPU saat renderer dibuat.
 let TEX_ANISO = 8;
@@ -856,9 +856,8 @@ function makeMirrorUnit({ w = 0.72, h = 1.65, bentuk = 'Lengkung (Arch)', ukiran
 /* ================================================================== */
 /* KOMPONEN MODULAR FURNITUR 3D                                       */
 /* ================================================================== */
-function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
+function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, seatH = 0.45, opts = {}, mats }) {
   const g = new THREE.Group();
-  const seatH = 0.45;
   const seatThick = 0.044;
   const legH = seatH - seatThick;
   const postW = 0.044;
@@ -870,9 +869,8 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   const legGeo = isCarved
     ? new THREE.CylinderGeometry(postW * 0.54, postW * 0.34, legH, 14)
     : new THREE.CylinderGeometry(postW * 0.48, postW * 0.4, legH, 12);
+  // Kaki depan; kaki belakang menyatu dengan tiang sandaran (dibuat di bawah) seperti kursi jati asli.
   [
-    [-w / 2 + postW / 2, -d / 2 + postW / 2],
-    [w / 2 - postW / 2, -d / 2 + postW / 2],
     [-w / 2 + postW / 2, d / 2 - postW / 2],
     [w / 2 - postW / 2, d / 2 - postW / 2],
   ].forEach(([lx, lz]) => {
@@ -905,19 +903,22 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
 
   const cushionH = hasJok ? 0.075 : 0;
   if (hasJok) {
-    const cushion = new THREE.Mesh(rBox(w - 0.035, cushionH, d - 0.04, 0.032, 3), mats.cushion);
-    cushion.position.set(0, seatH + cushionH / 2 - 0.005, 0.01);
+    // jok di depan tiang sandaran (tidak menembus tiang)
+    const cushionD = d - postW - 0.03;
+    const cushion = new THREE.Mesh(rBox(w - 0.035, cushionH, cushionD, 0.032, 3), mats.cushion);
+    cushion.position.set(0, seatH + cushionH / 2 - 0.005, -d / 2 + postW + 0.005 + cushionD / 2);
     cushion.castShadow = true;
     cushion.receiveShadow = true;
     g.add(cushion);
   }
 
-  const backH = Math.max(0.28, h - seatH);
-  const postGeo = rBox(postW, backH, postW, 0.012);
+  // Tiang sandaran utuh dari lantai sampai puncak sandaran (sekaligus kaki belakang).
+  const postGeo = rBox(postW, h, postW, 0.012);
   [-1, 1].forEach((side) => {
     const post = new THREE.Mesh(postGeo, mats.wood);
-    post.position.set(side * (w / 2 - postW / 2), seatH + backH / 2, -d / 2 + postW / 2);
+    post.position.set(side * (w / 2 - postW / 2), h / 2, -d / 2 + postW / 2);
     post.castShadow = true;
+    post.receiveShadow = true;
     g.add(post);
   });
 
@@ -932,9 +933,17 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
     g.add(crest);
   }
 
+  // Palang bawah sandaran di atas dudukan; jeruji/panel terpasang utuh dari palang bawah ke palang atas.
+  const railBottomY = seatH + 0.06;
+  const lowerRail = new THREE.Mesh(rBox(w - postW * 2 + 0.01, 0.04, 0.036, 0.01), mats.wood);
+  lowerRail.position.set(0, railBottomY, -d / 2 + postW / 2);
+  lowerRail.castShadow = true;
+  g.add(lowerRail);
   const innerW = Math.max(0.15, w - 2 * postW - 0.02);
-  const innerH = Math.max(0.18, backH - 0.12);
-  const innerY = seatH + 0.07 + innerH / 2;
+  const innerBottom = railBottomY + 0.015;
+  const innerTop = h - 0.05;
+  const innerH = Math.max(0.12, innerTop - innerBottom);
+  const innerY = innerBottom + innerH / 2;
   if (sandaran === 'Jeruji') {
     const count = Math.max(3, Math.min(6, Math.round(w / 0.1)));
     const slatGeo = rBox(0.024, innerH, 0.022, 0.008);
@@ -979,12 +988,13 @@ function makeChairMesh({ w = 0.52, h = 0.96, d = 0.48, opts = {}, mats }) {
   return { mesh: g, seatSurfaceY: seatH + Math.max(0, cushionH - 0.008) };
 }
 
-function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, opts = {}, mats }) {
+function makeSofaMesh({ w = 1.75, h = 0.9, d = 0.78, seatH = 0.45, opts = {}, mats }) {
   const g = new THREE.Group();
-  const legH = 0.14;
   const frameThick = 0.15;
   const hasJok = opts.bantalan !== 'Tanpa Jok';
   const cushionH = hasJok ? 0.16 : 0;
+  // tinggi dudukan diatur lewat panjang kaki
+  const legH = Math.max(0.05, seatH - frameThick - cushionH);
   const seatSurfaceY = legH + frameThick + cushionH;
   const segments = opts.dudukan === '2 Dudukan' ? 2 : 3;
   const hasArmrest = opts.armrest !== false;
@@ -1728,9 +1738,16 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
   for (let i = 0; i < doors; i += 1) {
     const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
     const isMirror = Boolean(opts.cermin) && i === midIdx;
-    const isLeftHinge = i % 2 === 0;
-    const zOffset = isSliding && i % 2 === 1 ? 0.028 : 0.012;
+    // Pintu di separuh kiri berengsel di kiri, separuh kanan di kanan: dua pintu tidak pernah berayun
+    // di garis engsel yang sama, jadi tidak saling tembus saat sama-sama dibuka.
+    const isLeftHinge = i < doors / 2;
+    // Pintu geser: tiap pasang pintu bergantian di rel belakang & depan (pintu ganjil terakhir di rel ketiga),
+    // dengan jarak antar-rel lebih dari tebal pintu agar pintu & gagangnya bisa lewat tanpa tembus.
+    const track = doors % 2 === 1 && i === doors - 1 ? 2 : i % 2;
+    const zOffset = isSliding ? 0.012 + track * 0.034 : 0.012;
 
+    // Arah geser: pintu genap ke kanan, pintu ganjil ke kiri (berpasangan saling tumpang di rel berbeda).
+    const slideDir = i % 2 === 0 && i < doors - 1 ? 1 : -1;
     const buildDoorLeaf = (offsetX) => {
       const leafG = new THREE.Group();
       const door = new THREE.Mesh(
@@ -1747,13 +1764,24 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
         leafG.add(trim);
       }
 
-      const handle = new THREE.Mesh(rBox(0.016, 0.16, 0.024, 0.006), mats.gold);
-      handle.position.set(
-        offsetX + (isLeftHinge ? doorW * 0.34 : -doorW * 0.34),
-        0,
-        0.022,
-      );
-      leafG.add(handle);
+      if (isSliding) {
+        // Pintu geser memakai gagang tanam (ceruk) yang rata dengan muka pintu.
+        const pullX = offsetX + (slideDir > 0 ? -doorW * 0.36 : doorW * 0.36);
+        const pull = new THREE.Mesh(rBox(0.026, 0.2, 0.004, 0.002), mats.dark);
+        pull.position.set(pullX, 0, 0.0125);
+        leafG.add(pull);
+        const pullLip = new THREE.Mesh(rBox(0.008, 0.18, 0.003, 0.001), mats.gold);
+        pullLip.position.set(pullX, 0, 0.014);
+        leafG.add(pullLip);
+      } else {
+        const handle = new THREE.Mesh(rBox(0.016, 0.16, 0.024, 0.006), mats.gold);
+        handle.position.set(
+          offsetX + (isLeftHinge ? doorW * 0.34 : -doorW * 0.34),
+          0,
+          0.022,
+        );
+        leafG.add(handle);
+      }
       return leafG;
     };
 
@@ -1762,7 +1790,6 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
     if (isSliding) {
       const slideG = buildDoorLeaf(0);
       slideG.position.set(dx, doorCenterY, d / 2 + zOffset);
-      const slideDir = i < doors - 1 ? 1 : -1;
       registerInteractive(slideG, { kind: 'slideX', amount: slideDir * doorW * 0.85 });
       g.add(slideG);
     } else {
@@ -1773,7 +1800,8 @@ function makeWardrobeMesh({ w = 1.55, h = 2.05, d = 0.58, opts = {}, mats }) {
       hingeG.position.set(hingeX, doorCenterY, d / 2 + zOffset);
       registerInteractive(hingeG, {
         kind: 'hinge',
-        amount: isLeftHinge ? -Math.PI * 0.52 : Math.PI * 0.52,
+        // sedikit kurang dari 90 derajat agar ujung pintu tidak menembus pintu sebelahnya yang tertutup
+        amount: isLeftHinge ? -Math.PI * 0.47 : Math.PI * 0.47,
       });
       g.add(hingeG);
     }
@@ -1897,17 +1925,18 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 
   if (type === 'kursi') {
     const w = (Number(dims.w) || 54) / 100;
-    const h = (Number(dims.h) || 96) / 100;
+    // tinggi dudukan memanjangkan kaki; tinggi sandaran meninggikan sandaran di atas dudukan
+    const { sh, total } = chairHeights(dims);
     const d = 0.5;
-    const { mesh, seatSurfaceY } = makeChairMesh({ w, h, d, opts, mats });
+    const { mesh, seatSurfaceY } = makeChairMesh({ w, h: total / 100, d, seatH: sh / 100, opts, mats });
     group.add(mesh);
     sitSpot = { x: 0, z: -0.06, seatY: seatSurfaceY, rotY: 0 };
     standSpot = { x: w / 2 + 0.44, y: 0, z: 0.06, rotY: 0 };
   } else if (type === 'sofa') {
     const w = (Number(dims.w) || 175) / 100;
-    const h = (Number(dims.h) || 90) / 100;
+    const { sh, total } = chairHeights(dims, 90);
     const d = (Number(dims.d) || 78) / 100;
-    const { mesh, seatSurfaceY } = makeSofaMesh({ w, h, d, opts, mats });
+    const { mesh, seatSurfaceY } = makeSofaMesh({ w, h: total / 100, d, seatH: sh / 100, opts, mats });
     group.add(mesh);
     sitSpot = { x: 0, z: 0.04, seatY: seatSurfaceY, rotY: 0 };
     standSpot = { x: w / 2 + 0.48, y: 0, z: 0.12, rotY: 0 };
@@ -1915,7 +1944,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const w = (Number(dims.w) || 150) / 100;
     const h = (Number(dims.h) || 75) / 100;
     const d = (Number(dims.d) || 80) / 100;
-    group.add(makeTableMesh({ w, h, d, opts, mats }));
+    group.add(makeTableMesh({ w, h, d, opts: effectiveTableOpts(opts), mats }));
     standSpot = { x: w / 2 + 0.48, y: 0, z: 0.1, rotY: 0 };
   } else if (type === 'cermin') {
     const w = (Number(dims.w) || 72) / 100;
@@ -2025,7 +2054,7 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     const d = (Number(dims.d) || 58) / 100;
     group.add(makeWardrobeMesh({ w, h, d, opts, mats }));
     standSpot = { x: w / 2 + 0.48, y: 0, z: 0.15, rotY: 0 };
-  } else if (type === 'kamar') {
+  } else if (type === 'kamar' || type === 'set_kamar') {
     const { bw, headH, items, gap, totalWidth } = getKamarLayout(opts);
     const totalM = totalWidth / 100;
     const gapM = gap / 100;
@@ -2303,9 +2332,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     sitSpot = { x: firstPos.x, z: firstPos.z, seatY: firstSeatY, rotY: 0 };
     standSpot = { x: tblW / 2 + 0.85, y: 0, z: 0.48, rotY: 0 };
   } else if (type === 'kitchen') {
-    const w = (Number(dims.w) || 260) / 100;
-    const h = (Number(dims.h) || 225) / 100;
-    const d = (Number(dims.d) || 60) / 100;
+    const w = (Number(dims.w) || 360) / 100;
+    // Tanpa kabinet gantung, tinggi keseluruhan tidak dipakai: backsplash setinggi ±63 cm di atas meja.
+    const h = opts.kabinetAtas ? (Number(dims.h) || 225) / 100 : 1.5;
+    const d = (Number(dims.d) || 65) / 100;
     const baseH = 0.85;
     const upperH = 0.72;
     const isCarved = opts.gaya === 'Ukiran Jepara';
@@ -2319,6 +2349,12 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 
     const doors = Math.max(3, Math.min(7, Math.round(w / 0.52)));
     const doorW = (w - 0.06) / doors;
+    // Sayap L/U menutup ujung deret depan (sudut buta): pintu depan hanya di bentang di antara sayap.
+    const wingSides = opts.bentuk === 'Huruf U' ? [-1, 1] : opts.bentuk === 'Sudut (L)' ? [1] : [];
+    const frontX0 = -w / 2 + 0.03 + (wingSides.includes(-1) ? d : 0);
+    const frontX1 = w / 2 - 0.03 - (wingSides.includes(1) ? d : 0);
+    const frontDoors = Math.max(2, Math.round((frontX1 - frontX0) / 0.52));
+    const frontDoorW = (frontX1 - frontX0) / frontDoors;
 
     // Bodi kabinet bawah berongga (ada rak ambalan & sekat)
     const baseCab = makeHollowCabinet({
@@ -2346,10 +2382,10 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     group.add(faucet);
 
     // Pintu kabinet bawah (engsel di sisi depan agar 100% bebas tabrakan)
-    for (let i = 0; i < doors; i += 1) {
-      const dx = -w / 2 + 0.03 + (i + 0.5) * doorW;
-      const leafW = doorW - 0.016;
-      const isLeftHinge = i < Math.ceil(doors / 2);
+    for (let i = 0; i < frontDoors; i += 1) {
+      const dx = frontX0 + (i + 0.5) * frontDoorW;
+      const leafW = frontDoorW - 0.016;
+      const isLeftHinge = i < Math.ceil(frontDoors / 2);
       const hingeX = isLeftHinge ? dx - leafW / 2 : dx + leafW / 2;
       const offsetX = isLeftHinge ? leafW / 2 : -leafW / 2;
 
@@ -2436,22 +2472,43 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
 
     
 
-    if (opts.bentuk === 'Sudut (L)' || opts.bentuk === 'Huruf U') {
+    if (wingSides.length) {
       const wingL = Math.min(1.4, w * 0.48);
-      const sides = opts.bentuk === 'Huruf U' ? [-1, 1] : [1];
-      sides.forEach((side) => {
+      wingSides.forEach((side) => {
         const wx = side * (w / 2 - d / 2);
-        const wing = new THREE.Mesh(rBox(d, baseH - 0.04, wingL, 0.012), mats.wood);
+        // Kabinet sayap berongga, muka pintunya menghadap ke dalam dapur.
+        const wing = makeHollowCabinet({ w: wingL, h: baseH - 0.04, d, shelves: 1, dividers: 1, mats });
+        wing.rotation.y = -side * (Math.PI / 2);
         wing.position.set(wx, (baseH - 0.04) / 2, d / 2 + wingL / 2);
-        wing.castShadow = true;
         group.add(wing);
 
-        const wingDoor = new THREE.Mesh(
-          rBox(0.02, baseH - 0.14, wingL - 0.12, 0.006),
-          isCarved ? mats.carvedBorder : mats.dark,
-        );
-        wingDoor.position.set(wx - side * (d / 2 + 0.01), (baseH - 0.05) / 2, d / 2 + wingL / 2);
-        group.add(wingDoor);
+        // Pintu sayap: bisa diklik buka/tutup, berayun ke arah dalam dapur.
+        const wingDoors = Math.max(1, Math.round(wingL / 0.5));
+        const wingDoorW = (wingL - 0.04) / wingDoors;
+        const faceX = wx - side * (d / 2 + 0.022);
+        for (let i = 0; i < wingDoors; i += 1) {
+          const z0 = d / 2 + 0.02 + i * wingDoorW;
+          const leafW = wingDoorW - 0.016;
+          const hingeAtStart = i % 2 === 0;
+          const hingeG = new THREE.Group();
+          hingeG.position.set(faceX, (baseH - 0.05) / 2, hingeAtStart ? z0 + 0.008 : z0 + wingDoorW - 0.008);
+          const offsetZ = hingeAtStart ? leafW / 2 : -leafW / 2;
+          const leaf = new THREE.Mesh(
+            rBox(0.022, baseH - 0.12, leafW, 0.006),
+            isCarved ? mats.carvedPanel : isClassic ? mats.dark : mats.wood,
+          );
+          leaf.position.set(side * 0.011, 0, offsetZ);
+          leaf.castShadow = true;
+          hingeG.add(leaf);
+          const hdl = new THREE.Mesh(rBox(0.02, 0.015, 0.1, 0.005), mats.gold);
+          hdl.position.set(-side * 0.01, (baseH - 0.05) / 2 - 0.14, offsetZ);
+          hingeG.add(hdl);
+          registerInteractive(hingeG, {
+            kind: 'hinge',
+            amount: (hingeAtStart ? -side : side) * Math.PI * 0.46,
+          });
+          group.add(hingeG);
+        }
 
         const wingTopLen = Math.max(0.2, wingL - 0.01);
         const wingTop = new THREE.Mesh(rBox(d + 0.04, 0.046, wingTopLen, 0.012), mats.marble);
@@ -3903,6 +3960,9 @@ export default function Furniture3DPreview({
     const engine = engineRef.current;
     if (!engine) return;
 
+    // Simpan keadaan pintu/laci (terbuka/tertutup) sebelum furnitur dibangun ulang.
+    const prevType = engine.sceneInfo?.type;
+    const prevStates = (engine.interactives || []).map(({ kind, open, progress }) => ({ kind, open, progress }));
     clearGroup(engine.furnitureGroup, engine.sharedMatsSet);
     const { group, sitSpot, standSpot } = buildSceneContent({
       type,
@@ -3923,6 +3983,16 @@ export default function Furniture3DPreview({
     engine.furnitureGroup.traverse((obj) => {
       if (obj.userData?.interactive) list.push(obj.userData.interactive);
     });
+    // Ukuran/pilihan diubah pada jenis furnitur yang sama: pintu & laci yang tadinya terbuka tetap terbuka.
+    if (prevType === type && prevStates.length === list.length && list.every((it, i) => it.kind === prevStates[i].kind)) {
+      list.forEach((it, i) => {
+        it.open = prevStates[i].open;
+        it.progress = prevStates[i].progress;
+        if (it.kind === 'hinge') it.obj.rotation.y = it.baseRotY + it.amount * it.progress;
+        else if (it.kind === 'slideZ') it.obj.position.z = it.baseZ + it.amount * it.progress;
+        else if (it.kind === 'slideX') it.obj.position.x = it.baseX + it.amount * it.progress;
+      });
+    }
     engine.interactives = list;
     engine.spots = { sitSpot, standSpot };
     engine.sceneInfo = {

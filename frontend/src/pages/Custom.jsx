@@ -1,5 +1,5 @@
 import Furniture3DPreview from '../components/Furniture3DPreview';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -40,7 +40,6 @@ import {
   describeSpec,
   minDate,
 } from '../data/custom';
-import { useEffect } from 'react';
 
 // Kompres gambar referensi di browser agar ringan disimpan ke database Neon
 function compressImageToDataUrl(file, maxDim = 960, quality = 0.72) {
@@ -89,10 +88,70 @@ const Err = ({ e }) =>
   ) : null;
 
 // Lima langkah merancang, ditampilkan satu per satu.
+// Rel warna di tepi pratinjau: bulatan warna saja; namanya muncul selama kursor di atasnya
+// (fokus keyboard juga), atau sebentar setelah diketuk di layar sentuh, lalu hilang lagi.
+function ColorRail({ side, label, items, value, onPick }) {
+  const [peek, setPeek] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hide = (key) => setPeek((p) => (p === key ? null : p));
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={`absolute top-[45%] z-10 flex -translate-y-1/2 flex-col gap-1.5 sm:top-1/2 sm:gap-2 ${side === 'right' ? 'right-3 items-end sm:right-4' : 'left-3 items-start sm:left-4'}`}
+    >
+      {items.map((it) => {
+        const active = value === it.key;
+        const open = peek === it.key;
+        return (
+          <button
+            key={it.key}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={it.label}
+            onClick={(e) => {
+              onPick(it.key);
+              if (e.nativeEvent.pointerType && e.nativeEvent.pointerType !== 'mouse') {
+                setPeek(it.key);
+                clearTimeout(timer.current);
+                timer.current = setTimeout(() => hide(it.key), 1200);
+              }
+            }}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && setPeek(it.key)}
+            onPointerLeave={(e) => e.pointerType === 'mouse' && hide(it.key)}
+            onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPeek(it.key)}
+            onBlur={() => hide(it.key)}
+            // Saat tertutup hanya bulatan warna di atas latar tembus pandang; latar putih baru muncul
+            // saat nama warna ditampilkan (agar teksnya terbaca).
+            className={`flex h-8 items-center overflow-hidden rounded-full border p-[3px] transition-[max-width,background-color,border-color] duration-300 ease-out motion-reduce:transition-none sm:h-9 ${
+              side === 'right' ? 'flex-row-reverse' : ''
+            } ${open ? 'bg-white/85 backdrop-blur-sm' : 'bg-transparent'} ${
+              active ? 'border-[#1B130D]/80' : open ? 'border-[#1B130D]/15' : 'border-transparent'
+            }`}
+            style={{ maxWidth: open ? 200 : 40 }}
+          >
+            <span
+              className="h-6 w-6 shrink-0 rounded-full border border-white/70 shadow-[0_2px_6px_rgba(27,19,13,0.28)] sm:h-7 sm:w-7"
+              style={{ background: it.swatch }}
+            />
+            <span
+              className={`whitespace-nowrap px-2.5 text-[12.5px] font-medium text-[#1B130D] transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0'}`}
+            >
+              {it.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const STEPS = [
   { short: 'Jenis Furnitur', label: 'Jenis furnitur', title: 'Pilih jenis furnitur' },
-  { short: 'Warna & Ukuran', label: 'Warna & ukuran', title: 'Warna & ukuran' },
-  { short: 'Detail Desain', label: 'Detail desain', title: 'Detail desain' },
+  { short: 'Ukuran & Desain', label: 'Ukuran & desain', title: 'Ukuran & desain' },
+  { short: 'Catatan & Harga', label: 'Catatan & harga', title: 'Catatan & simulasi harga' },
   { short: 'Pesanan', label: 'Data pesanan', title: 'Data pemesanan & pengiriman' },
 ];
 // Alat di ujung meteran langkah: pilih jenis, ukur, gambar detail, isi data pesanan.
@@ -115,6 +174,7 @@ const TYPE_GROUPS = [
   { name: 'Paket Set', short: 'Paket Set', items: [
     { type: 'set_tamu', label: 'Ruang Tamu Set' },
     { type: 'set_makan', label: 'Meja Makan Set' },
+    { type: 'set_kamar', label: 'Kamar Set' },
   ] },
   { name: 'Custom', short: 'Custom', items: [
     { type: 'kitchen', label: 'Kitchen Set' },
@@ -206,6 +266,7 @@ const CATEGORY_MAP = {
   set_makan: 'Meja Makan',
   lemari: 'Lemari Pakaian',
   kamar: 'Tempat Tidur',
+  set_kamar: 'Tempat Tidur',
   buffet: 'Bufet TV',
   kitchen: 'Kitchen Set',
   cermin: 'Cermin / Hiasan',
@@ -460,7 +521,8 @@ export default function Custom() {
         nama_produk: spec.title || t.name,
         jenis_pesanan: estInput.jenis_pesanan,
         bahan_kayu: estInput.bahan_kayu,
-        dimensi: spec.size || '200 x 100 cm',
+        // keterangan dalam kurung (mis. tinggi dudukan) tidak dikirim ke model prediksi, hanya ukurannya
+        dimensi: (spec.size || '').replace(/\s*\([^)]*\)/g, '').trim() || '200 x 100 cm',
         sistem_konstruksi: estInput.sistem_konstruksi,
         penempatan_ruangan: estInput.penempatan_ruangan,
         lokasi_pengiriman: estInput.lokasi_pengiriman,
@@ -544,7 +606,7 @@ export default function Custom() {
   // Validasi gagal saat kirim: buka langkah tempat isian yang salah.
   const onInvalid = (errs) => {
     const keys = Object.keys(errs);
-    if (keys.length === 1 && keys[0] === 'note') goStep(2);
+    if (keys.length > 0 && keys.every((k) => k === 'note' || k === 'quantity')) goStep(2);
     else goStep(3);
     toast.error('Periksa kembali isian yang ditandai merah.');
   };
@@ -555,7 +617,11 @@ export default function Custom() {
   };
 
   const swatchOpts = t.opts.filter((o) => o.kind === 'swatch' && (!o.showIf || o.showIf(opts)));
-  const designOpts = t.opts.filter((o) => o.kind !== 'swatch' && (!o.showIf || o.showIf(opts)));
+  const designOpts = t.opts.filter((o) => o.kind !== 'swatch' && o.section !== 'ukuran' && (!o.showIf || o.showIf(opts)));
+  // Slider ukuran yang punya syarat (elemen ke-6, mis. tinggi kitchen set hanya bila ada kabinet atas).
+  const visibleDims = t.dims.filter(([, , , , , showIf]) => !showIf || showIf(opts));
+  // Pilihan ukuran berupa pilihan tetap (mis. ukuran kasur) tampil di bagian Ukuran bersama slider.
+  const sizeOpts = t.opts.filter((o) => o.section === 'ukuran' && (!o.showIf || o.showIf(opts)));
   const estimatePred = estimateResult ? estimateResult.prediction || estimateResult : null;
 
   const chip = (active) =>
@@ -645,68 +711,32 @@ export default function Custom() {
       case 1:
         return (
           <div className="space-y-6">
-            <div>
-              <p className="mb-3 text-sm font-semibold text-[#1B130D]">Warna pelitur kayu jati</p>
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-3">
-                {FINISHES.map((f) => {
-                  const active = finish === f.key;
-                  return (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setFinish(f.key)}
-                      aria-pressed={active}
-                      className={`group overflow-hidden border text-left transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgba(27,19,13,0.55)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none ${
-                        active ? 'border-[#1B130D] ring-1 ring-[#1B130D]' : 'border-[#1B130D]/15 hover:border-[#1B130D]/45'
-                      }`}
-                    >
-                      <span
-                        className="relative block h-14 transition-transform duration-500 ease-out group-hover:scale-110 motion-reduce:transform-none"
-                        style={{
-                          background: `repeating-linear-gradient(100deg, ${f.color} 0 9px, ${f.grain} 9px 11px, ${f.color} 11px 22px)`,
-                        }}
-                      >
-                        {active && (
-                          <Check size={16} className={`absolute right-1.5 top-1.5 ${f.key === 'putih' ? 'text-[#1B130D]' : 'text-white'}`} />
-                        )}
-                      </span>
-                      <span className="block bg-white px-2 py-1.5 text-xs font-medium text-[#1B130D]">{f.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-
-            {swatchOpts.map((o) => (
+            {(visibleDims.length > 0 || sizeOpts.length > 0) && (
+            <div className="space-y-5 border-t border-[#1B130D]/10 pt-6 first:border-t-0 first:pt-0">
+              <p className="text-sm font-semibold text-[#1B130D]">Ukuran (cm)</p>
+            {sizeOpts.map((o) => (
               <div key={o.key}>
-                <p className="mb-2 text-sm font-semibold text-[#1B130D]">{o.label}</p>
+                <p className="mb-2 text-sm font-medium text-[#1B130D]">{o.label}</p>
                 <div className="flex flex-wrap gap-2">
-                  {o.choices.map((sw) => {
-                    const active = opts[o.key] === sw.key;
-                    return (
-                      <button
-                        key={sw.key}
-                        type="button"
-                        onClick={() => {
-                          setActivePreset('');
-                          setOpts((prev) => ({ ...prev, [o.key]: sw.key }));
-                        }}
-                        aria-pressed={active}
-                        className={`${chip(active)} inline-flex items-center gap-2`}
-                      >
-                        <span className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: sw.hex }} />
-                        {sw.label}
-                      </button>
-                    );
-                  })}
+                  {o.choices.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={opts[o.key] === c}
+                      onClick={() => {
+                        setActivePreset('');
+                        setOpts((prev) => ({ ...prev, [o.key]: c }));
+                      }}
+                      className={chip(opts[o.key] === c)}
+                    >
+                      {c}
+                      {o.suffix ?? ''}
+                    </button>
+                  ))}
                 </div>
               </div>
             ))}
-
-            <div className="space-y-5 border-t border-[#1B130D]/10 pt-6">
-              <p className="text-sm font-semibold text-[#1B130D]">Ukuran (cm)</p>
-            {t.dims.map(([k, label, min, max]) => (
+            {visibleDims.map(([k, label, min, max]) => (
               <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[110px_1fr_auto] lg:grid-cols-[1fr_auto]">
                 <label htmlFor={`d-${k}`} className="text-sm font-medium text-[#1B130D]">
                   {label}
@@ -744,12 +774,11 @@ export default function Custom() {
               </div>
             ))}
             </div>
-          </div>
-        );
+            )}
 
-      case 2:
-        return (
-          <div className="space-y-5">
+            {designOpts.length > 0 && (
+              <div className="space-y-5 border-t border-[#1B130D]/10 pt-6 first:border-t-0 first:pt-0">
+                <p className="text-sm font-semibold text-[#1B130D]">Detail desain</p>
             {designOpts.map((o) => {
               if (o.kind === 'text') {
                 return (
@@ -838,9 +867,16 @@ export default function Custom() {
                 </div>
               );
             })}
+              </div>
+            )}
+          </div>
+        );
 
+      case 2:
+        return (
+          <div className="space-y-5">
             {!isOwner && (
-              <div className="space-y-4 border-t border-[#1B130D]/10 pt-5">
+              <div className="space-y-4">
                 <div>
                   <Label htmlFor="note">Catatan tambahan (opsional)</Label>
                   <textarea
@@ -887,109 +923,11 @@ export default function Custom() {
                 </div>
               </div>
             )}
-          </div>
-        );
-
-      default:
-        if (isOwner) {
-          return (
-            <div className="bg-espresso p-5 text-cream">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light">
-                <Crown size={14} className="text-gold" /> Mode pratinjau owner
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-cream/80">
-                Akun owner dapat menguji pilihan jenis, warna, ukuran, dan desain, tetapi tidak dapat mengajukan pesanan custom.
-              </p>
-              <Link to="/admin" className="btn-gold mt-4 inline-flex text-sm">
-                <Crown size={15} /> Kelola pesanan di Dashboard Owner
-              </Link>
-            </div>
-          );
-        }
-        return (
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="name">Nama lengkap</Label>
-                <input id="name" className="field" placeholder="Nama kamu" autoComplete="name" {...register('name')} />
-                {user?.email && (
-                  <p className="mt-1 text-xs text-muted">
-                    Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke Pesanan Saya).
-                  </p>
-                )}
-                <Err e={errors.name} />
-              </div>
-              <div>
-                <Label htmlFor="phone">Nomor WhatsApp</Label>
-                <input id="phone" type="tel" inputMode="tel" className="field" placeholder="Contoh: 081234567890" autoComplete="tel" {...register('phone')} />
-                <Err e={errors.phone} />
-              </div>
-            </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label htmlFor="address" className="text-[15px] font-medium text-bark">
-                  Kota &amp; alamat pengiriman
-                </label>
-                <button
-                  type="button"
-                  onClick={handleGetLocation}
-                  disabled={locating || submitting}
-                  className="inline-flex items-center gap-1 border border-[#1B130D]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#6E3F22] transition hover:border-[#6E3F22] disabled:opacity-60"
-                >
-                  {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
-                  {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai lokasi GPS'}
-                </button>
-              </div>
-              <textarea id="address" rows={2} className="field" placeholder="Contoh: Jl. Sudirman No. 12, Palembang" {...register('address')} />
-              {coords && (
-                <div className="mt-2 flex items-center justify-between gap-2 border border-sage/30 bg-sage/10 px-3 py-1.5 text-xs text-espresso">
-                  <a
-                    href={`https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-teak underline"
-                  >
-                    <MapPin size={13} /> Titik GPS tersimpan ({coords.latitude}, {coords.longitude})
-                  </a>
-                  <button type="button" onClick={() => setCoords(null)} aria-label="Hapus titik GPS" className="rounded p-0.5 text-muted hover:text-red-600">
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-              <Err e={errors.address} />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="quantity">Jumlah unit</Label>
-                <input id="quantity" type="number" min={1} className="field" {...register('quantity')} />
-                <Err e={errors.quantity} />
-              </div>
-              <div>
-                <Label htmlFor="payment">Pembayaran</Label>
-                <select id="payment" className="field" {...register('payment')}>
-                  <option value="Tunai">Tunai / M-Banking</option>
-                  <option value="Tabung">Sistem Tabung</option>
-                </select>
-              </div>
-            </div>
-            {watch('payment') === 'Tabung' && (
-              <div className="border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-                <p className="font-semibold">Ketentuan Sistem Tabung:</p>
-                <ul className="mt-1 list-disc space-y-1 pl-4">
-                  <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
-                  <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
-                  <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
-                </ul>
-              </div>
-            )}
-
-            <div>
-              <Label htmlFor="needBy">Dibutuhkan sebelum (opsional)</Label>
-              <input id="needBy" type="date" min={minDate()} className="field" {...register('needBy')} />
-              <Err e={errors.needBy} />
-              <p className="mt-1.5 text-xs text-muted">Estimasi pengerjaan ±2 bulan. Pesanan mendadak (1 minggu / 1 bulan) belum dapat diterima.</p>
+              <Label htmlFor="quantity">Jumlah unit</Label>
+              <input id="quantity" type="number" min={1} className="field max-w-[10rem]" {...register('quantity')} />
+              <Err e={errors.quantity} />
             </div>
 
             {/* Simulasi estimasi harga & lama produksi */}
@@ -1064,6 +1002,106 @@ export default function Custom() {
                   </p>
                 </div>
               )}
+            </div>
+
+          </div>
+        );
+
+      default:
+        if (isOwner) {
+          return (
+            <div className="bg-espresso p-5 text-cream">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light">
+                <Crown size={14} className="text-gold" /> Mode pratinjau owner
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-cream/80">
+                Akun owner dapat menguji pilihan jenis, warna, ukuran, dan desain, tetapi tidak dapat mengajukan pesanan custom.
+              </p>
+              <Link to="/admin" className="btn-gold mt-4 inline-flex text-sm">
+                <Crown size={15} /> Kelola pesanan di Dashboard Owner
+              </Link>
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="name">Nama lengkap</Label>
+                <input id="name" className="field" placeholder="Nama kamu" autoComplete="name" {...register('name')} />
+                {user?.email && (
+                  <p className="mt-1 text-xs text-muted">
+                    Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke Pesanan Saya).
+                  </p>
+                )}
+                <Err e={errors.name} />
+              </div>
+              <div>
+                <Label htmlFor="phone">Nomor WhatsApp</Label>
+                <input id="phone" type="tel" inputMode="tel" className="field" placeholder="Contoh: 081234567890" autoComplete="tel" {...register('phone')} />
+                <Err e={errors.phone} />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="address" className="text-[15px] font-medium text-bark">
+                  Kota &amp; alamat pengiriman
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGetLocation}
+                  disabled={locating || submitting}
+                  className="inline-flex items-center gap-1 border border-[#1B130D]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#6E3F22] transition hover:border-[#6E3F22] disabled:opacity-60"
+                >
+                  {locating ? <LogoLoader size={13} /> : <MapPin size={13} />}
+                  {locating ? 'Mencari GPS...' : coords ? 'Perbarui GPS' : 'Tandai lokasi GPS'}
+                </button>
+              </div>
+              <textarea id="address" rows={2} className="field" placeholder="Contoh: Jl. Sudirman No. 12, Palembang" {...register('address')} />
+              {coords && (
+                <div className="mt-2 flex items-center justify-between gap-2 border border-sage/30 bg-sage/10 px-3 py-1.5 text-xs text-espresso">
+                  <a
+                    href={`https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-teak underline"
+                  >
+                    <MapPin size={13} /> Titik GPS tersimpan ({coords.latitude}, {coords.longitude})
+                  </a>
+                  <button type="button" onClick={() => setCoords(null)} aria-label="Hapus titik GPS" className="rounded p-0.5 text-muted hover:text-red-600">
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+              <Err e={errors.address} />
+            </div>
+
+            <div>
+              <div>
+                <Label htmlFor="payment">Pembayaran</Label>
+                <select id="payment" className="field" {...register('payment')}>
+                  <option value="Tunai">Tunai / M-Banking</option>
+                  <option value="Tabung">Sistem Tabung</option>
+                </select>
+              </div>
+            </div>
+            {watch('payment') === 'Tabung' && (
+              <div className="border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                <p className="font-semibold">Ketentuan Sistem Tabung:</p>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
+                  <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
+                  <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
+                </ul>
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="needBy">Dibutuhkan sebelum (opsional)</Label>
+              <input id="needBy" type="date" min={minDate()} className="field" {...register('needBy')} />
+              <Err e={errors.needBy} />
+              <p className="mt-1.5 text-xs text-muted">Estimasi pengerjaan ±2 bulan. Pesanan mendadak (1 minggu / 1 bulan) belum dapat diterima.</p>
             </div>
 
             <div>
@@ -1185,6 +1223,36 @@ export default function Custom() {
               toolBtn(view === 'inside', () => setView('inside'), 'Tata dalam', { role: 'tab', 'aria-selected': view === 'inside' }, 'lk-view-pill')}
           </div>
         )}
+
+        {/* Warna langsung di pratinjau: pelitur kayu di kanan, kain di kiri. Nama warna muncul hanya saat
+            kursor di atasnya (atau sebentar setelah diketuk di HP). */}
+        {!isSketchOnly && (
+          <ColorRail
+            side="right"
+            label="Warna pelitur kayu jati"
+            value={finish}
+            onPick={setFinish}
+            items={FINISHES.map((f) => ({
+              key: f.key,
+              label: f.label,
+              swatch: `repeating-linear-gradient(100deg, ${f.color} 0 5px, ${f.grain} 5px 6px, ${f.color} 6px 11px)`,
+            }))}
+          />
+        )}
+        {!isSketchOnly &&
+          swatchOpts.map((o) => (
+            <ColorRail
+              key={o.key}
+              side="left"
+              label={o.label}
+              value={opts[o.key]}
+              onPick={(k) => {
+                setActivePreset('');
+                setOpts((prev) => ({ ...prev, [o.key]: k }));
+              }}
+              items={o.choices.map((sw) => ({ key: sw.key, label: sw.label, swatch: sw.hex }))}
+            />
+          ))}
 
         {/* Bawah: orang pembanding + tingginya (berlaku untuk 2D & 3D) */}
         {!isSketchOnly && (

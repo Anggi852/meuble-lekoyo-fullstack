@@ -1,6 +1,6 @@
 import { createContext, useContext, useId } from 'react';
 import { motion } from 'framer-motion';
-import { CUSHION_COLORS, FINISHES, getKamarLayout } from '../data/custom';
+import { CUSHION_COLORS, FINISHES, chairHeights, effectiveTableOpts, getKamarLayout } from '../data/custom';
 
 const CX = 210;
 const FLOOR = 246;
@@ -229,7 +229,8 @@ function CarvedCabrioleLeg({ x, y, w, h, flip = false, fill, dark, light }) {
   );
 }
 
-function Meja({ dims, o, c, sheen, view, showScale, pid }) {
+function Meja({ dims, o: rawOpts, c, sheen, view, showScale, pid }) {
+  const o = effectiveTableOpts(rawOpts);
   const { w = 150, d = 80, h = 75 } = dims;
   const isSide = view === 'side';
   const versi = o.versi || 'Meja Belajar / Kerja';
@@ -634,9 +635,10 @@ function Meja({ dims, o, c, sheen, view, showScale, pid }) {
 /* 2. KURSI (Tampak Depan & Tampak Samping)                            */
 /* ================================================================== */
 function Kursi({ dims, o, c, sheen, view, showScale, pid }) {
-  const { w = 52, h = 96 } = dims;
+  const { w = 52 } = dims;
+  // tinggi dudukan (kaki) & tinggi sandaran diatur terpisah; h = tinggi total
+  const { sh: seatH, total: h } = chairHeights(dims);
   const d = 50;
-  const seatH = 45;
   const isSide = view === 'side';
   const span = isSide ? d : w;
   const s = Math.min(240 / span, 158 / h, 2.4);
@@ -1237,7 +1239,9 @@ function Kamar({ o, c, view, showScale, pid }) {
 /* 6. KITCHEN SET (Tampak Depan & Tampak Samping)                      */
 /* ================================================================== */
 function Kitchen({ dims, o, c, sheen, view, showScale, pid }) {
-  const { w = 260, h = 225, d = 60 } = dims;
+  const { w = 360, d = 65 } = dims;
+  // tanpa kabinet gantung, tinggi keseluruhan tidak dipakai (gambar dibuat setinggi meja + backsplash)
+  const h = o.kabinetAtas ? dims.h || 225 : 150;
   const isSide = view === 'side';
   const span = isSide ? d + (o.minibar ? 45 : 0) : w;
   const s = Math.min(270 / span, 172 / h, 1.32);
@@ -2626,12 +2630,12 @@ export default function FurniturePreview({
       {type === 'sofa' && (
         <Kursi
           {...common}
-          dims={{ w: dims.w || 175, h: dims.h || 90 }}
+          dims={{ w: dims.w || 175, sh: chairHeights(dims, 90).sh, bh: chairHeights(dims, 90).bh }}
           o={{ ...opts, sandaran: 'Panel Solid', bantalan: 'Pakai Jok' }}
         />
       )}
       {type === 'lemari' && <Lemari {...common} />}
-      {type === 'kamar' && <Kamar {...common} />}
+      {(type === 'kamar' || type === 'set_kamar') && <Kamar {...common} />}
       {type === 'mimbar' && <MimbarReplica {...common} />}
       {type === 'set_tamu' && <SetTamu2D o={opts} c={c} sheen={sheen} view={view} showScale={showScale} pid={pid} />}
       {type === 'set_makan' && <SetMakan2D o={opts} c={c} sheen={sheen} view={view} showScale={showScale} pid={pid} />}
