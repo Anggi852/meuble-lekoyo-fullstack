@@ -113,7 +113,6 @@ const shortDate = (v) => {
 // Alat di ujung meteran sesuai tahap yang sedang berjalan.
 const STEP_TOOL = {
   'Cek harga': { icon: Pencil, motion: 'pencil' },
-  Lunas: { icon: Wallet },
   Dikerjakan: { icon: Hammer, motion: 'hammer' },
   Dikirim: { icon: Truck },
   Selesai: { icon: Check },
@@ -128,7 +127,9 @@ export function OrderStepper({ steps, current }) {
   const last = steps.length - 1;
   const items = steps.map((s, i) => {
     const reached = current >= 0 && (current > last || i <= current);
-    return { label: s.label, ...(STEP_TOOL[s.label] || {}), sub: reached && s.date ? shortDate(s.date) : '' };
+    // Barang stok: dompet selama menunggu pelunasan, kotak saat sudah lunas & disiapkan.
+    const tool = s.label === 'Diproses' ? { icon: s.paid ? Package : Wallet } : STEP_TOOL[s.label] || {};
+    return { label: s.label, ...tool, sub: reached && s.date ? shortDate(s.date) : '' };
   });
   return <WoodRuler items={items} current={current} ariaLabel="Tahap pesanan" />;
 }

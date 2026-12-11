@@ -18,7 +18,7 @@ export const lastVerifiedDate = (paySummary) => {
 /**
  * Tahap pesanan. `current` = tahap yang sedang berjalan; semua sebelum itu sudah selesai.
  * current = steps.length berarti semua selesai; -1 berarti dibatalkan.
- * Barang stok siap: Masuk → Cek harga → Lunas → Dikirim → Selesai.
+ * Barang stok siap: Masuk → Cek harga → Diproses → Dikirim → Selesai (lunas sudah ditandai cap di foto).
  * Custom / pre-order: Masuk → Cek harga → Dikerjakan → Dikirim → Selesai.
  */
 export function buildSteps({ order, displayStatus, isLocked, paySummary, readyStock }) {
@@ -26,7 +26,7 @@ export function buildSteps({ order, displayStatus, isLocked, paySummary, readySt
     { label: 'Masuk', date: order.createdAt || null },
     { label: 'Cek harga', date: isLocked ? order.priceAgreedAt || null : null },
     readyStock
-      ? { label: 'Lunas', date: paySummary.isPaidOff ? lastVerifiedDate(paySummary) : null }
+      ? { label: 'Diproses', date: paySummary.isPaidOff ? lastVerifiedDate(paySummary) : null, paid: paySummary.isPaidOff }
       : { label: 'Dikerjakan', date: null },
     { label: 'Dikirim', date: null },
     { label: 'Selesai', date: null },
@@ -36,7 +36,7 @@ export function buildSteps({ order, displayStatus, isLocked, paySummary, readySt
   else if (displayStatus === 'Selesai') current = steps.length;
   else if (displayStatus === 'Dikirim') current = 3;
   else if (!isLocked) current = 1;
-  else if (readyStock) current = paySummary.isPaidOff ? 3 : 2;
+  // Penanda berhenti di Diproses / Dikerjakan sampai owner benar-benar mengubah status ke Dikirim.
   else current = 2;
   return { steps, current };
 }
