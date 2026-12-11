@@ -482,28 +482,28 @@ export const TYPES = {
     presets: [
       {
         name: 'Meja Kasir / Bar Kafe',
-        dims: { w: 200, d: 68, h: 108 },
-        opts: { jenisBebas: 'Meja Kasir / Bar Kafe', gaya: 'Minimalis Modern' },
+        dims: { w: 200, d: 50, h: 120 },
+        opts: { jenisBebas: 'Meja Kasir / Bar Kafe' },
       },
       {
         name: 'Gazebo Taman Jati',
-        dims: { w: 260, d: 260, h: 280 },
-        opts: { jenisBebas: 'Gazebo Taman Kayu Jati', gaya: 'Ukiran Jepara' },
+        dims: { w: 320, d: 320, h: 320 },
+        opts: { jenisBebas: 'Gazebo Taman Kayu Jati' },
       },
       {
         name: 'Rak Buku / Display Tinggi',
         dims: { w: 140, d: 42, h: 205 },
-        opts: { jenisBebas: 'Rak Buku & Display Jati', gaya: 'Minimalis Modern' },
+        opts: { jenisBebas: 'Rak Buku & Display Jati' },
       },
       {
         name: 'Dipan Tingkat Jati',
-        dims: { w: 205, d: 105, h: 185 },
-        opts: { jenisBebas: 'Dipan Tingkat / Ranjang Susun Jati', gaya: 'Minimalis Modern' },
+        dims: { w: 205, d: 120, h: 210 },
+        opts: { jenisBebas: 'Dipan Tingkat / Ranjang Susun Jati' },
       },
       {
         name: 'Tangga & Railing Jati',
-        dims: { w: 240, d: 100, h: 220 },
-        opts: { jenisBebas: 'Tangga & Railing Kayu Jati', gaya: 'Klasik Profil' },
+        dims: { w: 200, d: 120, h: 160 },
+        opts: { jenisBebas: 'Tangga & Railing Kayu Jati' },
       },
     ],
     opts: [
@@ -514,7 +514,6 @@ export const TYPES = {
         placeholder: 'Contoh: Gazebo 2x2m, Meja Kasir Kafe, Rak Buku, Dipan Tingkat, Tangga Jati...',
         def: 'Meja Kasir / Bar Kafe',
       },
-      { key: 'gaya', label: 'Gaya Pengerjaan', kind: 'choice', choices: ['Minimalis Modern', 'Klasik Profil', 'Ukiran Jepara'], def: 'Minimalis Modern' },
     ],
   },
   sketsa: {
@@ -570,10 +569,63 @@ export const chairHeights = (dims = {}, defaultTotal = 96) => {
   return { sh, bh, total: sh + bh };
 };
 
-export const defaultsFor = (type) => ({
-  dims: Object.fromEntries((TYPES[type]?.dims || []).map(([k, , , , def]) => [k, def])),
-  opts: Object.fromEntries((TYPES[type]?.opts || []).map((o) => [o.key, o.def])),
-});
+// Gazebo (permintaan bebas berisi gazebo/saung/pendopo/bale) punya batas ukuran sendiri:
+// panjang & lebar minimal 3 m, tinggi total (lantai sampai puncak atap) 2,8–4,5 m.
+const GAZEBO_DIMS = [
+  ['w', 'Panjang', 300, 600, 320],
+  ['d', 'Lebar', 300, 600, 320],
+  ['h', 'Tinggi Total', 280, 450, 320],
+];
+const RAK_BUKU_DIMS = [
+  ['w', 'Panjang', 45, 300, 140],
+  ['d', 'Kedalaman', 35, 70, 42],
+  ['h', 'Tinggi', 200, 250, 205],
+];
+const KASIR_DIMS = [
+  ['w', 'Panjang', 100, 450, 200],
+  ['d', 'Kedalaman', 35, 50, 50],
+  ['h', 'Tinggi', 120, 135, 120],
+];
+const DIPAN_TINGKAT_DIMS = [
+  ['w', 'Panjang', 150, 220, 205],
+  ['d', 'Kedalaman', 120, 150, 120],
+  ['h', 'Tinggi', 200, 250, 210],
+];
+const TANGGA_DIMS = [
+  ['w', 'Panjang', 150, 220, 200],
+  ['d', 'Lebar', 100, 150, 120],
+  ['h', 'Tinggi', 130, 200, 160],
+];
+export const isGazeboRequest = (opts) => /(gazebo|saung|pendopo|bale)/i.test(String(opts?.jenisBebas || ''));
+// Daftar slider ukuran yang berlaku untuk jenis & pilihan saat ini.
+const isDipanTingkatRequest = (opts) => /(tingkat|susun|bunk|ranjang\s?anak)/i.test(String(opts?.jenisBebas || ''));
+const isTanggaRequest = (opts) => /(tangga|railing|undak)/i.test(String(opts?.jenisBebas || ''));
+const isKasirRequest = (opts) => /(kasir|bar|kafe|cafe|kopi|resepsionis|counter|resepsi)/i.test(String(opts?.jenisBebas || ''));
+const isRakBukuRequest = (opts) => /(rak buku|buku|display|perpustakaan)/i.test(String(opts?.jenisBebas || ''));
+export const dimsFor = (type, opts) => {
+  if (type === 'lainnya' && isGazeboRequest(opts)) return GAZEBO_DIMS;
+  if (type === 'lainnya' && isDipanTingkatRequest(opts)) return DIPAN_TINGKAT_DIMS;
+  if (type === 'lainnya' && isRakBukuRequest(opts)) return RAK_BUKU_DIMS;
+  if (type === 'lainnya' && isKasirRequest(opts)) return KASIR_DIMS;
+  if (type === 'lainnya' && isTanggaRequest(opts)) return TANGGA_DIMS;
+  return TYPES[type]?.dims || [];
+};
+// Sesuaikan ukuran ke batas slider yang berlaku (mis. setelah permintaan berubah jadi gazebo).
+export const clampDims = (ranges, dims) => {
+  const next = { ...dims };
+  ranges.forEach(([k, , min, max, def]) => {
+    const v = Number(next[k]);
+    next[k] = Number.isFinite(v) && next[k] !== '' ? Math.min(max, Math.max(min, v)) : def;
+  });
+  return next;
+};
+
+export const defaultsFor = (type) => {
+  const opts = Object.fromEntries((TYPES[type]?.opts || []).map((o) => [o.key, o.def]));
+  const dims = Object.fromEntries((TYPES[type]?.dims || []).map(([k, , , , def]) => [k, def]));
+  // Ukuran awal ikut batas khusus permintaan bawaan (mis. Meja Kasir pada Bebas Request).
+  return { dims: type === 'lainnya' ? clampDims(dimsFor(type, opts), dims) : dims, opts };
+};
 
 export function getKamarLayout(opts) {
   const bw = Number(opts?.kasur || 160);

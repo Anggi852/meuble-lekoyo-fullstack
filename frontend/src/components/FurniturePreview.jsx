@@ -1768,92 +1768,118 @@ function MimbarReplica({ dims, o, c, sheen, view, showScale, pid }) {
 
 // 9B. REPLIKA GAZEBO TAMAN JATI (4 Tiang Soko, Atap Joglo/Limasan, Pagar, Tangga, & Orang Santai)
 function GazeboReplica({ dims, o, c, view, showScale, pid }) {
-  const { w = 260, d = 260, h = 280 } = dims;
+  // Sama dengan model 3D: umpak batu, lantai panggung 45 cm, tiang sudut, pagar di belakang & samping,
+  // tangga di depan, lis atap, dan atap limasan dua susun bermustaka emas.
+  const { w = 320, d = 320, h = 320 } = dims;
   const isSide = view === 'side';
   const span = isSide ? d : w;
-  const s = Math.min(255 / span, 178 / h, 0.92);
+  const ovhRatio = 0.18; // emper atap di tiap sisi (bagian dari lebar)
+  const s = Math.min(250 / (span * (1 + ovhRatio * 2)), 172 / h, 0.92);
   const W = span * s;
   const H = h * s;
   const x0 = CX - W / 2;
   const top = FLOOR - H;
-  const roofH = H * 0.34;
-  const eaveY = top + roofH;
-  const deckY = FLOOR - Math.min(26 * s, H * 0.16);
-  const railY = deckY - Math.min(38 * s, (deckY - eaveY) * 0.45);
-  const postW = Math.max(4, Math.min(11 * s, W * 0.16));
-  const overhang = Math.min(18, Math.max(6, W * 0.2));
+  const overhang = W * ovhRatio;
+  // ketinggian lis atap sama dengan perhitungan 3D (meter)
+  const hm = h / 100;
+  const eaveM = Math.min(Math.max(2.0, hm * 0.62), Math.max(1.65, hm - 0.9));
+  const eaveY = FLOOR - eaveM * 100 * s;
+  const deckY = FLOOR - 45 * s;
+  const deckT = Math.max(4, 12 * s);
+  const stoneH = Math.max(5, 14 * s);
+  const postW = Math.max(5, 11 * s);
+  const railTop = deckY - 48 * s;
+  const railBot = deckY - 6 * s;
+  const roofH = eaveY - top;
+  const fasciaH = Math.max(5, (o.gaya === 'Ukiran Jepara' ? 18 : 12) * s);
+  const neckY = eaveY - roofH * 0.56;
+  const neckH = Math.max(3, roofH * 0.07);
   const dark = shade(c, -34);
   const light = shade(c, 32);
+  const roofFill = '#A0522D';
+  const roofEdge = '#5E2A14';
+  const roofLine = '#C06A3E';
   const isCarved = o.gaya === 'Ukiran Jepara';
-  const showDetail = W >= 65;
+  const stairW = Math.min(66, span * 0.34) * s;
+  const stairX = isSide ? x0 + W : CX + W * 0.24 - stairW / 2;
+
+  // pagar: tiang kecil (baluster) di antara rel atas & bawah
+  const railing = (xa, xb, faded) => {
+    const n = Math.max(4, Math.round((xb - xa) / (18 * s)));
+    return (
+      <g opacity={faded ? 0.75 : 1}>
+        <R x={xa} y={railTop} w={xb - xa} h={Math.max(3, 5.6 * s)} fill={shade(c, 6)} stroke={dark} sw={1} rx={1} />
+        <R x={xa} y={railBot - Math.max(2.5, 4.5 * s)} w={xb - xa} h={Math.max(2.5, 4.5 * s)} fill={shade(c, -18)} />
+        {Array.from({ length: n - 1 }).map((_, i) => {
+          const bx = xa + ((i + 1) * (xb - xa)) / n;
+          return <R key={i} x={bx - 1.4} y={railTop + 4} w={2.8} h={railBot - railTop - 4} fill={shade(c, -22)} />;
+        })}
+      </g>
+    );
+  };
 
   return (
     <g>
-      {showScale && <HumanScale scale={s} x={Math.max(22, x0 - 24)} />}
-      <Shadow w={W + overhang * 1.4} />
+      {showScale && <HumanScale scale={s} x={Math.max(14, x0 - overhang - 22)} />}
+      <Shadow w={W + overhang * 1.6} />
 
-      <R x={x0 + 2} y={FLOOR - 8} w={postW + 4} h={8} fill="#8C8378" stroke="#5D564E" sw={1} rx={1.5} />
-      <R x={x0 + W - postW - 6} y={FLOOR - 8} w={postW + 4} h={8} fill="#8C8378" stroke="#5D564E" sw={1} rx={1.5} />
+      {/* Umpak batu & tiang sudut (dari umpak sampai lis atap) */}
+      {[x0 + 2, x0 + W - postW - 2].map((px) => (
+        <g key={px}>
+          <R x={px - 3} y={FLOOR - stoneH} w={postW + 6} h={stoneH} fill="#9A9184" stroke="#615A52" sw={1} rx={1.5} />
+          <R x={px} y={eaveY} w={postW} h={FLOOR - stoneH - eaveY} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.2} />
+        </g>
+      ))}
 
-      {showDetail && (
+      {/* Pagar: tampak depan terlihat pagar belakang (depan terbuka untuk tangga); tampak samping pagar samping */}
+      {railing(x0 + postW + 2, x0 + W - postW - 2, !isSide)}
+
+      {/* Lantai panggung + balok bawah */}
+      <R x={x0} y={deckY} w={W} h={deckT} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={1.5} />
+      <R x={x0 + 6} y={deckY + deckT} w={W - 12} h={Math.max(3, 9 * s)} fill={dark} opacity={0.85} />
+
+      {/* Tangga masuk */}
+      {isSide ? (
         <>
-          <R x={x0 + 18} y={eaveY} w={postW * 0.8} h={deckY - eaveY} fill={shade(c, -26)} />
-          <R x={x0 + W - 18 - postW * 0.8} y={eaveY} w={postW * 0.8} h={deckY - eaveY} fill={shade(c, -26)} />
-          <g opacity=".82">
-            <circle cx={CX - W * 0.14} cy={deckY - 48 * s} r={Math.max(4, 9 * s)} fill="#7A4A2B" />
-            <rect x={CX - W * 0.14 - 8 * s} y={deckY - 38 * s} width={16 * s} height={28 * s} rx={5} fill="#8E5B38" />
-            <rect x={CX - W * 0.14 - 11 * s} y={deckY - 12 * s} width={26 * s} height={11 * s} rx={4} fill="#5E3820" />
-          </g>
+          <R x={stairX} y={FLOOR - 30 * s} w={24 * s} h={30 * s} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1} />
+          <R x={stairX + 24 * s} y={FLOOR - 15 * s} w={24 * s} h={15 * s} fill={shade(c, -14)} stroke={dark} sw={1} rx={1} />
+        </>
+      ) : (
+        <>
+          <R x={stairX} y={FLOOR - 30 * s} w={stairW} h={15 * s} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1} />
+          <R x={stairX - 3} y={FLOOR - 15 * s} w={stairW + 6} h={15 * s} fill={shade(c, -14)} stroke={dark} sw={1} rx={1} />
         </>
       )}
 
-      <R x={x0 + 2} y={deckY} w={Math.max(8, W - 4)} h={Math.max(5, 10 * s)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
+      {/* Lis atap */}
+      <R x={x0 - 3} y={eaveY} w={W + 6} h={fasciaH} fill={isCarved ? shade(c, -6) : dark} stroke={dark} sw={1} rx={1.2} />
+      {isCarved && <JeparaScrollBorder cx={CX} cy={eaveY + fasciaH / 2} width={W - 16} height={fasciaH - 3} dark={dark} light={light} />}
 
-      {!isSide && showDetail && (
-        <>
-          <R x={CX - 22} y={FLOOR - 13 * s} w={44} h={6 * s} fill={shade(c, 8)} stroke={dark} sw={1} rx={1} />
-          <R x={CX - 26} y={FLOOR - 6 * s} w={52} h={6 * s} fill={shade(c, -4)} stroke={dark} sw={1} rx={1} />
-        </>
-      )}
-
-      {showDetail && (
-        <>
-          <R x={x0 + 6} y={railY} w={isSide ? W - 12 : W * 0.34} h={5} fill={shade(c, 8)} stroke={dark} sw={1} rx={1.5} />
-          {!isSide && <R x={x0 + W - 6 - W * 0.34} y={railY} w={W * 0.34} h={5} fill={shade(c, 8)} stroke={dark} sw={1} rx={1.5} />}
-          {Array.from({ length: isSide ? 7 : 4 }).map((_, i) => {
-            const leftX = x0 + 12 + i * ((isSide ? W - 24 : W * 0.28) / (isSide ? 6 : 3));
-            return (
-              <g key={i}>
-                <line x1={leftX} x2={leftX} y1={railY + 4} y2={deckY} stroke={dark} strokeWidth="2" />
-                {!isSide && <line x1={x0 + W - (leftX - x0)} x2={x0 + W - (leftX - x0)} y1={railY + 4} y2={deckY} stroke={dark} strokeWidth="2" />}
-              </g>
-            );
-          })}
-        </>
-      )}
-
-      <R x={x0 + 4} y={eaveY} w={postW} h={FLOOR - 8 - eaveY} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.3} rx={1.5} />
-      <R x={x0 + W - 4 - postW} y={eaveY} w={postW} h={FLOOR - 8 - eaveY} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.3} rx={1.5} />
-
-      <R x={x0} y={eaveY} w={W} h={8} fill={shade(c, -8)} stroke={dark} sw={1.1} rx={1.5} />
-      {isCarved && showDetail && <JeparaScrollBorder cx={CX} cy={eaveY + 4} width={W - 18} height={7} dark={dark} light={light} />}
-
+      {/* Atap bawah (limasan), leher, atap atas, mustaka */}
       <polygon
-        points={`${x0 - overhang},${eaveY + 2} ${x0 + W * 0.24},${top + roofH * 0.38} ${x0 + W * 0.76},${top + roofH * 0.38} ${x0 + W + overhang},${eaveY + 2}`}
-        fill="#7E3F24"
-        stroke="#4A2312"
+        points={`${x0 - overhang},${eaveY + 1} ${CX - W * 0.26},${neckY} ${CX + W * 0.26},${neckY} ${x0 + W + overhang},${eaveY + 1}`}
+        fill={roofFill}
+        stroke={roofEdge}
         strokeWidth="1.4"
+        strokeLinejoin="round"
       />
+      {[0.33, 0.66].map((t) => {
+        const y = eaveY + 1 - (eaveY + 1 - neckY) * t;
+        const halfAtY = (W / 2 + overhang) - (W / 2 + overhang - W * 0.26) * t;
+        return <line key={t} x1={CX - halfAtY + 4} x2={CX + halfAtY - 4} y1={y} y2={y} stroke={roofLine} strokeWidth="1" opacity="0.7" />;
+      })}
+      <R x={CX - W * 0.2} y={neckY - neckH} w={W * 0.4} h={neckH + 1} fill={dark} />
       <polygon
-        points={`${x0 + W * 0.22},${top + roofH * 0.42} ${CX},${top + 4} ${x0 + W * 0.78},${top + roofH * 0.42}`}
-        fill="#944B2A"
-        stroke="#4A2312"
+        points={`${CX - W * 0.33},${neckY - neckH + 1} ${CX},${top + 7} ${CX + W * 0.33},${neckY - neckH + 1}`}
+        fill={roofFill}
+        stroke={roofEdge}
         strokeWidth="1.4"
+        strokeLinejoin="round"
       />
-      <path d={`M${CX - 4} ${top + 5} L${CX} ${top - 6} L${CX + 4} ${top + 5} Z`} fill="#C9A227" stroke="#5A3A10" strokeWidth="1" />
+      <path d={`M${CX - 4} ${top + 8} L${CX} ${top - 4} L${CX + 4} ${top + 8} Z`} fill="#C9A227" stroke="#5A3A10" strokeWidth="1" />
 
-      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={isSide ? `Kedalaman ${d} cm` : `Lebar ${w} cm`} />
-      <VDim y1={top} y2={FLOOR} x={x0 + W + overhang + 6} label={`T ${h} cm`} />
+      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={isSide ? `Lebar ${d} cm` : `Panjang ${w} cm`} />
+      <VDim y1={top} y2={FLOOR} x={x0 + W + overhang + 8} label={`T ${h} cm`} />
     </g>
   );
 }
@@ -2047,8 +2073,8 @@ function RakBukuReplica({ dims, o, c, sheen, view, showScale, pid }) {
 }
 
 // 9E. REPLIKA DIPAN TINGKAT / RANJANG SUSUN JATI
-function DipanTingkatReplica({ dims, o, c, view, showScale, pid }) {
-  const { w = 205, d = 105, h = 185 } = dims;
+function DipanTingkatReplica({ dims, c, view, showScale, pid }) {
+  const { w = 205, d = 120, h = 210 } = dims;
   const isSide = view === 'side';
   const span = isSide ? d : w;
   const s = Math.min(255 / span, 170 / h, 1.25);
@@ -2057,42 +2083,58 @@ function DipanTingkatReplica({ dims, o, c, view, showScale, pid }) {
   const x0 = CX - W / 2;
   const top = FLOOR - H;
   const postW = Math.max(6.5, 8 * s);
-  const lowerY = FLOOR - Math.min(34 * s, H * 0.22);
-  const upperY = Math.min(lowerY - 36 * s, top + Math.min(48 * s, H * 0.28));
   const dark = shade(c, -34);
+  const wood = `url(#${pid}-wood)`;
+  // Sama dengan 3D: rangka bawah 27–41 cm, rangka atas berakhir 48 cm di bawah puncak,
+  // pagar atas 8 cm di bawah puncak tiang.
+  const yAt = (cm) => FLOOR - cm * s;
+  const lowerTop = yAt(41);
+  const upperTop = yAt(h - 48);
+  const guardY = yAt(h - 8);
+  const midY = (upperTop + guardY) / 2;
+  const frameH = 14 * s;
+  const railH = Math.max(3, 5 * s);
+  // Tangga (tampak depan) di dekat ujung kanan: rel di 16 & 44 cm dari tepi kanan.
+  const ladR = x0 + W - 16 * s;
+  const ladL = x0 + W - 44 * s;
+  const guardEnd = isSide ? x0 + W - postW : ladL - 2.5;
+  const inner = x0 + postW;
+
+  const bunk = (frameTop) => (
+    <g>
+      <R x={inner} y={frameTop - 16 * s} w={W - 2 * postW} h={16 * s} fill="#F4EFE5" stroke="#CFC6B3" sw={1.1} rx={3} />
+      <R x={inner + 6} y={frameTop - 23 * s} w={Math.min(26 * s, W * 0.25)} h={8 * s} fill="#fff" stroke="#DED6C4" sw={0.9} rx={4} />
+      <R x={inner} y={frameTop} w={W - 2 * postW} h={frameH} fill={wood} stroke={dark} sw={1.2} />
+    </g>
+  );
 
   return (
     <g>
       {showScale && <HumanScale scale={s} x={Math.max(24, x0 - 28)} />}
       <Shadow w={W + 10} />
-      <R x={x0} y={top} w={postW} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
-      <R x={x0 + W - postW} y={top} w={postW} h={H} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} rx={2} />
+      <R x={x0} y={top} w={postW} h={H} fill={wood} stroke={dark} sw={1.2} rx={2} />
+      <R x={x0 + W - postW} y={top} w={postW} h={H} fill={wood} stroke={dark} sw={1.2} rx={2} />
 
-      <R x={x0 + postW} y={lowerY - 16 * s} w={W - 2 * postW} h={16 * s} fill="#F4EFE5" stroke="#CFC6B3" sw={1.1} rx={3} />
-      <R x={x0 + postW + 6} y={lowerY - 23 * s} w={Math.min(26 * s, W * 0.25)} h={8 * s} fill="#fff" stroke="#DED6C4" sw={0.9} rx={4} />
-      <R x={x0 + postW} y={lowerY} w={W - 2 * postW} h={12 * s} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} />
+      {bunk(lowerTop)}
+      {bunk(upperTop)}
 
-      <R x={x0 + postW} y={upperY - 16 * s} w={W - 2 * postW} h={16 * s} fill="#F4EFE5" stroke="#CFC6B3" sw={1.1} rx={3} />
-      <R x={x0 + postW + 6} y={upperY - 23 * s} w={Math.min(26 * s, W * 0.25)} h={8 * s} fill="#fff" stroke="#DED6C4" sw={0.9} rx={4} />
-      <R x={x0 + postW} y={upperY} w={W - 2 * postW} h={12 * s} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.2} />
-
-      <R x={x0 + postW} y={upperY - 30 * s} w={isSide ? W - 2 * postW : W * 0.66} h={5.5 * s} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1.5} />
-      {Array.from({ length: isSide ? 4 : 6 }).map((_, i) => {
-        const rx = x0 + postW + 10 + i * ((isSide ? W - 2 * postW - 20 : W * 0.66 - 20) / (isSide ? 3 : 5));
-        return <line key={i} x1={rx} x2={rx} y1={upperY - 25 * s} y2={upperY} stroke={dark} strokeWidth="2.2" />;
-      })}
+      {/* Pagar atas: menempel dari tiang kiri sampai tiang kanan (samping) atau rel tangga (depan). */}
+      <R x={inner} y={guardY - railH / 2} w={guardEnd - inner} h={railH} fill={wood} stroke={dark} sw={1} rx={1.5} />
+      <R x={inner} y={midY - railH / 2} w={guardEnd - inner} h={railH} fill={wood} stroke={dark} sw={1} rx={1.5} />
 
       {!isSide && (
         <g>
-          <R x={x0 + W - postW - 34 * s} y={upperY} w={5} h={FLOOR - upperY} fill={shade(c, 8)} stroke={dark} sw={1} />
-          <R x={x0 + W - postW - 10 * s} y={upperY} w={5} h={FLOOR - upperY} fill={shade(c, 8)} stroke={dark} sw={1} />
-          {[0.2, 0.42, 0.64, 0.84].map((r) => (
-            <R key={r} x={x0 + W - postW - 33 * s} y={upperY + (FLOOR - upperY) * r} w={28 * s} h={4.5} fill={shade(c, 12)} stroke={dark} sw={0.9} />
+          {[ladL, ladR].map((lx) => (
+            <R key={lx} x={lx - 2.5} y={guardY - railH / 2} w={5} h={FLOOR - guardY + railH / 2} fill={shade(c, 8)} stroke={dark} sw={1} />
           ))}
+          {Array.from({ length: Math.max(3, Math.round((h - 48 - 20) / 30)) }).map((_, i, arr) => {
+            const ry = FLOOR - ((i + 1) * (FLOOR - upperTop)) / (arr.length + 1) - 4 * s;
+            return <R key={i} x={ladL} y={ry} w={ladR - ladL} h={4.5} fill={shade(c, 12)} stroke={dark} sw={0.9} />;
+          })}
         </g>
       )}
 
-      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={isSide ? `Lebar ${d} cm` : `Panjang ${w} cm`} />
+      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={isSide ? `Kedalaman ${d} cm` : `Panjang ${w} cm`} />
       <VDim y1={top} y2={FLOOR} x={x0 + W + 14} label={`T ${h} cm`} />
     </g>
   );
@@ -2100,60 +2142,66 @@ function DipanTingkatReplica({ dims, o, c, view, showScale, pid }) {
 
 // 9F. REPLIKA TANGGA & RAILING KAYU JATI (Tampak Depan vs Tampak Samping)
 function TanggaReplica({ dims, c, view, showScale, pid }) {
-  const { w = 240, d = 100, h = 220 } = dims;
+  const { w = 200, d = 120, h = 160 } = dims;
   const isSide = view === 'side';
   const dark = shade(c, -34);
+  const wood = `url(#${pid}-wood)`;
+  const steps = Math.min(11, Math.max(7, Math.round(h / 18)));
+  const RISE = 90; // pegangan 90 cm di atas anak tangga, sama dengan 3D
 
-  // TAMPAK DEPAN: Undakan tangga dilihat dari depan + railing kiri & kanan
-  if (!isSide) {
-    const s = Math.min(200 / d, 165 / h, 1.35);
+  // TAMPAK SAMPING: dilihat dari ujung bawah, tangga menumpuk selebar Lebar, railing di kanan.
+  if (isSide) {
+    const s = Math.min(220 / d, 175 / (h + RISE + 12), 1.35);
     const W = d * s;
-    const H = h * s;
     const x0 = CX - W / 2;
-    const top = FLOOR - H;
-    const steps = 7;
-    const stepH = H / steps;
-    const postW = Math.max(5, 6 * s);
-
+    const stepH = (h / steps) * s;
+    const postW = Math.max(5, 8 * s);
+    const railX = x0 + W - 5 * s - postW / 2;
+    const yAt = (cm) => FLOOR - cm * s;
+    const firstTop = h / steps;
     return (
       <g>
         {showScale && <HumanScale scale={s} x={Math.max(28, x0 - 34)} />}
         <Shadow w={W + 18} />
-
-        {/* Railing & Tiang Kiri-Kanan */}
-        <R x={x0 - postW} y={top - 22 * s} w={postW} h={H + 22 * s} fill={shade(c, -18)} stroke={dark} sw={1.1} rx={1.5} />
-        <R x={x0 + W} y={top - 22 * s} w={postW} h={H + 22 * s} fill={shade(c, -18)} stroke={dark} sw={1.1} rx={1.5} />
-
-        {/* Undakan Anak Tangga dari Bawah ke Atas */}
-        {Array.from({ length: steps }).map((_, i) => {
+        {Array.from({ length: steps }).map((_, k) => {
+          const i = steps - 1 - k;
           const sy = FLOOR - (i + 1) * stepH;
           return (
             <g key={i}>
-              <R x={x0} y={sy} w={W} h={stepH} fill={i % 2 === 0 ? shade(c, -10) : shade(c, -16)} stroke={dark} sw={1} />
-              <R x={x0 - 2} y={sy} w={W + 4} h={Math.max(4, stepH * 0.24)} fill={`url(#${pid}-wood)`} stroke={dark} sw={1} rx={1} />
+              <R x={x0} y={sy} w={W} h={stepH} fill={i % 2 === 0 ? shade(c, -6) : shade(c, -12)} stroke={dark} sw={1} />
+              <R x={x0 - 1} y={sy - 2} w={W + 2} h={Math.max(3.5, 4.5 * s)} fill={wood} stroke={dark} sw={1} rx={1} />
             </g>
           );
         })}
-
-        {/* Pegangan Railing Atas Kiri-Kanan */}
-        <circle cx={x0 - postW / 2} cy={top - 24 * s} r={postW * 0.75} fill={shade(c, 12)} stroke={dark} sw={1} />
-        <circle cx={x0 + W + postW / 2} cy={top - 24 * s} r={postW * 0.75} fill={shade(c, 12)} stroke={dark} sw={1} />
-
-        <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={`Lebar Tangga ${d} cm`} />
-        <VDim y1={top} y2={FLOOR} x={x0 + W + 18} label={`T ${h} cm`} />
+        {/* Tiang atas (di belakang), pegangan yang naik, dan tiang bawah (paling depan). */}
+        <R x={railX - postW / 2} y={yAt(h + RISE + 10)} w={postW} h={(RISE + 10) * s} fill={shade(c, -14)} stroke={dark} sw={1} rx={1.5} />
+        <R x={railX - 3 * s} y={yAt(h + RISE)} w={6 * s} h={(h - firstTop) * s} fill={shade(c, 6)} stroke={dark} sw={1} rx={2} />
+        <R x={railX - postW / 2} y={yAt(firstTop + RISE + 10)} w={postW} h={(RISE + 10) * s} fill={wood} stroke={dark} sw={1.1} rx={1.5} />
+        <R x={railX - postW * 0.65} y={yAt(firstTop + RISE + 13)} w={postW * 1.3} h={3.5 * s} fill={shade(c, 10)} stroke={dark} sw={1} rx={1} />
+        <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={`Lebar ${d} cm`} />
+        <VDim y1={yAt(h)} y2={FLOOR} x={x0 + W + 18} label={`T ${h} cm`} />
       </g>
     );
   }
 
-  // TAMPAK SAMPING: Profil miring bentang tangga + baluster & handrail
-  const s = Math.min(265 / w, 170 / h, 1.15);
+  // TAMPAK DEPAN: profil tangga naik ke kanan + jeruji, tiang utama, dan pegangan miring.
+  const s = Math.min(265 / w, 175 / (h + RISE + 12), 1.15);
   const W = w * s;
-  const H = h * s;
   const x0 = CX - W / 2;
-  const top = FLOOR - H;
-  const steps = 6;
   const sw = W / steps;
-  const sh = H / steps;
+  const sh = (h / steps) * s;
+  const cx = (i) => x0 + (i + 0.5) * sw;
+  const tTop = (i) => FLOOR - (i + 1) * sh;
+  const xa = cx(0);
+  const xb = cx(steps - 1);
+  const railY = (x) => tTop(0) - RISE * s - ((x - xa) * sh) / sw;
+  const postW = Math.max(5, 8 * s);
+  const bal = [];
+  // Satu jeruji per anak tangga (pertama & terakhir memakai tiang utama), sama dengan 3D.
+  for (let i = 1; i < steps - 1; i += 1) {
+    const x = cx(i);
+    bal.push(<line key={i} x1={x} x2={x} y1={tTop(i)} y2={railY(x)} stroke={shade(c, -12)} strokeWidth={Math.max(1.8, 3.5 * s)} />);
+  }
 
   return (
     <g>
@@ -2161,19 +2209,29 @@ function TanggaReplica({ dims, c, view, showScale, pid }) {
       <Shadow w={W} />
       {Array.from({ length: steps }).map((_, i) => {
         const sx = x0 + i * sw;
-        const sy = FLOOR - (i + 1) * sh;
+        const sy = tTop(i);
         return (
           <g key={i}>
-            <R x={sx} y={sy} w={sw + 2} h={FLOOR - sy} fill={shade(c, -8)} stroke={dark} sw={1.1} />
-            <R x={sx - 2} y={sy} w={sw + 4} h={5.5} fill={`url(#${pid}-wood)`} stroke={dark} sw={1.1} rx={1.5} />
-            <line x1={sx + sw * 0.5} x2={sx + sw * 0.5} y1={sy} y2={sy - 46 * s} stroke={shade(c, -12)} strokeWidth="2.6" />
+            <R x={sx} y={sy} w={sw + 0.5} h={FLOOR - sy} fill={shade(c, -8)} stroke={dark} sw={1.1} />
+            <R x={sx - 3 * s} y={sy - 2} w={sw + 3 * s} h={Math.max(3.5, 4.5 * s)} fill={wood} stroke={dark} sw={1.1} rx={1.2} />
           </g>
         );
       })}
-      <line x1={x0 + sw * 0.3} y1={FLOOR - sh - 46 * s} x2={x0 + W} y2={top - 46 * s} stroke={shade(c, 8)} strokeWidth="6" strokeLinecap="round" />
-      <line x1={x0 + sw * 0.3} y1={FLOOR - sh - 46 * s} x2={x0 + W} y2={top - 46 * s} stroke={dark} strokeWidth="1.2" strokeLinecap="round" />
-      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={`Bentang ${w} cm`} />
-      <VDim y1={top} y2={FLOOR} x={x0 + W + 14} label={`T ${h} cm`} />
+      {bal}
+      {[0, steps - 1].map((i) => {
+        const x = cx(i);
+        const yTop = railY(x) - 10 * s;
+        return (
+          <g key={`n${i}`}>
+            <R x={x - postW / 2} y={yTop} w={postW} h={tTop(i) - yTop} fill={wood} stroke={dark} sw={1.1} rx={1.5} />
+            <R x={x - postW * 0.65} y={yTop - 3.5 * s} w={postW * 1.3} h={3.5 * s} fill={shade(c, 10)} stroke={dark} sw={1} rx={1} />
+          </g>
+        );
+      })}
+      <line x1={xa} y1={railY(xa)} x2={xb} y2={railY(xb)} stroke={shade(c, 8)} strokeWidth={Math.max(4, 6 * s)} strokeLinecap="round" />
+      <line x1={xa} y1={railY(xa) - Math.max(2, 3 * s)} x2={xb} y2={railY(xb) - Math.max(2, 3 * s)} stroke={dark} strokeWidth="0.9" />
+      <HDim x1={x0} x2={x0 + W} y={FLOOR + 14} label={`Panjang ${w} cm`} />
+      <VDim y1={FLOOR - h * s} y2={FLOOR} x={x0 + W + 14} label={`T ${h} cm`} />
     </g>
   );
 }
@@ -2601,9 +2659,13 @@ export default function FurniturePreview({
       aria-label="Pratinjau furnitur custom Meuble Le'Koyo"
     >
       <defs>
-        <pattern id={`${pid}-wood`} width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(8)">
-          <rect width="18" height="18" fill={c} />
-          <path d="M0 4 Q9 2 18 4 M0 11 Q9 13 18 11 M0 16 Q9 15 18 16" stroke={finObj.grain} strokeWidth="0.9" fill="none" opacity="0.28" />
+        {/* Serat kayu lurus dari tekstur "Wood Wardrobe" (Javier Martín Hidalgo, CC BY 4.0), diwarnai sesuai pelitur. */}
+        <mask id={`${pid}-grain`} maskContentUnits="userSpaceOnUse" x="0" y="0" width="120" height="44">
+          <image href="/textures/serat-kayu-2d.png" width="120" height="44" preserveAspectRatio="none" />
+        </mask>
+        <pattern id={`${pid}-wood`} width="120" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(1.5)">
+          <rect width="120" height="44" fill={c} />
+          <rect width="120" height="44" fill={finObj.grain} mask={`url(#${pid}-grain)`} opacity="0.3" />
         </pattern>
         <linearGradient id={`${pid}-glass`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ECF7FA" />

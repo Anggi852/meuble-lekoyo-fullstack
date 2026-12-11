@@ -39,6 +39,8 @@ import {
   defaultsFor,
   describeSpec,
   minDate,
+  dimsFor,
+  clampDims,
 } from '../data/custom';
 
 // Kompres gambar referensi di browser agar ringan disimpan ke database Neon
@@ -235,14 +237,16 @@ function resolveInitialState(navState) {
       ? item.typeKey
       : CUSTOM_TYPE_KEYS.find((k) => TYPES[k].label === item.category) || 'lainnya';
     const def = defaultsFor(key);
+    const startOpts = {
+      ...def.opts,
+      ...(key === 'lainnya' ? { jenisBebas: item.name } : {}),
+      ...(item.preset?.opts || {}),
+    };
+    const startDims = { ...def.dims, ...(item.preset?.dims || {}) };
     return {
       type: key,
-      dims: { ...def.dims, ...(item.preset?.dims || {}) },
-      opts: {
-        ...def.opts,
-        ...(key === 'lainnya' ? { jenisBebas: item.name } : {}),
-        ...(item.preset?.opts || {}),
-      },
+      dims: key === 'lainnya' ? clampDims(dimsFor(key, startOpts), startDims) : startDims,
+      opts: startOpts,
       finish: item.preset?.finish || 'natural',
       activePreset: item.name,
     };
@@ -310,14 +314,25 @@ export default function Custom() {
   const [view, setView] = useState('front');
   const [showScale, setShowScale] = useState(true);
   const [typeGroup, setTypeGroup] = useState(() => groupOfType(init.type));
-  // Tinggi navbar: studio mengisi sisa layar di bawahnya (laptop).
-  const [headerH, setHeaderH] = useState(72);
+  // Studio mengisi tepat sisa jendela di bawah navbar (laptop), diukur langsung dari jendela
+  // agar tidak tersisa ruang kosong di bawah pada zoom/ukuran jendela apa pun.
+  const [studioH, setStudioH] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight - 72));
   useEffect(() => {
     const header = document.querySelector('header');
-    if (!header || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => setHeaderH(Math.round(header.getBoundingClientRect().height)));
-    ro.observe(header);
-    return () => ro.disconnect();
+    const measure = () => {
+      const hh = header ? Math.round(header.getBoundingClientRect().height) : 0;
+      setStudioH(Math.max(0, Math.round(window.visualViewport?.height || window.innerHeight) - hh));
+    };
+    measure();
+    const ro = header && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(header);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
   }, []);
   const [step, setStep] = useState(0);
   const [personHeight, setPersonHeight] = useState(170);
@@ -619,7 +634,7 @@ export default function Custom() {
   const swatchOpts = t.opts.filter((o) => o.kind === 'swatch' && (!o.showIf || o.showIf(opts)));
   const designOpts = t.opts.filter((o) => o.kind !== 'swatch' && o.section !== 'ukuran' && (!o.showIf || o.showIf(opts)));
   // Slider ukuran yang punya syarat (elemen ke-6, mis. tinggi kitchen set hanya bila ada kabinet atas).
-  const visibleDims = t.dims.filter(([, , , , , showIf]) => !showIf || showIf(opts));
+  const visibleDims = dimsFor(type, opts).filter(([, , , , , showIf]) => !showIf || showIf(opts));
   // Pilihan ukuran berupa pilihan tetap (mis. ukuran kasur) tampil di bagian Ukuran bersama slider.
   const sizeOpts = t.opts.filter((o) => o.section === 'ukuran' && (!o.showIf || o.showIf(opts)));
   const estimatePred = estimateResult ? estimateResult.prediction || estimateResult : null;
@@ -792,7 +807,10 @@ export default function Custom() {
                       value={opts[o.key] ?? ''}
                       onChange={(e) => {
                         setActivePreset('');
+                        const nextOpts = { ...opts, [o.key]: e.target.value };
                         setOpts((prev) => ({ ...prev, [o.key]: e.target.value }));
+                        // mis. permintaan berubah jadi gazebo: ukuran ikut batas gazebo
+                        setDims((prev) => clampDims(dimsFor(type, nextOpts), prev));
                       }}
                       placeholder={o.placeholder}
                       className="field"
@@ -1143,7 +1161,7 @@ export default function Custom() {
       onKeyDown={onFormKeyDown}
       noValidate
       className="grid bg-[#FBF8F3] lg:h-[max(var(--studio-h),620px)] lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]"
-      style={{ '--studio-h': `calc(100dvh - ${headerH}px)` }}
+      style={{ '--studio-h': `${studioH}px` }}
     >
       {/* KIRI: PANGGUNG PRATINJAU */}
       <div

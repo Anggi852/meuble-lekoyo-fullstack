@@ -1,0 +1,5 @@
+serat-kayu.png dan serat-kayu-2d.png diolah dari tekstur kayu model berikut:
+
+This work is based on "Wood Wardrobe" (https://sketchfab.com/3d-models/wood-wardrobe-8d2a40bb2f3940d3a8d050391327a2de) by Javier Martín Hidalgo (https://sketchfab.com/Jj.Mmhh) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+Perubahan: diambil satu panel, dibuat bisa diulang, hanya serat halus yang dipakai (abu-abu), diputar 90 derajat dan diperkecil ke 512 px.

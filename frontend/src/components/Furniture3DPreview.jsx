@@ -203,10 +203,74 @@ function hexToRgb(hex) {
 // lalu tinggal diwarnai ulang setiap kali finishing berubah.
 const WOOD_FIELD_CACHE = new Map();
 
+// Serat kayu lurus dari tekstur "Wood Wardrobe" (Javier Martín Hidalgo, Sketchfab, CC BY 4.0), diolah menjadi
+// peta serat abu-abu yang bisa diulang (public/textures/serat-kayu.png, serat sepanjang sumbu x).
+// Dimuat sekali; selama belum siap dipakai serat buatan, lalu tekstur kayu dibuat ulang.
+const WOOD_PHOTO = { status: 'idle', img: null, listeners: new Set() };
+function loadWoodPhoto(onReady) {
+  if (WOOD_PHOTO.status === 'ready' || WOOD_PHOTO.status === 'failed') return;
+  WOOD_PHOTO.listeners.add(onReady);
+  if (WOOD_PHOTO.status === 'loading') return;
+  WOOD_PHOTO.status = 'loading';
+  const img = new Image();
+  img.onload = () => {
+    WOOD_PHOTO.img = img;
+    WOOD_PHOTO.status = 'ready';
+    WOOD_FIELD_CACHE.clear();
+    TEXTURE_CANVAS_CACHE.clear();
+    WOOD_PHOTO.listeners.forEach((fn) => fn());
+    WOOD_PHOTO.listeners.clear();
+  };
+  img.onerror = () => {
+    WOOD_PHOTO.status = 'failed';
+    WOOD_PHOTO.listeners.clear();
+  };
+  img.src = '/textures/serat-kayu.png';
+}
+
+// Peta serat (0 = kayu terang, 1 = serat gelap) & variasi warna lebar dari foto, seukuran tekstur.
+function photoWoodField(w, h) {
+  const read = (src, sw, sh) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
+    return ctx.getImageData(0, 0, w, h).data;
+  };
+  const px = read(WOOD_PHOTO.img, WOOD_PHOTO.img.width, WOOD_PHOTO.img.height);
+  // variasi warna lebar: foto diperkecil jadi 6x6 lalu diperbesar halus
+  const small = document.createElement('canvas');
+  small.width = 6;
+  small.height = 6;
+  const sctx = small.getContext('2d');
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(WOOD_PHOTO.img, 0, 0, 6, 6);
+  const lowPx = read(small, 6, 6);
+  const field = new Float32Array(w * h);
+  const tone = new Float32Array(w * h);
+  let mean = 0;
+  for (let i = 0, n = w * h; i < n; i += 1) mean += lowPx[i * 4];
+  mean /= w * h;
+  for (let i = 0, n = w * h; i < n; i += 1) {
+    field[i] = px[i * 4] / 255;
+    tone[i] = ((mean - lowPx[i * 4]) / 255) * 0.35;
+  }
+  return { field, tone };
+}
+
 function getWoodField(w, h) {
-  const key = `${w}x${h}`;
+  const usePhoto = WOOD_PHOTO.status === 'ready';
+  const key = `${w}x${h}${usePhoto ? '|foto' : ''}`;
   const cached = WOOD_FIELD_CACHE.get(key);
   if (cached) return cached;
+  if (usePhoto) {
+    const photo = photoWoodField(w, h);
+    WOOD_FIELD_CACHE.set(key, photo);
+    return photo;
+  }
 
   const rand = createRng(1103 + w * 7 + h);
   const scale = w / 1024;
@@ -282,7 +346,17 @@ function getWoodField(w, h) {
 function paintWoodHD(ctx, w, h, baseHex, grainHex, bctx = null) {
   const { field, tone } = getWoodField(w, h);
   const [br, bg, bb] = hexToRgb(baseHex);
-  const [gr, gg, gb] = hexToRgb(grainHex);
+  let [gr, gg, gb] = hexToRgb(grainHex);
+  if (WOOD_PHOTO.status === 'ready') {
+    // Serat foto lebih rapat dari serat buatan: serat hanya sedikit lebih gelap dari dasar
+    // (tanpa corak hitam/belang di semua warna & panel).
+    const lum = (r, g, bl) => r * 0.299 + g * 0.587 + bl * 0.114;
+    const diff = Math.abs(lum(br, bg, bb) - lum(gr, gg, gb));
+    const k = diff > 18 ? 18 / diff : 1;
+    gr = br + (gr - br) * k;
+    gg = bg + (gg - bg) * k;
+    gb = bb + (gb - bb) * k;
+  }
   const img = ctx.createImageData(w, h);
   const d = img.data;
   const bimg = bctx ? bctx.createImageData(w, h) : null;
@@ -2806,7 +2880,9 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
     } else if (kind === 'gazebo') {
       const deckTopY = 0.45;
       const deckThick = 0.12;
-      const eaveY = Math.max(deckTopY + 1.55, h * 0.66);
+      // h = tinggi total sampai puncak atap. Sisakan minimal 0,9 m untuk atap agar atap tidak terbalik
+      // (dulu tinggi kecil membuat atap terbalik & tampak hitam).
+      const eaveY = Math.min(Math.max(deckTopY + 1.55, h * 0.62), Math.max(deckTopY + 1.2, h - 0.9));
 
       const deck = new THREE.Mesh(rBox(w, deckThick, d, 0.018), mats.wood);
       deck.position.set(0, deckTopY - deckThick / 2, 0);
@@ -2893,25 +2969,25 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
         group.add(sideFascia);
       });
 
-      const lowerRoofH = (h - eaveY) * 0.56;
-      const topRoofH = (h - eaveY) * 0.48;
-      const lowerRoof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.84, lowerRoofH, 4),
-        mats.roof,
-      );
+      const roofRise = Math.max(0.9, h - eaveY);
+      const lowerRoofH = roofRise * 0.56;
+      const topRoofH = roofRise * 0.48;
+      const span = Math.max(w, d);
+      // Atap mengikuti denah persegi panjang (diskalakan per sumbu), bukan selalu bujur sangkar.
+      const roofG = new THREE.Group();
+      roofG.scale.set(w / span, 1, d / span);
+      group.add(roofG);
+      const lowerRoof = new THREE.Mesh(new THREE.ConeGeometry(span * 0.84, lowerRoofH, 4), mats.roof);
       lowerRoof.rotation.y = Math.PI / 4;
       lowerRoof.position.set(0, eaveY + lowerRoofH * 0.44, 0);
       lowerRoof.castShadow = true;
-      group.add(lowerRoof);
+      roofG.add(lowerRoof);
 
-      const topRoof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.44, topRoofH, 4),
-        mats.roof,
-      );
+      const topRoof = new THREE.Mesh(new THREE.ConeGeometry(span * 0.44, topRoofH, 4), mats.roof);
       topRoof.rotation.y = Math.PI / 4;
       topRoof.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.42, 0);
       topRoof.castShadow = true;
-      group.add(topRoof);
+      roofG.add(topRoof);
 
       const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), mats.gold);
       finial.position.set(0, eaveY + lowerRoofH * 0.72 + topRoofH * 0.92, 0);
@@ -2990,61 +3066,131 @@ function buildSceneContent({ type, dims = {}, opts = {}, mats }) {
       }
       standSpot = { x: w / 2 + 0.48, y: 0, z: 0.15, rotY: 0 };
     } else if (kind === 'dipan_tingkat') {
+      // Tinggi total = puncak tiang. Tinggi menaikkan dipan atas; tiang berhenti 8 cm di atas
+      // pagar atas. Semua rel & pagar menempel ke tiang atau tangga.
+      const postS = 0.08;
+      const px = w / 2 - postS / 2;
+      const pz = d / 2 - postS / 2;
+      const guardTopY = h - 0.08;
+      const upperY = guardTopY - 0.47; // pusat rangka atas (rangka 14 cm, pagar ±40 cm di atasnya)
+      const lowerY = 0.34;
       [
-        [-w / 2 + 0.04, -d / 2 + 0.04],
-        [w / 2 - 0.04, -d / 2 + 0.04],
-        [-w / 2 + 0.04, d / 2 - 0.04],
-        [w / 2 - 0.04, d / 2 - 0.04],
-      ].forEach(([px, pz]) => {
-        const post = new THREE.Mesh(rBox(0.08, h, 0.08, 0.016), mats.wood);
-        post.position.set(px, h / 2, pz);
+        [-px, -pz],
+        [px, -pz],
+        [-px, pz],
+        [px, pz],
+      ].forEach(([x, z]) => {
+        const post = new THREE.Mesh(rBox(postS, h, postS, 0.016), mats.wood);
+        post.position.set(x, h / 2, z);
         post.castShadow = true;
         group.add(post);
       });
-      const lowerSeatY = 0.34 + 0.07 + 0.16;
-      [0.34, h * 0.65].forEach((yLvl, idx) => {
+      const lowerSeatY = lowerY + 0.07 + 0.16;
+      [lowerY, upperY].forEach((yLvl) => {
         const frame = new THREE.Mesh(rBox(w - 0.08, 0.14, d - 0.04, 0.014), mats.wood);
         frame.position.set(0, yLvl, 0);
         group.add(frame);
         const matt = new THREE.Mesh(rBox(w - 0.14, 0.16, d - 0.12, 0.045, 3), mats.mattress);
         matt.position.set(0, yLvl + 0.15, 0);
         group.add(matt);
-        if (idx === 1) {
-          const guard = new THREE.Mesh(rBox(w * 0.66, 0.06, 0.04, 0.012), mats.dark);
-          guard.position.set(-w * 0.12, yLvl + 0.34, d / 2 - 0.04);
-          group.add(guard);
-        }
       });
+      // Rel sepanjang sumbu x (antara tiang kiri & kanan) dan sumbu z (antara tiang depan & belakang).
+      const railX = (x1, x2, y, z, hgt = 0.06) => {
+        const r = new THREE.Mesh(rBox(x2 - x1, hgt, 0.04, 0.01), mats.wood);
+        r.position.set((x1 + x2) / 2, y, z);
+        group.add(r);
+      };
+      const railZ = (x, y, hgt = 0.06) => {
+        const r = new THREE.Mesh(rBox(0.04, hgt, d - postS, 0.01), mats.wood);
+        r.position.set(x, y, 0);
+        group.add(r);
+      };
+      const midGuardY = (upperY + 0.07 + guardTopY) / 2;
+      // Belakang (sisi dinding): pagar penuh antara dua tiang.
+      railX(-px, px, guardTopY, -pz);
+      railX(-px, px, midGuardY, -pz);
+      // Kepala & kaki: pagar atas dan sandaran bawah antara tiang depan-belakang.
+      [-px, px].forEach((x) => {
+        railZ(x, guardTopY);
+        railZ(x, midGuardY);
+        railZ(x, lowerY + 0.42, 0.1);
+      });
+      // Tangga di depan dekat ujung kanan; rel tangga naik sampai pagar atas.
+      const ladderX = w / 2 - 0.3;
+      const ladderZ = d / 2;
+      const ladderH = guardTopY + 0.03;
       [-0.14, 0.14].forEach((lx) => {
-        const rail = new THREE.Mesh(rBox(0.04, h * 0.72, 0.04, 0.01), mats.dark);
-        rail.position.set(w / 2 - 0.3 + lx, h * 0.36, d / 2 + 0.02);
+        const rail = new THREE.Mesh(rBox(0.045, ladderH, 0.04, 0.01), mats.wood);
+        rail.position.set(ladderX + lx, ladderH / 2, ladderZ);
+        rail.castShadow = true;
         group.add(rail);
       });
-      for (let r = 1; r <= 4; r += 1) {
+      const rungs = Math.max(3, Math.round((upperY - 0.2) / 0.3));
+      for (let r = 1; r <= rungs; r += 1) {
         const rung = new THREE.Mesh(rBox(0.28, 0.035, 0.04, 0.008), mats.wood);
-        rung.position.set(w / 2 - 0.3, (r * h * 0.68) / 4.5, d / 2 + 0.02);
+        rung.position.set(ladderX, (r * (upperY + 0.07)) / (rungs + 1) + 0.04, ladderZ);
         group.add(rung);
       }
+      // Pagar depan atas: dari tiang kiri sampai rel tangga kiri (menempel di keduanya).
+      const guardEnd = ladderX - 0.14 - 0.0225;
+      railX(-px, guardEnd, guardTopY, d / 2 - 0.03);
+      railX(-px, guardEnd, midGuardY, d / 2 - 0.03);
       standSpot = { x: w / 2 + 0.52, y: 0, z: 0.2, rotY: 0 };
     } else if (kind === 'tangga') {
-      const steps = 7;
+      // Tangga naik ke +x, menempel dinding di belakang; railing di sisi depan yang terbuka.
+      // Pegangan miring 90 cm di atas tiap anak tangga, ditopang tiang utama bawah & atas.
+      const steps = Math.min(11, Math.max(7, Math.round(h / 0.18)));
       const stepW = w / steps;
       const stepH = h / steps;
+      const nose = 0.03;
+      const stepCx = (i) => -w / 2 + (i + 0.5) * stepW;
+      const treadTop = (i) => (i + 1) * stepH + 0.0225;
       for (let i = 0; i < steps; i += 1) {
         const curH = (i + 1) * stepH;
-        const riser = new THREE.Mesh(rBox(stepW, curH, d, 0.01), mats.dark);
-        riser.position.set(-w / 2 + (i + 0.5) * stepW, curH / 2, 0);
+        const riser = new THREE.Mesh(rBox(stepW, curH, d, 0.01), mats.wood);
+        riser.position.set(stepCx(i), curH / 2, 0);
         riser.castShadow = true;
         group.add(riser);
 
-        const tread = new THREE.Mesh(rBox(stepW + 0.03, 0.045, d + 0.04, 0.012), mats.wood);
-        tread.position.set(-w / 2 + (i + 0.5) * stepW, curH, 0);
+        const tread = new THREE.Mesh(rBox(stepW + nose, 0.045, d + 0.02, 0.012), mats.woodLight);
+        tread.position.set(stepCx(i) - nose / 2, curH, 0);
+        tread.castShadow = true;
         group.add(tread);
-
-        const bal = new THREE.Mesh(rBox(0.035, 0.82, 0.035, 0.008), mats.wood);
-        bal.position.set(-w / 2 + (i + 0.5) * stepW, curH + 0.41, d / 2 - 0.04);
+      }
+      const railZ = d / 2 - 0.05;
+      const railRise = 0.9;
+      const slope = stepH / stepW;
+      const x0 = stepCx(0);
+      const x1 = stepCx(steps - 1);
+      const railY = (x) => treadTop(0) + railRise + (x - x0) * slope;
+      // Tiang utama bawah & atas.
+      [x0, x1].forEach((x, idx) => {
+        const base = treadTop(idx === 0 ? 0 : steps - 1);
+        const postH = railY(x) + 0.1 - base;
+        const newel = new THREE.Mesh(rBox(0.08, postH, 0.08, 0.014), mats.wood);
+        newel.position.set(x, base + postH / 2, railZ);
+        newel.castShadow = true;
+        group.add(newel);
+        const cap = new THREE.Mesh(rBox(0.1, 0.035, 0.1, 0.01), mats.woodLight);
+        cap.position.set(x, base + postH + 0.017, railZ);
+        group.add(cap);
+      });
+      // Jeruji: satu per anak tangga di tengah pijakan (anak tangga pertama & terakhir sudah
+      // memakai tiang utama), dari anak tangga ke pegangan.
+      for (let i = 1; i < steps - 1; i += 1) {
+        const x = stepCx(i);
+        const bh = railY(x) - 0.03 - treadTop(i);
+        const bal = new THREE.Mesh(rBox(0.035, bh, 0.035, 0.007), mats.wood);
+        bal.position.set(x, treadTop(i) + bh / 2, railZ);
         group.add(bal);
       }
+      // Pegangan miring dari tiang bawah ke tiang atas.
+      const len = Math.hypot(x1 - x0, railY(x1) - railY(x0));
+      const handrail = new THREE.Mesh(rBox(len, 0.055, 0.07, 0.02), mats.woodLight);
+      handrail.position.set((x0 + x1) / 2, (railY(x0) + railY(x1)) / 2, railZ);
+      handrail.rotation.z = Math.atan2(railY(x1) - railY(x0), x1 - x0);
+      handrail.castShadow = true;
+      group.add(handrail);
       standSpot = { x: -w / 2 - 0.52, y: 0, z: 0.25, rotY: 0 };
     } else {
       const body = new THREE.Mesh(rBox(w, h - 0.1, d, 0.014), mats.wood);
@@ -3095,42 +3241,6 @@ const PERSON_COLORS = {
 };
 
 // Keterangan sumber model 3D luar yang dipakai (CC BY 4.0, wajib mencantumkan pembuatnya).
-function ModelCredits({ className = '' }) {
-  const link = 'pointer-events-auto underline decoration-[#1B130D]/25 underline-offset-2 hover:text-[#1B130D]';
-  return (
-    <div className={`pointer-events-none text-[10px] leading-snug text-[#1B130D]/55 ${className}`}>
-      <p>
-        Pohon:{' '}
-        <a className={link} href="https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd" target="_blank" rel="noreferrer">
-          &ldquo;Low Poly Tree Scene Free&rdquo;
-        </a>{' '}
-        oleh{' '}
-        <a className={link} href="https://sketchfab.com/Nicholas01" target="_blank" rel="noreferrer">
-          Nicholas-3D
-        </a>{' '}
-        &middot;{' '}
-        <a className={link} href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-          CC BY 4.0
-        </a>
-      </p>
-      <p>
-        Semak:{' '}
-        <a className={link} href="https://sketchfab.com/3d-models/bush-2689132ccb5847c786e179f2d0d2452d" target="_blank" rel="noreferrer">
-          &ldquo;bush&rdquo;
-        </a>{' '}
-        oleh{' '}
-        <a className={link} href="https://sketchfab.com/name213478" target="_blank" rel="noreferrer">
-          name213478
-        </a>{' '}
-        &middot;{' '}
-        <a className={link} href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-          CC BY 4.0
-        </a>
-      </p>
-    </div>
-  );
-}
-
 function createHumanFigure({ heightCm = 170, pose = 'standing', seatY = 0.46 }) {
   const root = new THREE.Group();
   const scale = Math.max(145, Math.min(195, Number(heightCm) || 170)) / 170;
@@ -3444,6 +3554,11 @@ export default function Furniture3DPreview({
   const [personHeightState, setPersonHeight] = useState(Number(initialHeight) || 170);
   const personHeight = personHeightProp ?? personHeightState;
   const [expanded, setExpanded] = useState(false);
+  // Naik sekali saat peta serat kayu (foto) selesai dimuat, agar tekstur kayu dibuat ulang.
+  const [woodVersion, setWoodVersion] = useState(0);
+  useEffect(() => {
+    loadWoodPhoto(() => setWoodVersion((v) => v + 1));
+  }, []);
 
   const effectivePose = canSit ? pose : 'standing';
   const personStateRef = useRef({ showPerson, effectivePose, personHeight });
@@ -3933,7 +4048,7 @@ export default function Furniture3DPreview({
     ];
     oldWoodTextures.forEach((t) => t.dispose());
     engine.invalidate(2);
-  }, [finish, sheen]);
+  }, [finish, sheen, woodVersion]);
 
   // 3. PERBARUI TEKSTUR KAIN JOK HANYA SAAT WARNA KAIN BERUBAH
   const fabricKey = opts?.warnaKain || 'krem';
@@ -4047,7 +4162,6 @@ export default function Furniture3DPreview({
         >
           Klik untuk membuka
         </div>
-        <ModelCredits className="absolute bottom-3 left-4 z-10 max-w-[60%]" />
         {showPerson && canSit && (
           <div className="absolute left-4 top-4 z-10 flex gap-1 rounded-full border border-[#1B130D]/10 bg-white/90 p-1 text-xs backdrop-blur">
             {[
@@ -4082,7 +4196,6 @@ export default function Furniture3DPreview({
           >
           Klik untuk membuka
           </div>
-        <ModelCredits className="absolute bottom-2.5 left-3 z-10 max-w-[60%]" />
         <button
           type="button"
           onClick={() => setExpanded(true)}
