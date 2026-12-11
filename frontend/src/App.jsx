@@ -13,11 +13,8 @@ import Overview from './pages/admin/Overview';
 import Orders from './pages/admin/Orders';
 import Products from './pages/admin/Products';
 import CustomGallery from './pages/admin/CustomGallery';
-import Faqs from './pages/admin/Faqs';
-import Testimonials from './pages/admin/Testimonials';
-import Chats from './pages/admin/Chats';
-import Analytics from './pages/admin/Analytics';
-import Sales from './pages/admin/Sales';
+import Reports from './pages/admin/Reports';
+import Content from './pages/admin/Content';
 import ScrollToTop from './components/ScrollToTop';
 import { AppProvider, useApp } from './context/AppContext';
 import MyOrders from './pages/MyOrders';
@@ -68,12 +65,15 @@ function App() {
           <Route path="orders" element={<Orders />} />
           <Route path="products" element={<Products />} />
           <Route path="custom-gallery" element={<Navigate to="/admin/products?tab=custom" replace />} />
-          <Route path="faqs" element={<Faqs />} />
-          <Route path="testimonials" element={<Testimonials />} />
-          <Route path="chats" element={<Chats />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="content" element={<Content />} />
           <Route path="activities" element={<Activities />} />
-          <Route path="sales" element={<Sales />} />
-          <Route path="analytics" element={<Analytics />} />
+          {/* Alamat lama tetap berlaku, diarahkan ke tab yang sesuai */}
+          <Route path="sales" element={<Navigate to="/admin/reports" replace />} />
+          <Route path="analytics" element={<Navigate to="/admin/reports?tab=analitik" replace />} />
+          <Route path="chats" element={<Navigate to="/admin/reports?tab=chat" replace />} />
+          <Route path="faqs" element={<Navigate to="/admin/content" replace />} />
+          <Route path="testimonials" element={<Navigate to="/admin/content?tab=testimoni" replace />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

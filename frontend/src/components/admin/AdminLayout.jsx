@@ -1,13 +1,11 @@
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   ShoppingBag,
   Package,
-  HelpCircle,
-  Quote,
-  MessageSquare,
   BarChart2,
-  Wallet,
+  Globe,
   ExternalLink,
   LogOut,
   CalendarDays,
@@ -18,6 +16,81 @@ import { useApp } from '../../context/AppContext';
 import { LogoMark } from '../Navbar';
 import NotificationBell from './NotificationBell';
 import { getShopStatus } from '../../utils/format';
+
+// Menu akun di pojok kanan atas (laptop): identitas owner, riwayat aktivitas, keluar.
+function AccountMenu({ user, initials, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Menu akun"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="rounded-full transition hover:ring-2 hover:ring-gold/40"
+      >
+        {user?.picture ? (
+          <img
+            src={user.picture}
+            alt={user.name || 'Owner'}
+            className="h-9 w-9 rounded-full border border-gold/50 object-cover"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="grid h-9 w-9 place-items-center rounded-full border border-gold/45 bg-espresso font-heading text-sm font-bold text-gold-light">
+            {initials || 'NS'}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lift"
+        >
+          <div className="border-b border-line px-4 py-3">
+            <p className="truncate text-sm font-semibold text-espresso">{user?.name || 'Owner'}</p>
+            {user?.email && <p className="truncate text-xs text-muted">{user.email}</p>}
+          </div>
+          <Link
+            to="/admin/activities"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 px-4 py-2.5 text-sm text-espresso transition hover:bg-sand/60"
+          >
+            <Activity size={15} className="text-teak" /> Riwayat aktivitas
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onLogout}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-700 transition hover:bg-red-50"
+          >
+            <LogOut size={15} /> Keluar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminLayout() {
   const { user, isLoggedIn, logoutAdmin, backendOnline, orders } = useApp();
@@ -53,16 +126,14 @@ export default function AdminLayout() {
     { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, end: true },
     { to: '/admin/orders', label: 'Pesanan', icon: ShoppingBag, badge: newOrders },
     { to: '/admin/products', label: 'Katalog & Karya', icon: Package },
-    { to: '/admin/sales', label: 'Penjualan', icon: Wallet },
-    { to: '/admin/faqs', label: 'FAQ', icon: HelpCircle },
-    { to: '/admin/testimonials', label: 'Testimoni', icon: Quote },
-    { to: '/admin/chats', label: 'Log Chat', icon: MessageSquare },
-    { to: '/admin/activities', label: 'Aktivitas Akun', icon: Activity },
-    { to: '/admin/analytics', label: 'Analitik', icon: BarChart2 },
+    { to: '/admin/reports', label: 'Laporan', icon: BarChart2 },
+    { to: '/admin/content', label: 'Konten Website', icon: Globe },
   ];
 
-  const currentItem =
-    items.find((it) => (it.end ? pathname === it.to : pathname.startsWith(it.to))) || items[0];
+  // Riwayat aktivitas dibuka dari menu akun, tidak ada di sidebar.
+  const currentItem = pathname.startsWith('/admin/activities')
+    ? { label: 'Riwayat Aktivitas' }
+    : items.find((it) => (it.end ? pathname === it.to : pathname.startsWith(it.to))) || items[0];
 
   const ownerInitials = (user?.name || 'NS')
     .split(' ')
@@ -178,18 +249,7 @@ export default function AdminLayout() {
               />
               {status.label}
             </span>
-            {user?.picture ? (
-              <img
-                src={user.picture}
-                alt={user.name || 'Owner'}
-                className="h-9 w-9 rounded-full border border-gold/50 object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="grid h-9 w-9 place-items-center rounded-full border border-gold/45 bg-espresso font-heading text-sm font-bold text-gold-light">
-                {ownerInitials || 'NS'}
-              </span>
-            )}
+            <AccountMenu user={user} initials={ownerInitials} onLogout={logout} />
           </div>
         </header>
 
@@ -198,6 +258,13 @@ export default function AdminLayout() {
             {Brand}
             <div className="flex items-center gap-1.5 text-cream/85">
               <NotificationBell compact dark />
+              <Link
+                to="/admin/activities"
+                className="rounded-xl p-2.5 hover:bg-white/10"
+                aria-label="Riwayat aktivitas"
+              >
+                <Activity size={20} className="text-gold-light" />
+              </Link>
               <a
                 href="/"
                 target="_blank"

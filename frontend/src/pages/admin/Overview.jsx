@@ -149,7 +149,7 @@ export default function Overview() {
               <span className="kicker">Wawasan Pelanggan</span>
               <h2 className="font-heading mt-1 text-xl font-bold text-espresso">Pertanyaan terbaru ke Koyo</h2>
             </div>
-            <Link to="/admin/chats" className="inline-flex items-center gap-1 text-sm font-semibold text-teak hover:text-espresso">
+            <Link to="/admin/reports?tab=chat" className="inline-flex items-center gap-1 text-sm font-semibold text-teak hover:text-espresso">
               Lihat semua <ArrowRight size={15} className="text-gold-dark" />
             </Link>
           </div>

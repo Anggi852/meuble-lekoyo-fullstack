@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AdminSectionContext } from './sectionContext';
 
 export const AddButton = ({ onClick, children }) => (
   <button onClick={onClick} className="btn-primary btn-shimmer !min-h-[44px] text-sm">
@@ -31,14 +33,49 @@ export function RowActions({ onEdit, onDelete, name }) {
 }
 
 export function PageHeader({ title, desc, action, kicker = 'Manajemen Galeri' }) {
-  return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-gold/25 pb-5">
+  // Di dalam menu bertab (Laporan, Konten Website): nama menu jadi kicker dan tab tampil di bawah judul.
+  const section = useContext(AdminSectionContext);
+  const head = (
+    <>
       <div>
-        <span className="kicker">{kicker}</span>
+        <span className="kicker">{section?.label || kicker}</span>
         <h1 className="font-heading mt-1 text-3xl font-bold text-espresso">{title}</h1>
         {desc && <p className="mt-1.5 max-w-2xl text-[15px] text-muted">{desc}</p>}
       </div>
       {action}
+    </>
+  );
+
+  if (!section) {
+    return (
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-gold/25 pb-5">
+        {head}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-7 border-b border-gold/25">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-4">{head}</div>
+      <div role="tablist" aria-label={section.label} className="no-scrollbar -mb-px flex gap-1 overflow-x-auto">
+        {section.tabs.map((t) => {
+          const active = t.key === section.active;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => section.onSelect(t.key)}
+              className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition sm:px-4 ${
+                active ? 'border-espresso text-espresso' : 'border-transparent text-muted hover:text-espresso'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

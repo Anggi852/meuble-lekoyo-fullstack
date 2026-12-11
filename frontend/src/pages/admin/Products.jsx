@@ -7,9 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Layers,
   MoreHorizontal,
-  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -57,7 +55,7 @@ const saleFields = [
   { name: 'note', label: 'Catatan (opsional)', placeholder: 'Contoh: dibeli tunai di toko' },
   {
     name: 'markSold',
-    label: 'Pindahkan otomatis ke tab "Pernah Dibuat (Pre-Order)" karena unit di toko terjual',
+    label: 'Ubah label jadi Pre-Order karena unit di toko sudah terjual',
     type: 'checkbox',
   },
 ];
@@ -382,11 +380,10 @@ export default function Products() {
   const { products, customPortfolio, saveProduct, removeProduct, soldOf, addSale, setStock } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // 2 Tab Utama: 'ready' (Ready di Toko) vs 'made' (Pernah Dibuat: Model Toko PO + Karya Custom)
+  // Satu daftar barang toko (status Ready / Pre-Order jadi label per barang) + tab Karya Custom.
+  // Alamat lama ?tab=made&sub=custom tetap membuka Karya Custom.
   const rawTab = searchParams.get('tab');
-  const activeTab = rawTab === 'made' || rawTab === 'custom' ? 'made' : 'ready';
-  const madeSubTab =
-    rawTab === 'custom' || searchParams.get('sub') === 'custom' ? 'custom' : 'model';
+  const isCustomTab = rawTab === 'custom' || searchParams.get('sub') === 'custom';
 
   const [modal, setModal] = useState(null);
   const [saleFor, setSaleFor] = useState(null);
@@ -397,34 +394,22 @@ export default function Products() {
   const [catFilter, setCatFilter] = useState('Semua');
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState({});
+  const [statusFilter, setStatusFilter] = useState('semua');
 
-  const readyProducts = useMemo(
-    () => products.filter((p) => p.stockStatus !== 'Terjual'),
-    [products],
+  const readyCount = useMemo(() => products.filter((p) => p.stockStatus !== 'Terjual').length, [products]);
+  const activeProductPool = useMemo(
+    () =>
+      statusFilter === 'semua'
+        ? products
+        : products.filter((p) => (p.stockStatus === 'Terjual') === (statusFilter === 'po')),
+    [products, statusFilter],
   );
 
-  const madeProducts = useMemo(
-    () => products.filter((p) => p.stockStatus === 'Terjual'),
-    [products],
-  );
-
-  const totalMadeCount = madeProducts.length + customPortfolio.length;
-  const activeProductPool = activeTab === 'ready' ? readyProducts : madeProducts;
-
-  const switchMainTab = (nextTab) => {
+  const switchTab = (nextTab) => {
     setAddCustomSignal(0);
     setCatFilter('Semua');
     setQuery('');
-    setSearchParams(nextTab === 'made' ? { tab: 'made' } : {}, { replace: true });
-  };
-
-  const switchMadeSubTab = (nextSub) => {
-    setAddCustomSignal(0);
-    setCatFilter('Semua');
-    setQuery('');
-    setSearchParams(nextSub === 'custom' ? { tab: 'made', sub: 'custom' } : { tab: 'made' }, {
-      replace: true,
-    });
+    setSearchParams(nextTab === 'custom' ? { tab: 'custom' } : {}, { replace: true });
   };
 
   const allCategories = useMemo(() => {
@@ -483,17 +468,17 @@ export default function Products() {
         label: 'Ketersediaan barang',
         type: 'select',
         options: [
-          { value: 'Tersedia', label: 'Ready di Toko (Siap Antar)' },
-          { value: 'Terjual', label: 'Pernah Dibuat (Pre-Order)' },
+          { value: 'Tersedia', label: 'Ready (ada di showroom, siap antar)' },
+          { value: 'Terjual', label: 'Pre-Order (dibuatkan baru)' },
         ],
-        hint: 'Pilih "Ready di Toko" jika barang fisik ada di showroom. Pilih "Pernah Dibuat" jika tidak ready dan perlu dibuatkan baru.',
+        hint: 'Pilih "Ready" jika barang fisik ada di showroom. Pilih "Pre-Order" jika perlu dibuatkan baru.',
       },
       {
         name: 'productionTime',
         label: 'Estimasi buat baru (bila Pre-Order)',
         required: true,
         placeholder: '2 bulan',
-        hint: 'Hanya ditampilkan ke pembeli jika status produk adalah "Pernah Dibuat (Pre-Order)".',
+        hint: 'Hanya ditampilkan ke pembeli jika label barang adalah "Pre-Order".',
       },
       {
         name: 'images',
@@ -613,11 +598,12 @@ export default function Products() {
 
   const searching = query.trim() !== '';
   const groups = useMemo(() => {
-    if (searching) return groupedProducts;
+    // Saat mencari atau menyaring label, kategori tanpa hasil tidak ditampilkan.
+    if (searching || statusFilter !== 'semua') return groupedProducts;
     const map = new Map(groupedProducts);
     const extra = groupedProducts.map(([c]) => c).filter((c) => !productCategoryOptions.includes(c));
     return [...productCategoryOptions, ...extra].map((c) => [c, map.get(c) || []]);
-  }, [groupedProducts, productCategoryOptions, searching]);
+  }, [groupedProducts, productCategoryOptions, searching, statusFilter]);
 
   // Kategori kosong terlipat sampai dibuka; saat mencari semua hasil terbuka.
   const isGroupCollapsed = (cat, count) => (searching ? false : (collapsed[cat] ?? count === 0));
@@ -634,7 +620,7 @@ export default function Products() {
     addSale({ ...v, productId: saleFor?.id });
     toast.success(
       v.markSold
-        ? `Tercatat terjual ${v.quantity}× & dipindahkan ke "Pernah Dibuat (PO)"`
+        ? `Tercatat terjual ${v.quantity}× & label diubah jadi Pre-Order`
         : `Tercatat: ${saleFor?.name} terjual ${v.quantity}`,
     );
     setSaleFor(null);
@@ -655,8 +641,8 @@ export default function Products() {
         v.id
           ? 'Perubahan produk disimpan'
           : v.stockStatus === 'Terjual'
-            ? 'Model ditambahkan ke "Pernah Dibuat (Pre-Order)"'
-            : 'Barang ditambahkan ke "Ready di Toko"',
+            ? 'Barang Pre-Order ditambahkan'
+            : 'Barang Ready ditambahkan',
       );
     } catch {
       // Error sudah ditangani di AppContext
@@ -667,13 +653,13 @@ export default function Products() {
     setModal({ ...p, images: getProductImages(p) });
   };
 
-  const openAddInCategory = (cat, defaultStatus = activeTab === 'made' ? 'Terjual' : 'Tersedia') => {
+  const openAddInCategory = (cat, defaultStatus = 'Tersedia') => {
     const validCat =
       cat && cat !== 'Semua' && allCategories.includes(cat) ? cat : productCategoryOptions[0] || 'Meja';
     setModal({ ...blank, category: validCat, stockStatus: defaultStatus });
   };
 
-  const isCustomSubTab = activeTab === 'made' && madeSubTab === 'custom';
+  const isCustomSubTab = isCustomTab;
 
   const renderProductRow = (p) => {
     const sold = soldOf(p.id);
@@ -705,9 +691,17 @@ export default function Products() {
               <Star size={12} fill="currentColor" className="shrink-0 text-gold-dark" aria-label="Unggulan" />
             )}
           </p>
-          <p className="truncate text-xs text-muted">
-            Terjual {sold.total}× ({sold.online} online · {sold.offline} toko)
-            {isPreOrder && ` · PO ±${p.productionTime || '2 bulan'}`}
+          <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                isPreOrder ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {isPreOrder ? `Pre-Order ±${p.productionTime || '2 bulan'}` : 'Ready'}
+            </span>
+            <span className="truncate">
+              Terjual {sold.total}× ({sold.online} online · {sold.offline} toko)
+            </span>
           </p>
           <p className="text-sm font-bold text-teak sm:hidden">{formatRupiah(p.price)}</p>
         </div>
@@ -736,14 +730,12 @@ export default function Products() {
             label={p.name}
             items={[
               {
-                label: isPreOrder ? 'Tandai Ready di Toko' : 'Pindah ke Pernah Dibuat',
+                label: isPreOrder ? 'Tandai Ready di toko' : 'Jadikan Pre-Order',
                 icon: isPreOrder ? RotateCcw : Clock,
                 onClick: () => {
                   setStock(p.id, isPreOrder ? 'Tersedia' : 'Terjual');
                   toast.success(
-                    isPreOrder
-                      ? 'Dipindahkan ke tab "Ready di Toko" (Siap Antar)'
-                      : 'Dipindahkan ke tab "Pernah Dibuat" (Pre-Order)',
+                    isPreOrder ? `${p.name} ditandai Ready di toko` : `${p.name} dijadikan Pre-Order`,
                   );
                 },
               },
@@ -764,7 +756,7 @@ export default function Products() {
     <div>
       <PageHeader
         title="Katalog & Karya"
-        desc="Kelola barang Ready di Toko (siap antar) dan model Pernah Dibuat (Pre-Order ±2 bulan) persis seperti tampilan pembeli."
+        desc="Semua barang toko dalam satu daftar. Label Ready berarti barang ada di showroom; Pre-Order berarti dibuatkan baru."
         action={
           isCustomSubTab ? (
             <AddButton onClick={() => setAddCustomSignal((n) => n + 1)}>
@@ -779,36 +771,31 @@ export default function Products() {
               >
                 <Tags size={15} className="text-gold-dark" /> Kelola Kategori
               </button>
-              <AddButton onClick={() => openAddInCategory(catFilter)}>
-                {activeTab === 'ready' ? 'Tambah Barang Ready' : 'Tambah Pernah Dibuat'}
-              </AddButton>
+              <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah Barang</AddButton>
             </div>
           )
         }
       />
 
-      {/* 2 Tab Utama Admin — Selaras dengan Halaman Katalog Pembeli */}
-      <div role="tablist" aria-label="Status barang" className="mb-5 flex gap-1 border-b border-line">
+      {/* Barang toko vs arsip karya custom pelanggan */}
+      <div role="tablist" aria-label="Jenis isi katalog" className="mb-5 flex gap-1 border-b border-line">
         {[
-          ['ready', 'Ready di Toko', readyProducts.length],
-          ['made', 'Pernah Dibuat', totalMadeCount],
+          ['produk', 'Barang Toko', products.length],
+          ['custom', 'Karya Custom Pelanggan', customPortfolio.length],
         ].map(([key, label, count]) => {
-          const active = activeTab === key;
+          const active = (key === 'custom') === isCustomTab;
           return (
             <button
               key={key}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => switchMainTab(key)}
+              onClick={() => switchTab(key)}
               className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition sm:px-4 ${
                 active ? 'border-espresso text-espresso' : 'border-transparent text-muted hover:text-espresso'
               }`}
             >
-              <span>
-                {label}
-                {key === 'made' && <span className="hidden sm:inline"> (Pre-Order)</span>}
-              </span>
+              {label}
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   active ? 'bg-espresso text-gold-light' : 'bg-sand text-teak'
@@ -820,51 +807,6 @@ export default function Products() {
           );
         })}
       </div>
-
-      {/* Sub-Tab Khusus di Dalam "Pernah Dibuat": Model Toko (PO) vs Karya Custom Pelanggan */}
-      {activeTab === 'made' && (
-        <div className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-line bg-white/90 p-1.5 shadow-soft">
-          <button
-            type="button"
-            onClick={() => switchMadeSubTab('model')}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
-              madeSubTab === 'model'
-                ? 'bg-teak text-white shadow-soft'
-                : 'text-muted hover:bg-sand/70 hover:text-espresso'
-            }`}
-          >
-            <Package size={15} />
-            Model Toko (Pre-Order)
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                madeSubTab === 'model' ? 'bg-white/20 text-white' : 'bg-sand text-teak'
-              }`}
-            >
-              {madeProducts.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => switchMadeSubTab('custom')}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
-              madeSubTab === 'custom'
-                ? 'bg-teak text-white shadow-soft'
-                : 'text-muted hover:bg-sand/70 hover:text-espresso'
-            }`}
-          >
-            <Layers size={15} />
-            Karya Custom Pelanggan
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                madeSubTab === 'custom' ? 'bg-white/20 text-white' : 'bg-sand text-teak'
-              }`}
-            >
-              {customPortfolio.length}
-            </span>
-          </button>
-        </div>
-      )}
 
       {isCustomSubTab ? (
         <CustomGallery
@@ -882,11 +824,7 @@ export default function Products() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  activeTab === 'ready'
-                    ? 'Cari barang Ready di Toko...'
-                    : 'Cari model Pernah Dibuat (Pre-Order)...'
-                }
+                placeholder="Cari barang..."
                 className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
               />
               {query && (
@@ -901,6 +839,17 @@ export default function Products() {
               )}
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Saring menurut label"
+              className="field !min-h-[42px] !w-auto !py-2 text-sm"
+            >
+              <option value="semua">Semua label ({products.length})</option>
+              <option value="ready">Ready ({readyCount})</option>
+              <option value="po">Pre-Order ({products.length - readyCount})</option>
+            </select>
             {!searching && (
               <button
                 type="button"
@@ -911,14 +860,26 @@ export default function Products() {
                 {allCollapsed ? 'Buka semua' : 'Lipat semua'}
               </button>
             )}
+            </div>
           </div>
 
           {/* Daftar Produk Terkelompok per Kategori (bisa dilipat) */}
-          {searching && filteredProducts.length === 0 ? (
+          {(searching || statusFilter !== 'semua') && filteredProducts.length === 0 ? (
             <div className="luxury-panel p-10 text-center text-muted">
-              <p className="font-semibold text-espresso">Tidak ada barang yang cocok dengan &ldquo;{query.trim()}&rdquo;.</p>
-              <button type="button" onClick={() => setQuery('')} className="btn-soft mt-4 text-xs">
-                Hapus pencarian
+              <p className="font-semibold text-espresso">
+                {searching
+                  ? `Tidak ada barang yang cocok dengan “${query.trim()}”.`
+                  : `Belum ada barang berlabel ${statusFilter === 'po' ? 'Pre-Order' : 'Ready'}.`}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setStatusFilter('semua');
+                }}
+                className="btn-soft mt-4 text-xs"
+              >
+                Tampilkan semua barang
               </button>
             </div>
           ) : (
@@ -1003,7 +964,7 @@ export default function Products() {
       <AnimatePresence>
         {modal && (
           <FormModal
-            title={modal.id ? 'Ubah produk' : modal.stockStatus === 'Terjual' ? 'Tambah Pernah Dibuat (Pre-Order)' : 'Tambah Barang Ready di Toko'}
+            title={modal.id ? 'Ubah produk' : 'Tambah barang'}
             fields={productFields}
             initial={modal}
             onClose={() => setModal(null)}
