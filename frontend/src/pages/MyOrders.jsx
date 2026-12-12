@@ -24,7 +24,53 @@ import {
   QrCode,
   AlertCircle,
   History,
+  LayoutGrid,
+  Ruler,
+  Palette,
+  SlidersHorizontal,
+  CalendarDays,
+  StickyNote,
+  PencilRuler,
+  Wallet,
 } from 'lucide-react';
+import { STORE } from '../data/store';
+
+// Kartu putih di bagian Detail pesanan: ikon + judul, lalu isinya.
+function DetailCard({ icon: Icon, title, children, className = '' }) {
+  return (
+    <div className={`rounded-xl border border-[#E8DFD2] bg-white p-4 shadow-[0_1px_2px_rgba(27,19,13,0.04)] sm:p-5 ${className}`}>
+      {title && (
+        <p className="flex items-center gap-2 text-[14.5px] font-semibold text-[#1B130D]">
+          {Icon && <Icon size={17} strokeWidth={1.7} className="text-[#6E3F22]" />}
+          {title}
+        </p>
+      )}
+      <div className={title ? 'mt-3' : ''}>{children}</div>
+    </div>
+  );
+}
+
+// "Label: isi" ditampilkan dengan isi tebal, satu pilihan per baris.
+function OptionLines({ items }) {
+  return (
+    <div className="space-y-0.5">
+      {items.map((it, i) => {
+        const at = it.indexOf(': ');
+        return (
+          <p key={`${i}-${it}`}>
+            {at > 0 ? (
+              <>
+                <span className="text-[#1B130D]/70">{it.slice(0, at)}:</span> <strong className="font-semibold">{it.slice(at + 2)}</strong>
+              </>
+            ) : (
+              <strong className="font-semibold">{it.charAt(0).toUpperCase() + it.slice(1)}</strong>
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 import Modal from '../components/Modal';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import { useApp } from '../context/AppContext';
@@ -904,34 +950,44 @@ export default function MyOrders() {
                   className="overflow-hidden md:col-span-2"
                 >
                   <div
-                    className={`grid gap-x-12 gap-y-6 border-t border-[#E8DFD2] px-5 pb-7 pt-6 text-sm sm:px-7 ${
-                      detailLeft ? 'md:grid-cols-2' : ''
+                    className={`grid gap-4 border-t border-[#E8DFD2] bg-[#FAF6F0]/60 px-4 pb-6 pt-5 text-sm sm:px-6 ${
+                      detailLeft ? 'md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
                     }`}
                   >
                     {detailLeft && (
-                      <div className="min-w-0 space-y-5">
+                      <div className="min-w-0 space-y-4">
                         {custom && (
-                          <div>
-                            <p className="text-[12px] text-[#1B130D]/50">Spesifikasi rancangan</p>
-                            <dl className="mt-1 divide-y divide-[#1B130D]/10">
+                          <DetailCard icon={PencilRuler} title="Spesifikasi Rancangan">
+                            <dl className="divide-y divide-[#1B130D]/[0.07]">
                               {[
-                                ['Jenis', custom.categoryLabel],
-                                ['Ukuran', custom.size],
-                                ['Warna & hasil akhir', custom.finish],
-                                ['Pilihan', Array.isArray(custom.detailsList) && custom.detailsList.length ? custom.detailsList.join(' · ') : ''],
-                                ['Dibutuhkan sebelum', custom.needBy ? fmtDate(custom.needBy) : ''],
-                                ['Catatan', custom.note],
+                                [LayoutGrid, 'Jenis Produk', custom.categoryLabel],
+                                [Ruler, 'Ukuran', custom.size],
+                                [Palette, 'Warna & Hasil Akhir', custom.finish],
+                                [
+                                  SlidersHorizontal,
+                                  'Konfigurasi & Detail',
+                                  Array.isArray(custom.detailsList) && custom.detailsList.length ? (
+                                    <OptionLines items={custom.detailsList} />
+                                  ) : (
+                                    ''
+                                  ),
+                                ],
+                                [CalendarDays, 'Dibutuhkan Sebelum', custom.needBy ? fmtDate(custom.needBy) : ''],
+                                [StickyNote, 'Catatan', custom.note],
                               ]
-                                .filter(([, v]) => typeof v === 'string' && v.trim())
-                                .map(([k, v]) => (
-                                  <div key={k} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                                    <dt className="text-[13px] text-[#1B130D]/55">{k}</dt>
-                                    <dd className="text-[13px] text-[#1B130D]">{v}</dd>
+                                .filter(([, , v]) => (typeof v === 'string' ? v.trim() : Boolean(v)))
+                                .map(([Icon, k, v]) => (
+                                  <div key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                                    <dt className="flex items-start gap-2 text-[13px] text-[#1B130D]/60">
+                                      <Icon size={15} strokeWidth={1.6} className="mt-[1px] shrink-0 text-[#1B130D]/45" />
+                                      {k}
+                                    </dt>
+                                    <dd className="text-[13.5px] font-medium text-[#1B130D]">{v}</dd>
                                   </div>
                                 ))}
                             </dl>
                             {sketchSent && (
-                              <div className="mt-2 flex flex-wrap gap-2">
+                              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#1B130D]/[0.07] pt-3">
                                 {custom.referencePhotos
                                   .filter((ph) => ph?.dataUrl)
                                   .map((ph, idx) => (
@@ -946,22 +1002,20 @@ export default function MyOrders() {
                                   ))}
                               </div>
                             )}
-                          </div>
+                          </DetailCard>
                         )}
 
                         {order.ownerNote && !noteShownAbove && (
-                          <div className="rounded-lg bg-[#FAF6F0] p-3.5">
-                            <p className="text-[12px] text-[#6E3F22]">Catatan dari Pak Nanang</p>
-                            <p className="mt-1 text-[#1B130D]">{order.ownerNote}</p>
-                          </div>
+                          <DetailCard icon={MessageCircle} title="Catatan dari Pak Nanang">
+                            <p className="text-[13.5px] leading-relaxed text-[#1B130D]">{order.ownerNote}</p>
+                          </DetailCard>
                         )}
 
                         {showLedger && (
-                          <div>
-                            <p className="text-[12px] text-[#1B130D]/50">{paySummary.isTabung ? 'Buku tabungan' : 'Riwayat pembayaran'}</p>
-                            <ul className="mt-1 divide-y divide-[#1B130D]/10">
+                          <DetailCard icon={Wallet} title={paySummary.isTabung ? 'Buku Tabungan' : 'Riwayat Pembayaran'}>
+                            <ul className="divide-y divide-[#1B130D]/[0.07]">
                               {paySummary.ledger.map((rec, idx) => (
-                                <li key={rec.id || idx} className="flex items-start justify-between gap-3 py-2">
+                                <li key={rec.id || idx} className="flex items-start justify-between gap-3 py-2.5">
                                   <div className="min-w-0">
                                     <p className="text-[13px] text-[#1B130D]/75">
                                       {fmtDate(rec.date || rec.createdAt)} ·{' '}
@@ -978,14 +1032,14 @@ export default function MyOrders() {
                                     )}
                                   </div>
                                   <div className="flex shrink-0 items-center gap-1.5">
-                                    <span className={`text-[13px] font-semibold ${rec.status === 'Terverifikasi' ? 'text-[#1B130D]' : 'text-[#1B130D]/45'}`}>
+                                    <span className={`text-[13.5px] font-semibold ${rec.status === 'Terverifikasi' ? 'text-[#1B130D]' : 'text-[#1B130D]/45'}`}>
                                       {formatRupiah(rec.amount)}
                                     </span>
                                     {rec.proofImage && (
                                       <button
                                         type="button"
                                         onClick={() => setZoomPhoto({ src: rec.proofImage, label: `Bukti Bayar ${formatRupiah(rec.amount)}` })}
-                                        className="rounded-md p-1 text-[#1B130D]/50 hover:bg-white hover:text-[#1B130D]"
+                                        className="rounded-md p-1 text-[#1B130D]/50 hover:bg-[#FAF6F0] hover:text-[#1B130D]"
                                         title="Lihat bukti"
                                       >
                                         <ZoomIn size={13} />
@@ -995,47 +1049,59 @@ export default function MyOrders() {
                                 </li>
                               ))}
                             </ul>
-                          </div>
+                          </DetailCard>
                         )}
                       </div>
                     )}
-                    <div className="min-w-0 space-y-5">
-                      <div className="space-y-5">
-                        <div>
-                          <p className="text-[12px] text-[#1B130D]/50">Alamat pengiriman</p>
-                          <p className="mt-0.5 text-[#1B130D]">{order.address || '—'}</p>
-                          {order.latitude != null && order.longitude != null && (
-                            <a
-                              href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="mt-1 inline-flex items-center gap-1 text-xs text-[#6E3F22] underline"
-                            >
-                              <MapPin size={12} /> Lihat titik Maps
-                            </a>
-                          )}
-                        </div>
-                        {priceHistory.length > 0 && (
-                          <div>
-                            <p className="inline-flex items-center gap-1 text-[12px] text-[#1B130D]/50">
-                              <History size={12} /> Perubahan harga disetujui
-                            </p>
-                            {priceHistory.map((h, i) => (
-                              <p key={h.id || i} className="text-[13px] text-[#1B130D]/80">
-                                {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
-                                <span className="text-[#1B130D]/50">({h.reason})</span>
-                              </p>
-                            ))}
-                          </div>
+
+                    <div className="min-w-0 space-y-4">
+                      <DetailCard>
+                        <p className="flex items-center gap-2 text-[14.5px] font-semibold text-[#1B130D]">
+                          <MapPin size={17} strokeWidth={1.7} className="text-[#6E3F22]" /> Alamat Pengiriman
+                        </p>
+                        <p className="mt-3 text-[13.5px] font-medium leading-relaxed text-[#1B130D]">{order.address || '—'}</p>
+                        {order.latitude != null && order.longitude != null && (
+                          <a
+                            href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#E8DFD2] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#1B130D] transition hover:border-[#1B130D]/30"
+                          >
+                            <MapPin size={13} /> Buka Titik Maps
+                          </a>
                         )}
-                      </div>
+
+                        <div className="mt-5 border-t border-[#1B130D]/[0.07] pt-4">
+                          <p className="flex items-center gap-2 text-[14.5px] font-semibold text-[#1B130D]">
+                            <MessageCircle size={17} strokeWidth={1.7} className="text-[#6E3F22]" /> Hubungi Workshop
+                          </p>
+                          <p className="mt-3 text-[13.5px] font-medium text-[#1B130D]">{STORE.owner}</p>
+                          <p className="text-[12.5px] text-[#1B130D]/55">Owner {STORE.name}</p>
+                          <a
+                            href={buildWaLink(order)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#E8DFD2] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#1B130D] transition hover:border-[#1B130D]/30"
+                          >
+                            <MessageCircle size={13} /> Hubungi Pak Nanang soal pesanan ini
+                          </a>
+                        </div>
+                      </DetailCard>
+
+                      {priceHistory.length > 0 && (
+                        <DetailCard icon={History} title="Perubahan Harga Disetujui">
+                          {priceHistory.map((h, i) => (
+                            <p key={h.id || i} className="text-[13px] text-[#1B130D]/80">
+                              {formatRupiah(h.previousPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{' '}
+                              <span className="text-[#1B130D]/50">({h.reason})</span>
+                            </p>
+                          ))}
+                        </DetailCard>
+                      )}
 
                       {Array.isArray(order.finishedPhotos) && order.finishedPhotos.length > 0 && (
-                        <div>
-                          <p className="mb-2 inline-flex items-center gap-1.5 text-[12px] text-[#1B130D]/50">
-                            <Camera size={13} /> Foto hasil jadi
-                          </p>
-                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        <DetailCard icon={Camera} title="Foto Hasil Jadi">
+                          <div className="grid grid-cols-3 gap-2">
                             {order.finishedPhotos.map((ph, idx) => (
                               <button
                                 key={`${ph.url?.slice(0, 24)}-${idx}`}
@@ -1047,13 +1113,13 @@ export default function MyOrders() {
                               </button>
                             ))}
                           </div>
-                        </div>
+                        </DetailCard>
                       )}
 
                       {existingReview && (
-                        <div className="rounded-lg bg-[#FAF6F0] p-3.5">
+                        <DetailCard>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[12px] text-emerald-800">Ulasan Anda</span>
+                            <span className="text-[13px] font-medium text-emerald-800">Ulasan Anda</span>
                             <span className="flex gap-0.5">
                               {[...Array(5)].map((_, k) => (
                                 <Star
@@ -1066,12 +1132,8 @@ export default function MyOrders() {
                             </span>
                           </div>
                           <p className="mt-1 italic text-[#1B130D]/75">&ldquo;{existingReview.text}&rdquo;</p>
-                        </div>
+                        </DetailCard>
                       )}
-
-                      <a href={buildWaLink(order)} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 text-[13px] text-[#1B130D] underline underline-offset-4">
-                        <MessageCircle size={14} /> Hubungi Pak Nanang soal pesanan ini
-                      </a>
                     </div>
                   </div>
                 </motion.div>
