@@ -235,11 +235,6 @@ export default function ProductDetail() {
     : isReady
       ? 'Ready di toko · siap antar'
       : `Pre-order ±${product.productionTime || '2 bulan'}`;
-  const priceNote = isCustomItem
-    ? 'Dibuat ulang sesuai ukuranmu · tunai atau sistem tabung'
-    : isReady
-      ? 'Tunai atau sistem tabung · antar area Jambi'
-      : `Dibuatkan baru ±${product.productionTime || '2 bulan'} · tunai atau sistem tabung`;
 
   const revealItem = {
     hidden: { opacity: 0, y: 14 },
@@ -425,7 +420,6 @@ export default function ProductDetail() {
                   : 'Harga menyesuaikan ukuran'
                 : formatRupiah(product.price)}
             </p>
-            <p className="mt-1 text-[12.5px] text-[#1B130D]/55">{priceNote}</p>
             {!isCustomItem && (avgRating || sold > 0) && (
               <p className="mt-2 flex items-center gap-2 text-[12.5px] text-[#1B130D]/55">
                 {avgRating && (

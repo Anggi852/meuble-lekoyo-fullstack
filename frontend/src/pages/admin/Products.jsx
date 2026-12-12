@@ -6,13 +6,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  ShoppingBag,
   Star,
   Tags,
   Trash2,
@@ -21,10 +18,11 @@ import { useApp } from '../../context/AppContext';
 import { categories } from '../../data/products';
 import { getProductImages } from '../../utils/image';
 import FormModal from '../../components/FormModal';
+import ProductEditor from '../../components/admin/ProductEditor';
 import Modal from '../../components/Modal';
 import ResponsiveImage from '../../components/ResponsiveImage';
 import CategoryIcon from '../../components/CategoryIcon';
-import { AddButton, PageHeader, confirmDelete } from '../../components/admin/ui';
+import { AddButton, PageHeader } from '../../components/admin/ui';
 import { todayISO } from '../../utils/sales';
 
 const HIDDEN_CATS_KEY = 'lekoyo_hidden_categories';
@@ -315,62 +313,37 @@ function CategoryManagerModal({
 }
 
 // Menu "⋯" per baris: aksi yang jarang dipakai (pindah tab, hapus) agar baris tetap ringkas.
-function RowMenu({ label, items }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
+// Tombol hapus dua langkah: klik pertama berubah jadi "Hapus?", klik kedua baru menghapus.
+function DeleteButton({ name, onConfirm }) {
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+    if (!armed) return undefined;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label={`Aksi lain untuk ${label}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="grid h-8 w-8 place-items-center rounded-lg border border-line text-espresso transition hover:border-gold hover:bg-sand/60"
-      >
-        <MoreHorizontal size={16} />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full z-30 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lift"
-        >
-          {items.map(({ label: itemLabel, icon: Icon, danger, onClick }) => (
-            <button
-              key={itemLabel}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onClick();
-              }}
-              className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] transition ${
-                danger ? 'text-red-700 hover:bg-red-50' : 'text-espresso hover:bg-sand/60'
-              }`}
-            >
-              <Icon size={14} /> {itemLabel}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else setArmed(true);
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onMouseLeave={() => setArmed(false)}
+      aria-label={armed ? `Klik lagi untuk menghapus ${name}` : `Hapus ${name}`}
+      className={`absolute bottom-2 right-2 z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold shadow-sm backdrop-blur-sm transition-all duration-200 focus-visible:opacity-100 ${
+        armed
+          ? 'bg-red-600 px-3 text-white opacity-100'
+          : 'w-8 bg-white/90 text-red-700 hover:bg-white sm:opacity-0 sm:group-hover:opacity-100'
+      }`}
+    >
+      <Trash2 size={14} />
+      {armed && 'Hapus?'}
+    </button>
   );
 }
 
@@ -382,7 +355,6 @@ export default function Products() {
     saveProduct,
     removeProduct,
     addSale,
-    setStock,
   } = useApp();
   const reduceMotion = useReducedMotion();
 
@@ -435,56 +407,6 @@ export default function Products() {
   const productCategoryOptions = useMemo(
     () => allCategories.filter((c) => c !== 'Semua'),
     [allCategories],
-  );
-
-  const productFields = useMemo(
-    () => [
-      {
-        name: 'name',
-        label: 'Nama produk',
-        required: true,
-        placeholder: 'Contoh: Jam Dinding Jati Ukir / Meja Rias Kisi-Kisi',
-      },
-      {
-        name: 'category',
-        label: 'Kategori',
-        type: 'creatable-select',
-        required: true,
-        options: productCategoryOptions,
-        placeholder: 'Contoh: Jam, Set Meja & Kursi, Meja Rias',
-        hint: 'Pilih kategori yang ada, atau klik "+ Kategori baru" bila jenis produk belum tersedia.',
-      },
-      { name: 'price', label: 'Harga (Rp)', type: 'number', required: true, placeholder: '4500000' },
-      { name: 'description', label: 'Deskripsi', type: 'textarea', required: true },
-      { name: 'material', label: 'Bahan', required: true, placeholder: 'Kayu Jati Solid' },
-      {
-        name: 'stockStatus',
-        label: 'Ketersediaan barang',
-        type: 'select',
-        options: [
-          { value: 'Tersedia', label: 'Ready (ada di showroom, siap antar)' },
-          { value: 'Terjual', label: 'Pre-Order (dibuatkan baru)' },
-        ],
-        hint: 'Pilih "Ready" jika barang fisik ada di showroom. Pilih "Pre-Order" jika perlu dibuatkan baru.',
-      },
-      {
-        name: 'productionTime',
-        label: 'Estimasi buat baru (bila Pre-Order)',
-        required: true,
-        placeholder: '2 bulan',
-        hint: 'Hanya ditampilkan ke pembeli jika label barang adalah "Pre-Order".',
-      },
-      {
-        name: 'images',
-        label: 'Foto produk (maks. 4 foto)',
-        type: 'photos',
-        max: 4,
-        required: true,
-        hint: 'Pilih langsung foto dari galeri HP atau laptop. Anda dapat mengatur sudut (Tampak Depan, Samping, Belakang, Detail) dan memilih foto utama.',
-      },
-      { name: 'featured', label: 'Tampilkan di Produk Unggulan (beranda)', type: 'checkbox' },
-    ],
-    [productCategoryOptions],
   );
 
   const handleRenameCategory = async (oldCat, newCat) => {
@@ -652,18 +574,6 @@ export default function Products() {
     const photos = getProductImages(item);
 
     const onEdit = () => openEdit(item);
-    const onDelete = () => confirmDelete(item.name, () => removeProduct(item.id));
-    const moreItems = [
-      { label: 'Catat terjual', icon: ShoppingBag, onClick: () => setSaleFor({ ...item }) },
-      {
-        label: isPreOrder ? 'Tandai Ready di toko' : 'Jadikan Pre-Order',
-        icon: isPreOrder ? RotateCcw : Clock,
-        onClick: () => {
-          setStock(item.id, isPreOrder ? 'Tersedia' : 'Terjual');
-          toast.success(isPreOrder ? `${item.name} ditandai Ready di toko` : `${item.name} dijadikan Pre-Order`);
-        },
-      },
-    ];
 
     return (
       <motion.article
@@ -672,7 +582,17 @@ export default function Products() {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: reduceMotion ? 0 : Math.min(index, 14) * 0.04 }}
         whileHover={reduceMotion ? undefined : { y: -6, transition: { duration: 0.25, ease: 'easeOut' } }}
-        className="group flex flex-col rounded-xl border border-line bg-white shadow-soft transition-[border-color,box-shadow] duration-300 hover:border-gold/60 hover:shadow-[0_18px_40px_-18px_rgba(60,38,20,0.45)]"
+        role="button"
+        tabIndex={0}
+        aria-label={`Ubah ${item.name}`}
+        onClick={onEdit}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            onEdit();
+          }
+        }}
+        className="group flex cursor-pointer flex-col rounded-xl border border-line bg-white shadow-soft outline-none transition-[border-color,box-shadow] duration-300 hover:border-gold/60 hover:shadow-[0_18px_40px_-18px_rgba(60,38,20,0.45)] focus-visible:ring-2 focus-visible:ring-gold"
       >
         <div className="relative aspect-[4/5] overflow-hidden rounded-t-xl bg-sand">
           <ResponsiveImage
@@ -695,6 +615,7 @@ export default function Products() {
               <Star size={12} fill="currentColor" aria-label="Unggulan" />
             </span>
           )}
+          <DeleteButton name={item.name} onConfirm={() => removeProduct(item.id)} />
         </div>
 
         <div className="flex flex-1 flex-col p-3">
@@ -702,28 +623,6 @@ export default function Products() {
           <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-snug text-espresso" title={item.name}>
             {item.name}
           </h3>
-          <div className="flex-1" />
-          <div className="mt-3 flex items-center justify-end gap-1.5 border-t border-line/70 pt-2.5">
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label={`Ubah ${item.name}`}
-              title="Ubah"
-              className="grid h-8 w-8 place-items-center rounded-lg border border-line text-espresso transition hover:border-gold hover:bg-sand/60"
-            >
-              <Pencil size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              aria-label={`Hapus ${item.name}`}
-              title="Hapus"
-              className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50"
-            >
-              <Trash2 size={14} />
-            </button>
-            <RowMenu label={item.name} items={moreItems} />
-          </div>
         </div>
       </motion.article>
     );
@@ -904,10 +803,18 @@ export default function Products() {
 
       <AnimatePresence>
         {modal && (
-          <FormModal
-            title={modal.id ? 'Ubah produk' : 'Tambah barang'}
-            fields={productFields}
+          <ProductEditor
             initial={modal}
+            onRecordSale={
+              modal.id
+                ? () => {
+                    const p = products.find((x) => x.id === modal.id) || modal;
+                    setModal(null);
+                    setSaleFor({ ...p });
+                  }
+                : undefined
+            }
+            categoryOptions={productCategoryOptions}
             onClose={() => setModal(null)}
             onSubmit={submit}
           />
