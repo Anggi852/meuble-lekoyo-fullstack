@@ -4,7 +4,7 @@ export const DEFAULT_PAYMENT_SETTINGS = {
   cashNote:
   "Pembayaran Tunai (Lunas) wajib diselesaikan maksimal 7 hari setelah harga final disetujui. Jika melewati 7 hari belum lunas, pesanan otomatis dibatalkan dan dihapus 1 hari kemudian.",
   tabungNote:
-    'Sistem Tabung fleksibel tanpa batas tanggal. Barang baru diantar setelah lunas 100%. Jika unit selesai sebelum lunas dan terjual ke pembeli tunai di toko, unit baru akan dibuatkan kembali begitu tabungan Anda lunas.',
+    'Sistem Tabung: tanggal target lunas dipilih pembeli sendiri (maks. 12 bulan) saat menyetujui harga. Barang baru diantar setelah lunas 100%. Jika unit selesai sebelum lunas dan terjual ke pembeli tunai di toko, unit baru akan dibuatkan kembali begitu tabungan Anda lunas.',
 };
 
 export function getPaymentSummary(order) {

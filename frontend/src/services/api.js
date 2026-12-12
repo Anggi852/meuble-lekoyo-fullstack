@@ -140,8 +140,8 @@ export const api = {
   createOrder: (payload) => http.post('/orders', payload).then((r) => r.data.data),
   updateOrder: (id, patch) => http.patch(`/orders/${id}`, patch).then((r) => r.data.data),
   deleteOrder: (id) => http.delete(`/orders/${id}`).then((r) => r.data),
-  agreeOrderPrice: (orderId) =>
-    http.post(`/orders/${orderId}/agree-price`).then((r) => r.data.data),
+  agreeOrderPrice: (orderId, body = {}) =>
+    http.post(`/orders/${orderId}/agree-price`, body).then((r) => r.data.data),
   proposePriceAdjustment: (orderId, payload) =>
     http.post(`/orders/${orderId}/price-adjustment`, payload).then((r) => r.data.data),
   cancelPriceAdjustment: (orderId) =>

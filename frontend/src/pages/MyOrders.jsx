@@ -42,6 +42,9 @@ import {
   buyerStatus,
   cashDeadlineOf,
   hasCustomVisual,
+  monthsFromNow,
+  tabungDateBounds,
+  tabungDueOf,
   isReadyStock,
   lastVerifiedDate,
   sketchLevel,
@@ -92,6 +95,8 @@ export default function MyOrders() {
   } = useApp();
 
   const [agreeingId, setAgreeingId] = useState(null);
+  // Tanggal target lunas Tabung yang dipilih pembeli sebelum menyetujui harga, per pesanan.
+  const [dueDates, setDueDates] = useState({});
   const [respondingAdjId, setRespondingAdjId] = useState(null);
   const [rejectAdjOrderId, setRejectAdjOrderId] = useState(null);
   const [rejectAdjNote, setRejectAdjNote] = useState('');
@@ -169,9 +174,15 @@ export default function MyOrders() {
   };
 
   const handleAgreePrice = async (order) => {
+    const isTabung = String(order.payment || '').toLowerCase().includes('tabung');
+    const due = dueDates[order.id];
+    if (isTabung && !due) {
+      toast.error('Pilih dulu tanggal target lunas tabungan.');
+      return;
+    }
     setAgreeingId(order.id);
     try {
-      await agreeOrderPrice(order.id);
+      await agreeOrderPrice(order.id, isTabung ? { tabungDueDate: due } : {});
       toast.success('Harga final disepakati & terkunci! Anda kini bisa lanjut membayar.');
     } catch {
       // Error sudah ditangani di AppContext
@@ -552,11 +563,47 @@ export default function MyOrders() {
         body: (
           <>
             <p className="text-[15px] text-[#1B130D]">Harga final dari Pak Nanang sudah masuk.</p>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-[#1B130D]/60">
-              {c.paySummary.isTabung
-                ? 'Setelah disetujui harga terkunci, lalu Anda bisa mulai menabung kapan saja.'
-                : 'Setelah disetujui harga terkunci, dan pelunasan tunai paling lambat 7 hari.'}
-            </p>
+            {c.paySummary.isTabung ? (
+              <div className="mt-3">
+                <p className="text-[13.5px] text-[#1B130D]/70">Target lunas tabungan</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {[3, 6, 12].map((m) => {
+                    const v = monthsFromNow(m);
+                    const on = dueDates[order.id] === v;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setDueDates((d) => ({ ...d, [order.id]: v }))}
+                        aria-pressed={on}
+                        className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition ${
+                          on ? 'border-[#1B130D] bg-[#1B130D] text-white' : 'border-[#1B130D]/20 text-[#1B130D]/75 hover:border-[#1B130D]/50'
+                        }`}
+                      >
+                        {m} bulan
+                      </button>
+                    );
+                  })}
+                  <input
+                    type="date"
+                    {...tabungDateBounds()}
+                    value={dueDates[order.id] || ''}
+                    onChange={(e) => setDueDates((d) => ({ ...d, [order.id]: e.target.value }))}
+                    aria-label="Tanggal target lunas tabungan"
+                    className="rounded-full border border-[#1B130D]/20 bg-white px-3.5 py-1.5 text-[13px] text-[#1B130D] outline-none focus:border-[#1B130D]/60"
+                  />
+                </div>
+                {dueDates[order.id] && (
+                  <p className="mt-2 text-[13px] text-[#1B130D]/70">
+                    Lunas paling lambat <strong className="font-semibold text-[#1B130D]">{fmtDate(`${dueDates[order.id]}T12:00:00`)}</strong>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-1 text-[13.5px] leading-relaxed text-[#1B130D]/60">
+                Setelah disetujui harga terkunci, dan pelunasan tunai paling lambat 7 hari.
+              </p>
+            )}
           </>
         ),
         actions: (
@@ -573,18 +620,21 @@ export default function MyOrders() {
     if (!c.paySummary.isPaidOff) {
       const ps = c.paySummary;
       const daysLeft = c.deadline ? Math.max(0, Math.ceil((c.deadline.getTime() - now) / 86400000)) : null;
+      const overdue = c.deadline ? now > c.deadline.getTime() : false;
       return {
         key: 'bayar',
         body: (
           <>
             {c.deadline ? (
               <div className="flex items-center gap-3">
-                <DeadlineRing daysLeft={daysLeft} />
+                <DeadlineRing daysLeft={daysLeft} total={c.deadlineTotal} overdue={overdue} />
                 <div>
                   <p className="text-[15px] text-[#1B130D]">
                     Lunasi sebelum <strong className="font-semibold">{fmtDate(c.deadline)}</strong>
                   </p>
-                  <p className="text-[13px] tabular-nums text-[#6B5E52]">{daysLeft > 0 ? `Sisa ${daysLeft} hari` : 'Hari terakhir'}</p>
+                  <p className={`text-[13px] tabular-nums ${overdue ? 'font-medium text-red-700' : 'text-[#6B5E52]'}`}>
+                    {overdue ? 'Lewat jatuh tempo, hubungi Pak Nanang' : daysLeft > 1 ? `Sisa ${daysLeft} hari` : 'Hari terakhir'}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -703,7 +753,11 @@ export default function MyOrders() {
     const readyStock = isReadyStock(order, product);
     const { steps, current } = buildSteps({ order, displayStatus, isLocked, paySummary, readyStock });
     const status = buyerStatus({ displayStatus, isLocked, paySummary, readyStock, hasFinalPrice });
-    const deadline = cashDeadlineOf(order, paySummary, isLocked);
+    const tabungDue = !paySummary.isPaidOff && !isCancelled ? tabungDueOf(order) : null;
+    const deadline = cashDeadlineOf(order, paySummary, isLocked) || tabungDue;
+    const deadlineTotal = tabungDue
+      ? Math.max(1, Math.ceil((tabungDue.getTime() - new Date(order.priceAgreedAt || tabungDue).getTime()) / 86400000))
+      : 7;
     const eta = (() => {
       if (readyStock || !isLocked || !order.priceAgreedAt || isDone || isCancelled) return null;
       const d = new Date(order.priceAgreedAt);
@@ -719,7 +773,7 @@ export default function MyOrders() {
     const detailOpen = openDetails.has(order.id);
     const showLedger = hasFinalPrice && isLocked && !isCancelled && paySummary.ledger.length > 0;
     const next = renderNextStep(order, {
-      displayStatus, hasFinalPrice, estPrice, isDone, isCancelled, existingReview, paySummary, isLocked, pendingAdj, readyStock, deadline, eta,
+      displayStatus, hasFinalPrice, estPrice, isDone, isCancelled, existingReview, paySummary, isLocked, pendingAdj, readyStock, deadline, deadlineTotal, eta,
     });
     const noteShownAbove = next.key === 'kerja';
     const detailLeft = Boolean(order.custom) || Boolean(order.ownerNote && !noteShownAbove) || showLedger;

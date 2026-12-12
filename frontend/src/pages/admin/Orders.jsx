@@ -19,7 +19,6 @@ import {
   Star,
   Globe,
   EyeOff,
-  Receipt,
   Plus,
   Trash2,
   Building2,
@@ -27,7 +26,6 @@ import {
   XCircle,
   Upload,
   ChevronDown,
-  ChevronUp,
   SlidersHorizontal,
   Search,
   AlertCircle,
@@ -54,6 +52,79 @@ import { CUSTOM_CATEGORIES, CUSTOM_TYPE_KEYS, TYPES } from '../../data/custom';
 import { formatRupiah } from '../../utils/format';
 import { compressImageFile } from '../../utils/image';
 import { getPaymentSummary } from '../../utils/payment';
+import { sketchOf, tabungDateBounds, tabungDueOf } from '../../components/orders/orderSteps';
+import { getProductImages } from '../../utils/image';
+
+const isPastDue = (d) => d.getTime() < Date.now();
+const fmtDueDate = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// Tanggal lunas Sistem Tabung yang dipilih pembeli; owner bisa memperpanjang.
+function TabungDueRow({ order, onUpdateOrder }) {
+  const due = tabungDueOf(order);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(order.tabungDueDate || '');
+  const [saving, setSaving] = useState(false);
+  if (!due) return null;
+  const overdue = isPastDue(due);
+  const { max } = tabungDateBounds();
+
+  const save = async () => {
+    if (!value || value === order.tabungDueDate) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onUpdateOrder(order.id, { tabungDueDate: value });
+      toast.success('Tanggal lunas diperbarui');
+      setEditing(false);
+    } catch {
+      // Error sudah ditangani di AppContext
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className={`mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] ${overdue ? 'text-red-700' : 'text-bark'}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${overdue ? 'bg-red-600' : 'bg-gold-dark'}`} aria-hidden="true" />
+      <span>
+        Target lunas {fmtDueDate(due)}
+        {overdue && ' · Lewat jatuh tempo'}
+      </span>
+      {editing ? (
+        <span className="flex items-center gap-1.5">
+          <input
+            type="date"
+            min={order.tabungDueDate}
+            max={max}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            aria-label="Tanggal lunas baru"
+            className="rounded-lg border border-line bg-white px-2 py-1 text-xs text-espresso"
+          />
+          <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-espresso px-2.5 py-1 text-xs font-semibold text-white">
+            {saving ? '…' : 'Simpan'}
+          </button>
+          <button type="button" onClick={() => setEditing(false)} className="text-xs text-muted hover:text-espresso">
+            Batal
+          </button>
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setValue(order.tabungDueDate || '');
+            setEditing(true);
+          }}
+          className="ml-1 text-muted underline decoration-muted/50 underline-offset-2 transition hover:text-espresso"
+        >
+          Perpanjang
+        </button>
+      )}
+    </div>
+  );
+}
 import { customKey } from '../../utils/sales';
 import { buildCustomerWhatsAppReplyLink } from '../../utils/phone';
 
@@ -106,12 +177,13 @@ const statusToFilterTab = (order) => {
   return st === 'Menunggu Harga Owner' ? 'Belum Direspon' : st;
 };
 
-const statusStyle = {
-  'Menunggu Harga Owner': 'bg-amber-50 text-amber-800 border-amber-200',
-  'Harga Ditetapkan': 'bg-sand text-teak border-gold/40',
-  Diproses: 'bg-espresso/10 text-espresso border-espresso/20',
-  Selesai: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  Dibatalkan: 'bg-red-50 text-red-700 border-red-200',
+const STATUS_DOT = {
+  'Menunggu Harga Owner': 'bg-amber-400',
+  'Harga Ditetapkan': 'bg-gold',
+  Diproses: 'bg-amber-500',
+  Dikirim: 'bg-sky-500',
+  Selesai: 'bg-emerald-500',
+  Dibatalkan: 'bg-red-500',
 };
 
 const KEYWORD_CATEGORY_MAP = [
@@ -637,7 +709,209 @@ function PaymentSettingsModal({ settings, onSave, onClose }) {
 }
 
 /* ==================== TAB 1: DETAIL DESAIN, KUNCI HARGA & ADENDUM ==================== */
-function CustomDesignPanel({ custom, onOpenPhoto }) {
+// Galeri foto produk katalog di lembar kerja pesanan.
+function ProductGallery({ order, product, onOpenPhoto }) {
+  const photos = product ? getProductImages(product) : [];
+  const [active, setActive] = useState(0);
+  const shown = photos[Math.min(active, photos.length - 1)];
+
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={!shown}
+        onClick={() => shown && onOpenPhoto({ src: shown.url, name: order.product })}
+        className="group relative block aspect-[4/3.6] w-full overflow-hidden rounded-2xl bg-cream"
+      >
+        {shown ? (
+          <>
+            <img src={shown.url} alt={order.product} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+            <span className="absolute bottom-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-espresso/55 text-white opacity-0 transition group-hover:opacity-100">
+              <ZoomIn size={16} />
+            </span>
+          </>
+        ) : (
+          <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-[13px] text-muted">
+            <Package size={30} className="text-wood" />
+            Produk sudah tidak ada di katalog
+          </span>
+        )}
+      </button>
+      {photos.length > 1 && (
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {photos.slice(0, 4).map((ph, idx) => (
+            <button
+              key={`${idx}-${ph.url.slice(-20)}`}
+              type="button"
+              onClick={() => setActive(idx)}
+              aria-label={ph.label || `Foto ${idx + 1}`}
+              className={`aspect-[4/3] overflow-hidden rounded-lg bg-cream transition ${
+                idx === active ? 'ring-2 ring-espresso' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <img src={ph.url} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SheetBox({ label, children }) {
+  return (
+    <div className="rounded-xl border border-line bg-white p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-teak">{label}</p>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
+}
+
+// Lembar kerja pesanan: gambar barang di kiri, ringkasan barang / pemesan / harga di kanan.
+function OrderWorkSheet({ order, product, paySummary, isLocked, sameCount, sameDone, onOpenPhoto }) {
+  const custom = order.custom;
+  const isPreOrder = product?.stockStatus === 'Terjual';
+  const hasCustomVisual =
+    custom && (custom.design?.dims || (Array.isArray(custom.referencePhotos) && custom.referencePhotos.length > 0));
+
+  return (
+    <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        {custom ? (
+          hasCustomVisual ? (
+            <CustomDesignPanel custom={custom} onOpenPhoto={onOpenPhoto} stacked />
+          ) : (
+            <div className="flex aspect-[4/3.6] w-full flex-col items-center justify-center gap-2 rounded-2xl bg-cream text-[13px] text-muted">
+              <ImageIcon size={28} className="text-wood" />
+              Pemesan tidak melampirkan gambar
+            </div>
+          )
+        ) : (
+          <ProductGallery order={order} product={product} onOpenPhoto={onOpenPhoto} />
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <SheetBox label={custom ? 'Barang custom' : 'Barang'}>
+          <p className="text-[16px] font-semibold leading-snug text-espresso">
+            {custom?.title || order.product} <span className="font-normal text-muted">×{order.quantity}</span>
+          </p>
+          {custom ? (
+            <div className="mt-2 space-y-1 text-[13px] text-bark">
+              {custom.finish && (
+                <p>
+                  <span className="text-muted">Finishing</span> {custom.finish}
+                  {custom.wood ? ` · ${custom.wood}` : ''}
+                </p>
+              )}
+              {custom.options && (
+                <p>
+                  <span className="text-muted">Spesifikasi</span> {custom.options}
+                </p>
+              )}
+              {custom.needBy && (
+                <p>
+                  <span className="text-muted">Dibutuhkan</span> {custom.needBy}
+                </p>
+              )}
+              {custom.note && <p className="rounded-lg bg-cream px-2.5 py-1.5 text-bark">“{custom.note}”</p>}
+              {sameCount > 0 && (
+                <p className="flex items-center gap-1.5 text-[12.5px] text-teak">
+                  <History size={13} /> Rancangan serupa pernah dipesan {sameCount}×{sameDone > 0 ? ` (${sameDone}× selesai)` : ''}
+                </p>
+              )}
+            </div>
+          ) : product ? (
+            <>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${
+                    isPreOrder ? 'bg-sand text-teak' : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${isPreOrder ? 'bg-teak' : 'bg-emerald-500'}`} />
+                  {isPreOrder ? `Pre-Order ±${product.productionTime || '2 bulan'}` : 'Ready di toko'}
+                </span>
+                <span className="text-muted">
+                  {[product.category, product.material].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+              <a
+                href={`/product/${product.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-teak underline underline-offset-2"
+              >
+                Buka halaman produk <ArrowRight size={12} />
+              </a>
+            </>
+          ) : null}
+        </SheetBox>
+
+        <SheetBox label="Pemesan & alamat">
+          <p className="text-[14px] font-semibold text-espresso">{order.name}</p>
+          <div className="mt-1 space-y-1 text-[13px] text-bark">
+            <p className="flex items-center gap-1.5">
+              <Phone size={13} className="text-muted" /> {order.phone || '-'}
+            </p>
+            {order.customerEmail && (
+              <p className="flex items-center gap-1.5 break-all">
+                <Mail size={13} className="shrink-0 text-muted" /> {order.customerEmail}
+              </p>
+            )}
+            <p className="flex items-start gap-1.5">
+              <MapPin size={13} className="mt-0.5 shrink-0 text-muted" />
+              <span>
+                {order.address || '-'}
+                {order.latitude != null && order.longitude != null && (
+                  <>
+                    {' · '}
+                    <a
+                      href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-teak underline underline-offset-2"
+                    >
+                      Buka Maps
+                    </a>
+                  </>
+                )}
+              </span>
+            </p>
+          </div>
+        </SheetBox>
+
+        <SheetBox label="Harga">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[18px] font-bold tabular-nums text-espresso">
+              {paySummary.bill > 0 ? formatRupiah(paySummary.bill) : 'Belum ditetapkan'}
+            </p>
+            <span
+              className={`text-[12.5px] font-medium ${
+                paySummary.bill <= 0 || !isLocked ? 'text-amber-700' : paySummary.isPaidOff ? 'text-emerald-700' : 'text-bark'
+              }`}
+            >
+              {paySummary.bill <= 0
+                ? 'Isi harga final di bawah'
+                : !isLocked
+                  ? 'Menunggu setuju pelanggan'
+                  : paySummary.isPaidOff
+                    ? 'Lunas'
+                    : `Sisa ${formatRupiah(paySummary.remaining)}`}
+            </span>
+          </div>
+          <p className="mt-1 text-[12.5px] text-muted">
+            {order.payment}
+            {product && Number(product.price) > 0 ? ` · Harga katalog ${formatRupiah(product.price)}` : ''}
+            {!product && Number(order.total) > 0 && paySummary.bill <= 0 ? ` · Estimasi ${formatRupiah(order.total)}` : ''}
+          </p>
+        </SheetBox>
+      </div>
+    </div>
+  );
+}
+
+function CustomDesignPanel({ custom, onOpenPhoto, stacked = false }) {
   const [view, setView] = useState('front');
   const [showScale, setShowScale] = useState(true);
 
@@ -646,7 +920,7 @@ function CustomDesignPanel({ custom, onOpenPhoto }) {
   if (!design && photos.length === 0) return null;
 
   return (
-    <div className="mt-3 grid gap-3 lg:grid-cols-2">
+    <div className={stacked ? 'grid gap-3' : 'mt-3 grid gap-3 lg:grid-cols-2'}>
       {design?.type && design?.dims && (
         <div className="overflow-hidden rounded-xl border border-line bg-white">
           <div className="luxury-dark flex items-center justify-between gap-2 px-3 py-2">
@@ -1066,6 +1340,7 @@ function OwnerPricingForm({ order, onSave, onProposeAdjustment, onCancelAdjustme
 /* ==================== TAB 2: BUKU TABUNGAN & VERIFIKASI PEMBAYARAN ==================== */
 function PaymentTabPanel({
   order,
+  onUpdateOrder,
   onRecordPayment,
   onVerifyPayment,
   onDeletePayment,
@@ -1128,57 +1403,52 @@ function PaymentTabPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-line bg-cream/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="grid flex-1 grid-cols-3 gap-3">
-            <div>
-              <p className="text-[11px] font-medium text-muted">Harga Barang</p>
-              <p className="text-sm font-bold text-espresso sm:text-base">{formatRupiah(summary.bill)}</p>
+      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-cream/60 p-4 sm:flex-row sm:items-center sm:p-5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-semibold text-emerald-700">Masuk {formatRupiah(summary.paidAmount)}</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">
+                {summary.isPaidOff ? 'Lunas' : `${summary.percent}% Terbayar`}
+              </span>
             </div>
-            <div>
-              <p className="text-[11px] font-medium text-muted">Sudah Masuk</p>
-              <p className="text-sm font-bold text-emerald-700 sm:text-base">{formatRupiah(summary.paidAmount)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium text-muted">Sisa Tagihan</p>
-              <p className={`text-sm font-extrabold sm:text-base ${summary.isPaidOff ? 'text-emerald-700' : 'text-teak'}`}>
-                {summary.isPaidOff ? 'LUNAS' : formatRupiah(summary.remaining)}
-              </p>
-            </div>
+            <span className="text-[15px] font-semibold text-espresso">
+              {summary.isPaidOff ? formatRupiah(summary.bill) : `Sisa ${formatRupiah(summary.remaining)}`}
+            </span>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            {!summary.isPaidOff && (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAdd((v) => !v);
-                  if (!amount && summary.remaining > 0) {
-                    setAmount(summary.isTabung ? '' : String(summary.remaining));
-                  }
-                }}
-                className="btn-primary !min-h-[36px] !px-3.5 text-xs"
-              >
-                <Plus size={13} className="text-gold-light" />
-                {summary.isTabung ? 'Catat Setoran' : 'Catat Bayar'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenReceipt(order)}
-              className="btn-soft !min-h-[36px] !px-3.5 text-xs"
-            >
-              <Receipt size={13} className="text-gold-dark" />
-              {summary.isPaidOff ? 'Bukti Pelunasan' : 'Kwitansi'}
-            </button>
+          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white ring-1 ring-line">
+            <div
+              className={`h-full rounded-full transition-all ${summary.isPaidOff ? 'bg-emerald-600' : 'bg-espresso'}`}
+              style={{ width: `${summary.percent}%` }}
+            />
           </div>
+          {summary.isTabung && !summary.isPaidOff && <TabungDueRow order={order} onUpdateOrder={onUpdateOrder} />}
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-sand">
-          <div
-            className={`h-full rounded-full transition-all ${summary.isPaidOff ? 'bg-emerald-600' : 'bg-espresso'}`}
-            style={{ width: `${summary.percent}%` }}
-          />
+        <div className="flex shrink-0 flex-wrap gap-2 sm:border-l sm:border-line sm:pl-5">
+          <button
+            type="button"
+            onClick={() => onOpenReceipt(order)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold text-espresso transition hover:border-gold"
+          >
+            <FileText size={15} />
+            {summary.isPaidOff ? 'Bukti Pelunasan' : 'Kwitansi'}
+          </button>
+          {!summary.isPaidOff && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAdd((v) => !v);
+                if (!amount && summary.remaining > 0) {
+                  setAmount(summary.isTabung ? '' : String(summary.remaining));
+                }
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-espresso px-3.5 text-[13px] font-semibold text-white transition hover:bg-espresso/90"
+            >
+              <Plus size={15} />
+              {summary.isTabung ? 'Catat Setoran' : 'Catat Bayar'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1241,159 +1511,143 @@ function PaymentTabPanel({
         </form>
       )}
 
-      {summary.ledger.length === 0 ? (
-        <p className="py-3 text-center text-xs text-muted">Belum ada setoran atau pembayaran tercatat.</p>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-white">
-          <div className="hidden grid-cols-12 bg-sand/60 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted sm:grid">
-            <span className="col-span-4">Setoran &amp; Metode</span>
-            <span className="col-span-2 text-right">Nominal</span>
-            <span className="col-span-3 text-right">Sisa Setelah Bayar</span>
-            <span className="col-span-3 text-right">Aksi</span>
-          </div>
+      <div>
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-teak">
+          {summary.isTabung ? 'Riwayat Setoran' : 'Riwayat Pembayaran'}
+        </p>
+        {summary.ledger.length === 0 ? (
+          <p className="text-[13px] text-muted">Belum ada yang tercatat.</p>
+        ) : (
+          <ol className="relative">
+            {summary.ledger.map((rec, idx) => {
+              const verified = rec.status === 'Terverifikasi';
+              const rejected = rec.status === 'Ditolak';
+              const last = idx === summary.ledger.length - 1;
+              return (
+                <li key={rec.id || idx} className="relative pb-4 pl-6 last:pb-0">
+                  {!last && <span className="absolute left-[4px] top-3 h-full w-px bg-line" aria-hidden="true" />}
+                  <span
+                    className={`absolute left-0 top-[6px] h-[9px] w-[9px] rounded-full ring-2 ring-white ${
+                      verified ? 'bg-emerald-600' : rejected ? 'bg-red-500' : 'bg-amber-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[14px] font-semibold text-espresso">
+                          {rec.stepNumber ? `${summary.isTabung ? 'Setoran' : 'Pembayaran'} #${rec.stepNumber}` : 'Pengajuan bayar'}
+                        </span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                            verified ? 'bg-emerald-50 text-emerald-700' : rejected ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {rec.status}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[12.5px] text-muted">
+                        {rec.date || (rec.createdAt || '').slice(0, 10)} · {rec.method}
+                        {rec.note ? ` · ${rec.note}` : ''}
+                      </p>
+                      {rejected && rec.rejectReason && (
+                        <p className="mt-0.5 text-[12px] text-red-600">Alasan ditolak: {rec.rejectReason}</p>
+                      )}
+                    </div>
 
-          <div className="divide-y divide-line/70">
-            {summary.ledger.map((rec, idx) => (
-              <div key={rec.id || idx} className="px-3.5 py-3 text-xs">
-                <div className="grid items-center gap-2 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-espresso">
-                        {rec.stepNumber ? `Setoran #${rec.stepNumber}` : 'Pengajuan Bayar'}
-                      </span>
+                    <div className="flex items-center gap-2">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          rec.status === 'Terverifikasi'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : rec.status === 'Ditolak'
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
+                        className={`text-[15px] font-semibold tabular-nums ${
+                          verified ? 'text-emerald-700' : rejected ? 'text-muted line-through' : 'text-amber-800'
                         }`}
                       >
-                        {rec.status}
+                        + {formatRupiah(rec.amount)}
                       </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {rec.date || (rec.createdAt || '').slice(0, 10)} · {rec.method}
-                      {rec.note ? ` · ${rec.note}` : ''}
-                    </p>
-                  </div>
-
-                  <div className="flex justify-between sm:col-span-2 sm:block sm:text-right">
-                    <span className="text-muted sm:hidden">Bayar:</span>
-                    <span className="font-bold text-emerald-700">{formatRupiah(rec.amount)}</span>
-                  </div>
-
-                  <div className="flex justify-between sm:col-span-3 sm:block sm:text-right">
-                    <span className="text-muted sm:hidden">Sisa Tagihan:</span>
-                    {rec.status === 'Terverifikasi' ? (
-                      <span className={`font-bold ${rec.balanceAfter === 0 ? 'text-emerald-700' : 'text-espresso'}`}>
-                        {rec.balanceAfter === 0 ? 'Rp 0 (LUNAS)' : `Tinggal ${formatRupiah(rec.balanceAfter)}`}
-                      </span>
-                    ) : (
-                      <span className="text-muted">—</span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 sm:col-span-3">
-                    {rec.proofImage && (
+                      {rec.proofImage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenPhoto({
+                              src: rec.proofImage,
+                              name: `Bukti Bayar ${order.name} — ${formatRupiah(rec.amount)}`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2 py-1 text-[12px] font-semibold text-teak hover:border-gold"
+                        >
+                          <ZoomIn size={12} /> Bukti
+                        </button>
+                      )}
+                      {rec.status === 'Menunggu Verifikasi' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onVerifyPayment(order.id, rec.id, { status: 'Terverifikasi' });
+                              toast.success('Setoran diverifikasi & sisa tagihan diperbarui.');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 size={12} /> Terima
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRejectingId(rec.id);
+                              setRejectReason('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[12px] font-semibold text-red-700 hover:bg-red-100"
+                          >
+                            <XCircle size={12} /> Tolak
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() =>
-                          onOpenPhoto({
-                            src: rec.proofImage,
-                            name: `Bukti Bayar ${order.name} — ${formatRupiah(rec.amount)}`,
-                          })
+                          confirmDelete(`setoran ${formatRupiah(rec.amount)}`, () => onDeletePayment(order.id, rec.id))
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-cream px-2 py-1 font-semibold text-teak hover:border-gold"
+                        aria-label="Hapus setoran"
+                        className="rounded-lg p-1.5 text-muted transition hover:bg-red-50 hover:text-red-600"
                       >
-                        <ZoomIn size={12} /> Bukti
+                        <Trash2 size={15} />
                       </button>
-                    )}
-
-                    {rec.status === 'Menunggu Verifikasi' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await onVerifyPayment(order.id, rec.id, { status: 'Terverifikasi' });
-                            toast.success('Setoran diverifikasi & sisa tagihan diperbarui.');
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 size={12} /> Terima
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRejectingId(rec.id);
-                            setRejectReason('');
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 font-semibold text-red-700 hover:bg-red-100"
-                        >
-                          <XCircle size={12} /> Tolak
-                        </button>
-                      </>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        confirmDelete(`setoran ${formatRupiah(rec.amount)}`, () =>
-                          onDeletePayment(order.id, rec.id),
-                        )
-                      }
-                      aria-label="Hapus setoran"
-                      className="rounded-lg p-1.5 text-muted hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                    </div>
                   </div>
-                </div>
 
-                {rec.status === 'Ditolak' && rec.rejectReason && (
-                  <p className="mt-1.5 text-[11px] font-medium text-red-600">
-                    Alasan ditolak: {rec.rejectReason}
-                  </p>
-                )}
-
-                {rejectingId === rec.id && (
-                  <div className="mt-2 flex gap-1.5 border-t border-line pt-2">
-                    <input
-                      type="text"
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Alasan penolakan (mis. Foto buram / nominal beda)"
-                      className="field flex-1 !py-1.5 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await onVerifyPayment(order.id, rec.id, {
-                          status: 'Ditolak',
-                          rejectReason: rejectReason.trim() || 'Bukti transfer tidak sesuai',
-                        });
-                        setRejectingId(null);
-                        toast.info('Bukti pembayaran ditolak.');
-                      }}
-                      className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white"
-                    >
-                      Tolak
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRejectingId(null)}
-                      className="rounded-lg border border-line px-2.5 py-1 text-xs"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                  {rejectingId === rec.id && (
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Alasan penolakan"
+                        className="field flex-1 !py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await onVerifyPayment(order.id, rec.id, {
+                            status: 'Ditolak',
+                            rejectReason: rejectReason.trim() || 'Bukti transfer tidak sesuai',
+                          });
+                          setRejectingId(null);
+                          toast.info('Bukti pembayaran ditolak.');
+                        }}
+                        className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white"
+                      >
+                        Tolak
+                      </button>
+                      <button type="button" onClick={() => setRejectingId(null)} className="rounded-lg border border-line px-2.5 py-1 text-xs">
+                        Batal
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
     </div>
   );
 }
@@ -1676,6 +1930,8 @@ function FinishedTabPanel({
 /* ==================== KARTU PESANAN RINGKAS DENGAN TAB BERSIH ==================== */
 function OrderCard({
   order,
+  product = null,
+  thumb = '',
   riseIndex = 0,
   orders,
   review,
@@ -1701,6 +1957,9 @@ function OrderCard({
   const customerWaLink = buildCustomerWhatsAppReplyLink(order);
   const hasFinal = order.finalPrice != null && Number(order.finalPrice) > 0;
   const isLocked = isOrderPriceLocked(order);
+  const tabungDue = tabungDueOf(order);
+  const tabungOverdue =
+    Boolean(tabungDue) && !paySummary.isPaidOff && displayStatus !== 'Dibatalkan' && isPastDue(tabungDue);
 
   const resolvedStatus = normalizeOrderStatus(order);
   const isAgreed = Boolean(order.priceAgreedAt) || isLocked;
@@ -1745,145 +2004,130 @@ function OrderCard({
       }`}
     >
       <div className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-4">
+          <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-cream sm:h-[72px] sm:w-[72px]">
+            {thumb ? (
+              <img src={thumb} alt="" className="h-full w-full object-cover" loading="lazy" />
+            ) : (
+              <Package size={22} className="text-wood" />
+            )}
+          </div>
+
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <h2 className="min-w-0 text-[17px] font-semibold leading-snug text-espresso sm:text-lg">
+                {order.product} <span className="font-normal text-muted">×{order.quantity}</span>
+              </h2>
+              <div className="text-left sm:text-right">
+                <p className="text-lg font-bold tabular-nums text-espresso sm:text-xl">
+                  {order.finalPrice != null
+                    ? formatRupiah(order.finalPrice)
+                    : order.total > 0
+                      ? `Est. ${formatRupiah(order.total)}`
+                      : 'Belum ada harga'}
+                </p>
+                <p className="text-[12px] text-muted">
+                  {order.payment} ·{' '}
+                  {paySummary.bill <= 0 ? (
+                    <span className="text-amber-700">Menunggu harga</span>
+                  ) : !isLocked ? (
+                    <span className="text-amber-700">Menunggu setuju pelanggan</span>
+                  ) : paySummary.isPaidOff ? (
+                    <span className="font-semibold text-emerald-700">Lunas</span>
+                  ) : (
+                    'Total Pesanan'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px]">
               {order.orderCode && (
-                <span className="rounded-md bg-espresso px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-gold-light">
+                <span className="rounded-md border border-line bg-cream px-2 py-0.5 font-mono text-[11.5px] font-semibold tracking-wide text-espresso">
                   {order.orderCode}
                 </span>
               )}
-              {order.custom && (
-                <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-teak">
-                  Custom
-                </span>
-              )}
-              <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusStyle[displayStatus] || 'bg-sand text-bark border-line'}`}>
-                {displayStatus}
-              </span>
               {hasFinal && isLocked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                  <Lock size={10} /> Harga Terkunci
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <Lock size={12} /> Harga Terkunci
                 </span>
               )}
+              {order.custom && <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-teak">Custom</span>}
               {pendingPayCount > 0 && (
-                <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  {pendingPayCount} Bukti Bayar Perlu Dicek
-                </span>
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white">{pendingPayCount} bukti bayar perlu dicek</span>
               )}
               {order.priceAdjustment?.status === 'pending' && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                  Adendum Harga Menunggu
-                </span>
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Adendum menunggu</span>
               )}
               {order.priceAdjustment?.status === 'rejected' && (
-                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
-                  Adendum Ditolak
-                </span>
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">Adendum ditolak</span>
+              )}
+              {tabungOverdue && (
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">Lewat jatuh tempo</span>
               )}
             </div>
 
-            <h2 className="mt-2 text-base font-bold text-espresso sm:text-lg">
-              {order.product} <span className="font-normal text-muted">×{order.quantity}</span>
-            </h2>
-
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-              <span className="font-semibold text-bark">{order.name}</span>
-              <span>{order.phone || 'Tanpa WA'}</span>
-              <span>
-                {new Date(order.createdAt).toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </span>
-            </div>
-          </div>
-
-          <div className="text-left sm:text-right">
-            <p className="font-heading text-lg font-bold text-espresso">
-              {order.finalPrice != null
-                ? formatRupiah(order.finalPrice)
-                : order.total > 0
-                  ? `Est. ${formatRupiah(order.total)}`
-                  : 'Belum ada harga'}
-            </p>
-            <p className="mt-0.5 text-xs font-semibold">
-              <span className="text-muted">{order.payment} · </span>
-              {paySummary.bill <= 0 ? (
-                <span className="text-amber-700">Menunggu Harga</span>
-              ) : !isLocked ? (
-                <span className="text-amber-700">Menunggu Setuju Pelanggan</span>
-              ) : paySummary.isPaidOff ? (
-                <span className="text-emerald-700">LUNAS</span>
-              ) : (
-                <span className="text-teak">Sisa {formatRupiah(paySummary.remaining)}</span>
-              )}
+            <p className="mt-1.5 text-[12.5px] text-muted">
+              <span className="font-medium text-bark">{order.name}</span>
+              {' · '}
+              {order.phone || 'Tanpa WA'}
+              {' · '}
+              {new Date(order.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
             </p>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-3.5">
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => toggleTab('detail')}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                activeTab === 'detail'
-                  ? 'border-espresso bg-espresso text-gold-light'
-                  : 'border-line bg-cream/70 text-bark hover:border-gold'
-              }`}
-            >
-              <SlidersHorizontal size={13} />
-              Detail &amp; Harga
-              {activeTab === 'detail' ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-
-            <button
-              type="button"
-              disabled={!isAgreed}
-              title={!isAgreed ? 'Menunggu pelanggan menyetujui harga final' : undefined}
-              onClick={() => {
-                if (isAgreed) toggleTab('payment');
-              }}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                !isAgreed
-                  ? 'cursor-not-allowed border-line/60 bg-cream/40 text-muted/60 opacity-60'
-                  : activeTab === 'payment'
-                    ? 'border-espresso bg-espresso text-gold-light'
-                    : pendingPayCount > 0
-                      ? 'border-amber-400 bg-amber-50 text-amber-900'
-                      : 'border-line bg-cream/70 text-bark hover:border-gold'
-              }`}
-            >
-              <Wallet size={13} />
-              {paySummary.isTabung ? 'Buku Tabungan' : 'Pembayaran'}
-              {pendingPayCount > 0 && (
-                <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
-                  {pendingPayCount}
-                </span>
-              )}
-              {activeTab === 'payment' ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-
-            {displayStatus === 'Selesai' && (
-              <button
-                type="button"
-                onClick={() => toggleTab('finished')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-                  activeTab === 'finished'
-                    ? 'border-espresso bg-espresso text-gold-light'
-                    : 'border-line bg-cream/70 text-bark hover:border-gold'
-                }`}
-              >
-                <Camera size={13} />
-                Foto Jadi {order.custom ? '& Galeri' : ''}
-                {activeTab === 'finished' ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-            )}
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-line">
+          <div className="-mb-px flex flex-wrap gap-1" role="tablist">
+            {[
+              { key: 'detail', label: 'Detail & Harga', icon: SlidersHorizontal, show: true, enabled: true },
+              {
+                key: 'payment',
+                label: paySummary.isTabung ? 'Buku Tabungan' : 'Pembayaran',
+                icon: Wallet,
+                show: true,
+                enabled: isAgreed,
+                badge: pendingPayCount,
+              },
+              { key: 'finished', label: order.custom ? 'Foto Jadi & Galeri' : 'Foto Jadi', icon: Camera, show: displayStatus === 'Selesai', enabled: true },
+            ]
+              .filter((t) => t.show)
+              .map((t) => {
+                const Icon = t.icon;
+                const on = activeTab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    disabled={!t.enabled}
+                    title={!t.enabled ? 'Menunggu pelanggan menyetujui harga final' : undefined}
+                    onClick={() => t.enabled && toggleTab(t.key)}
+                    className={`inline-flex items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-[13.5px] transition ${
+                      on
+                        ? 'border-espresso font-semibold text-espresso'
+                        : t.enabled
+                          ? 'border-transparent text-bark hover:text-espresso'
+                          : 'cursor-not-allowed border-transparent text-muted/50'
+                    }`}
+                  >
+                    <Icon size={15} />
+                    {t.label}
+                    {t.badge > 0 && (
+                      <span className="rounded-full bg-amber-500 px-1.5 text-[10.5px] font-bold text-white">{t.badge}</span>
+                    )}
+                  </button>
+                );
+              })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pb-2">
+            <label className="relative inline-flex items-center">
+              <span
+                className={`pointer-events-none absolute left-3 h-2 w-2 rounded-full ${STATUS_DOT[displayStatus] || 'bg-muted'}`}
+                aria-hidden="true"
+              />
             <select
               aria-label="Ubah status pesanan"
               value={displayStatus}
@@ -1925,7 +2169,7 @@ function OrderCard({
                   // Error sudah ditangani di AppContext
                 }
               }}
-              className="field !min-h-[36px] !w-auto !py-1.5 text-xs font-semibold"
+              className="min-h-[36px] cursor-pointer appearance-none rounded-full border border-line bg-white py-1.5 pl-7 pr-8 text-[13px] font-medium text-espresso outline-none transition hover:border-gold focus:border-espresso"
             >
               {allowedStatuses.map((s) => {
                 const needPrice = !hasFinal && (s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Dikirim' || s === 'Selesai');
@@ -1940,6 +2184,8 @@ function OrderCard({
   );
 })}
             </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-3 text-muted" aria-hidden="true" />
+            </label>
 
             {customerWaLink && (
               <a
@@ -1947,9 +2193,9 @@ function OrderCard({
                 target="_blank"
                 rel="noreferrer"
                 title="Hubungi pemesan lewat WhatsApp"
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-sage px-3 text-xs font-semibold text-white transition hover:opacity-90"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-line bg-white px-3 text-[13px] font-medium text-emerald-700 transition hover:border-emerald-300"
               >
-                <MessageCircle size={13} /> WA
+                <MessageCircle size={14} /> WA
               </a>
             )}
 
@@ -1957,71 +2203,28 @@ function OrderCard({
               type="button"
               onClick={() => confirmDelete(`pesanan ${order.name}`, () => onRemoveOrder(order.id))}
               title="Hapus pesanan"
-              className="grid h-9 w-9 place-items-center rounded-xl border border-line text-muted transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              aria-label="Hapus pesanan"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-white text-muted transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
-              <Trash2 size={14} />
+              <Trash2 size={15} />
             </button>
           </div>
         </div>
       </div>
 
       {activeTab && (
-        <div className="border-t border-line bg-cream/35 p-4 sm:p-5">
+        <div className="px-4 pb-5 sm:px-5">
           {activeTab === 'detail' && (
-            <div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted">Pemesan</dt>
-                  <dd className="font-semibold text-espresso">{order.name}</dd>
-                  {order.customerEmail && (
-                    <dd className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-                      <Mail size={11} /> {order.customerEmail}
-                    </dd>
-                  )}
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">WhatsApp</dt>
-                  <dd className="flex items-center gap-1 font-semibold text-espresso">
-                    <Phone size={12} className="text-muted" /> {order.phone || '-'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Alamat Pengiriman</dt>
-                  <dd className="font-medium text-espresso">{order.address}</dd>
-                  {order.latitude != null && order.longitude != null && (
-                    <a
-                      href={`https://www.google.com/maps?q=${order.latitude},${order.longitude}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-teak underline"
-                    >
-                      <MapPin size={11} /> Buka Titik Maps
-                    </a>
-                  )}
-                </div>
-              </dl>
-
-              {order.custom && (
-                <div className="mt-4 space-y-1 rounded-xl border border-line bg-white p-3.5 text-xs text-bark">
-                  <p>
-                    <b>Finishing:</b> {order.custom.finish}
-                    {order.custom.wood ? <> · <b>Konstruksi:</b> {order.custom.wood}</> : null}
-                  </p>
-                  <p><b>Spesifikasi:</b> {order.custom.options}</p>
-                  {order.custom.needBy && <p><b>Target selesai:</b> {order.custom.needBy}</p>}
-                  {order.custom.note && <p><b>Catatan pemesan:</b> {order.custom.note}</p>}
-                </div>
-              )}
-
-              {order.custom && <CustomDesignPanel custom={order.custom} onOpenPhoto={onOpenPhoto} />}
-
-              {order.custom && same.length > 0 && (
-                <p className="mt-3 flex items-center gap-2 rounded-xl bg-sand/70 px-3.5 py-2.5 text-xs text-bark">
-                  <History size={14} className="shrink-0 text-teak" />
-                  Rancangan serupa sudah pernah dipesan <b>{same.length}×</b>
-                  {sameDone > 0 && <> ({sameDone}× selesai)</>}.
-                </p>
-              )}
+            <div className="pt-4">
+              <OrderWorkSheet
+                order={order}
+                product={product}
+                paySummary={paySummary}
+                isLocked={isLocked}
+                sameCount={same.length}
+                sameDone={sameDone}
+                onOpenPhoto={onOpenPhoto}
+              />
 
               <OwnerPricingForm
                 order={order}
@@ -2035,6 +2238,7 @@ function OrderCard({
           {activeTab === 'payment' && (
             <PaymentTabPanel
               order={order}
+              onUpdateOrder={onUpdateOrder}
               onRecordPayment={onRecordPayment}
               onVerifyPayment={onVerifyPayment}
               onDeletePayment={onDeletePayment}
@@ -2079,6 +2283,14 @@ export default function Orders() {
     paymentSettings,
     savePaymentSettings,
   } = useApp();
+
+  // Gambar kecil di kartu pesanan: foto produk katalog, foto hasil jadi, atau sketsa custom.
+  const thumbOf = (o) => {
+    const p = products.find((x) => Number(x.id) === Number(o.productId));
+    const fromProduct = p ? getProductImages(p)[0]?.url || p.image : '';
+    const finished = Array.isArray(o.finishedPhotos) ? o.finishedPhotos[0]?.url || o.finishedPhotos[0]?.dataUrl : '';
+    return fromProduct || finished || sketchOf(o.custom) || '';
+  };
 
   const [searchParams, setSearchParams] = useSearchParams();
   // ?status=… (dari kartu Ringkasan) langsung membuka tab yang sesuai.
@@ -2284,7 +2496,7 @@ export default function Orders() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari ID / Kode Pesanan (mis. MLK-261125-...), nama pemesan, WA, atau produk..."
+            placeholder="Cari pesanan, nama, atau kode"
             className="field !min-h-[42px] !py-2 !pl-10 !pr-9 text-sm"
           />
           {searchQuery && (
@@ -2361,13 +2573,6 @@ export default function Orders() {
                 ? 'Semua pesanan masuk sudah direspon'
                 : `Tidak ada pesanan pada tab ${filter}`}
           </p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted">
-            {trimmedQuery
-              ? 'Pastikan kode pesanan (mis. MLK-261125-...) atau nama pemesan sudah benar.'
-              : filter === 'Belum Direspon'
-                ? 'Pilih tab Harga Ditetapkan, Diproses, Selesai, Dibatalkan, atau cari langsung lewat ID pesanan di atas.'
-                : 'Pesanan akan otomatis muncul di sini saat statusnya diperbarui.'}
-          </p>
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -2383,6 +2588,8 @@ export default function Orders() {
               <OrderCard
                 key={`${o.id}-${isFocused ? focusState.stamp : 0}`}
                 order={o}
+                product={o.custom ? null : products.find((x) => Number(x.id) === Number(o.productId)) || null}
+                thumb={thumbOf(o)}
                 riseIndex={oi}
                 orders={orders}
                 review={orderReview}

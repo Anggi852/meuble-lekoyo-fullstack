@@ -7,7 +7,6 @@ import { ANGLE_PRESETS, compressImageFile } from '../../utils/image';
 
 const MAX_PHOTOS = 4;
 const MAX_RAW_FILE_MB = 50;
-const NEW_CATEGORY = '__NEW__';
 
 function cleanCategory(raw, options) {
   const collapsed = String(raw || '').replace(/\s+/g, ' ').trim();
@@ -64,7 +63,6 @@ export default function ProductEditor({ initial, categoryOptions = [], onSubmit,
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [newCategory, setNewCategory] = useState(false);
   const fileRef = useRef(null);
 
   const isNew = !initial?.id;
@@ -408,52 +406,21 @@ export default function ProductEditor({ initial, categoryOptions = [], onSubmit,
 
             <div className="mt-6 grid gap-4 border-t border-[#1B130D]/12 pt-5 sm:grid-cols-2">
               <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label htmlFor="pe-category" className="text-[13px] font-medium text-[#1B130D]/60">
-                    Kategori
-                  </label>
-                  {newCategory && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewCategory(false);
-                        set('category', initial?.category || categoryOptions[0] || '');
-                      }}
-                      className="text-[12px] font-medium text-[#6E3F22] hover:underline"
-                    >
-                      Pilih dari daftar
-                    </button>
-                  )}
-                </div>
-                {newCategory ? (
-                  <input
-                    id="pe-category"
-                    autoFocus
-                    value={values.category || ''}
-                    onChange={(e) => set('category', e.target.value)}
-                    placeholder="Nama kategori baru"
-                    className={SMALL_FIELD}
-                  />
-                ) : (
-                  <select
-                    id="pe-category"
-                    value={values.category || ''}
-                    onChange={(e) => {
-                      if (e.target.value === NEW_CATEGORY) {
-                        setNewCategory(true);
-                        set('category', '');
-                      } else set('category', e.target.value);
-                    }}
-                    className={SMALL_FIELD}
-                  >
-                    {selectOptions.map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                    <option value={NEW_CATEGORY}>+ Kategori baru…</option>
-                  </select>
-                )}
+                <label htmlFor="pe-category" className="mb-1.5 block text-[13px] font-medium text-[#1B130D]/60">
+                  Kategori
+                </label>
+                <select
+                  id="pe-category"
+                  value={values.category || ''}
+                  onChange={(e) => set('category', e.target.value)}
+                  className={SMALL_FIELD}
+                >
+                  {selectOptions.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
                 <Err msg={errors.category} />
               </div>
               <div>

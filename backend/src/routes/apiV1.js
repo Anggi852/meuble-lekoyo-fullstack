@@ -467,6 +467,27 @@ router.delete(
   }),
 );
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+// Sistem Tabung: pembeli memilih sendiri tanggal lunas, paling lama 12 bulan dari hari ini.
+const TABUNG_MAX_MONTHS = 12;
+
+function jakartaToday() {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function checkTabungDueDate(value) {
+  const due = String(value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(new Date(`${due}T00:00:00Z`).getTime())) {
+    return { error: 'Pilih tanggal target lunas tabungan terlebih dahulu.' };
+  }
+  const today = jakartaToday();
+  const max = new Date(`${today}T00:00:00Z`);
+  max.setUTCMonth(max.getUTCMonth() + TABUNG_MAX_MONTHS);
+  if (due <= today) return { error: 'Tanggal lunas harus setelah hari ini.' };
+  if (due > max.toISOString().slice(0, 10)) {
+    return { error: `Tanggal lunas paling lama ${TABUNG_MAX_MONTHS} bulan dari hari ini.` };
+  }
+  return { due };
+}
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
 
 async function cleanupExpiredCashOrders(orders) {
@@ -778,6 +799,11 @@ router.post(
 
     const nowIso = new Date().toISOString();
     const patch = { priceAgreedAt: nowIso };
+    if (String(order.payment || '').toLowerCase().includes('tabung')) {
+      const check = checkTabungDueDate(req.body?.tabungDueDate);
+      if (check.error) return res.status(400).json({ success: false, message: check.error });
+      patch.tabungDueDate = check.due;
+    }
     if (
       ['Menunggu Harga Owner', 'Baru', 'Menunggu Konfirmasi WA', 'Harga Ditetapkan'].includes(
         order.status,

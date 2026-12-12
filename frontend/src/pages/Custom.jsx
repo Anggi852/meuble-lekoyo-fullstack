@@ -1122,7 +1122,7 @@ export default function Custom() {
               <div className="border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
                 <p className="font-semibold">Ketentuan Sistem Tabung:</p>
                 <ul className="mt-1 list-disc space-y-1 pl-4">
-                  <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
+                  <li>Tanggal target lunas kamu pilih sendiri (maks. 12 bulan) saat menyetujui harga, dan pesanan masuk antrean pengerjaan setelah harga disepakati.</li>
                   <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
                   <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
                 </ul>

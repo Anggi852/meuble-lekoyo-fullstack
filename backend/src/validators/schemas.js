@@ -105,6 +105,12 @@ export const orderUpdateSchema = Joi.object({
   madeNote: Joi.string().trim().allow('').max(500).optional(),
   finishedPhotos: Joi.array().items(photoItemSchema).max(6).optional(),
   publishedPortfolioId: Joi.number().integer().allow(null).optional(),
+  // Tanggal perjanjian lunas Sistem Tabung (owner bisa memperpanjang).
+  tabungDueDate: Joi.string()
+    .pattern(/^\d{4}-\d{2}-\d{2}$/)
+    .allow(null)
+    .optional()
+    .messages({ 'string.pattern.base': 'Format tanggal lunas harus YYYY-MM-DD.' }),
 }).min(1);
 
 export const priceAdjustmentCreateSchema = Joi.object({

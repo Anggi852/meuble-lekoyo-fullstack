@@ -57,6 +57,35 @@ export function buyerStatus({ displayStatus, isLocked, paySummary, readyStock, h
   return readyStock ? { label: 'Disiapkan', tone: 'progress' } : { label: 'Lunas, antre dikerjakan', tone: 'progress' };
 }
 
+// Sistem Tabung: pembeli memilih tanggal lunas sendiri, paling lama 12 bulan (sama dengan backend).
+export const TABUNG_MAX_MONTHS = 12;
+
+const isoDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Rentang tanggal lunas Tabung yang boleh dipilih: besok sampai 12 bulan lagi (YYYY-MM-DD). */
+export function tabungDateBounds(base = new Date()) {
+  const min = new Date(base);
+  min.setDate(min.getDate() + 1);
+  const max = new Date(base);
+  max.setMonth(max.getMonth() + TABUNG_MAX_MONTHS);
+  return { min: isoDate(min), max: isoDate(max) };
+}
+
+/** Tanggal YYYY-MM-DD sekian bulan dari sekarang (untuk pilihan cepat 3/6/12 bulan). */
+export function monthsFromNow(months, base = new Date()) {
+  const d = new Date(base);
+  d.setMonth(d.getMonth() + months);
+  return isoDate(d);
+}
+
+/** Akhir hari tanggal lunas Tabung (Date) atau null. */
+export function tabungDueOf(order) {
+  if (!isTabungOrder(order) || !order?.tabungDueDate) return null;
+  const d = new Date(`${order.tabungDueDate}T23:59:59`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /** Batas pelunasan tunai (Date) atau null bila tidak berlaku. */
 export function cashDeadlineOf(order, paySummary, isLocked) {
   if (isTabungOrder(order) || !isLocked || !order.priceAgreedAt || paySummary.isPaidOff) return null;

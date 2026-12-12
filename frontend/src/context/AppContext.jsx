@@ -626,9 +626,9 @@ export function AppProvider({ children }) {
     }
   };
 
-  const agreeOrderPrice = async (orderId) => {
+  const agreeOrderPrice = async (orderId, body) => {
     try {
-      const updated = await api.agreeOrderPrice(orderId);
+      const updated = await api.agreeOrderPrice(orderId, body);
       syncUpdatedOrder(orderId, updated);
       if (user?.email && !isLoggedIn) loadMyActivities();
       return updated;

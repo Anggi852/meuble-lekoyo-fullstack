@@ -2,16 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
-  AlertCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Pencil,
   Plus,
-  RotateCcw,
   Search,
   Star,
-  Tags,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -19,31 +15,10 @@ import { categories } from '../../data/products';
 import { getProductImages } from '../../utils/image';
 import FormModal from '../../components/FormModal';
 import ProductEditor from '../../components/admin/ProductEditor';
-import Modal from '../../components/Modal';
 import ResponsiveImage from '../../components/ResponsiveImage';
 import CategoryIcon from '../../components/CategoryIcon';
 import { AddButton, PageHeader } from '../../components/admin/ui';
 import { todayISO } from '../../utils/sales';
-
-const HIDDEN_CATS_KEY = 'lekoyo_hidden_categories';
-
-function readHiddenCategories() {
-  try {
-    const raw = localStorage.getItem(HIDDEN_CATS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.map((c) => String(c).toLowerCase()) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeHiddenCategories(list) {
-  try {
-    localStorage.setItem(HIDDEN_CATS_KEY, JSON.stringify(list));
-  } catch {
-    /* abaikan */
-  }
-}
 
 const saleFields = [
   { name: 'quantity', label: 'Jumlah terjual', type: 'number', required: true },
@@ -67,250 +42,6 @@ const blank = {
   stockStatus: 'Tersedia',
   featured: false,
 };
-
-/* ==================== MODAL KELOLA KATEGORI (UBAH NAMA & HAPUS) ==================== */
-function CategoryManagerModal({
-  categoryList,
-  products,
-  hiddenDefaults,
-  onRenameCategory,
-  onDeleteCategory,
-  onRestoreDefaults,
-  onClose,
-}) {
-  const defaultLowerSet = useMemo(
-    () => new Set(categories.filter((c) => c !== 'Semua').map((c) => c.toLowerCase())),
-    [],
-  );
-
-  const [editingCat, setEditingCat] = useState(null);
-  const [renameInput, setRenameInput] = useState('');
-  const [deletingCat, setDeletingCat] = useState(null);
-  const [replacementCat, setReplacementCat] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const countProducts = (cat) =>
-    products.filter((p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase()).length;
-
-  const startRename = (cat) => {
-    setDeletingCat(null);
-    setEditingCat(cat);
-    setRenameInput(cat);
-  };
-
-  const startDelete = (cat) => {
-    setEditingCat(null);
-    const count = countProducts(cat);
-    const others = categoryList.filter((c) => c.toLowerCase() !== cat.toLowerCase());
-    if (others.length === 0) {
-      toast.error('Minimal harus tersisa 1 kategori produk.');
-      return;
-    }
-    if (count === 0) {
-      onDeleteCategory(cat, null);
-      return;
-    }
-    setDeletingCat(cat);
-    setReplacementCat(others[0] || '');
-  };
-
-  const submitRename = async (e, oldCat) => {
-    e.preventDefault();
-    const clean = renameInput.replace(/\s+/g, ' ').trim();
-    if (clean.length < 2) {
-      toast.error('Nama kategori minimal 2 huruf.');
-      return;
-    }
-    if (clean.length > 60) {
-      toast.error('Nama kategori maksimal 60 huruf.');
-      return;
-    }
-    if (clean.toLowerCase() === oldCat.toLowerCase() && clean === oldCat) {
-      setEditingCat(null);
-      return;
-    }
-    setBusy(true);
-    try {
-      await onRenameCategory(oldCat, clean);
-      setEditingCat(null);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirmDeleteWithMove = async (oldCat) => {
-    if (!replacementCat) {
-      toast.error('Pilih kategori pengganti terlebih dahulu.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await onDeleteCategory(oldCat, replacementCat);
-      setDeletingCat(null);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal title="Kelola Kategori Produk" onClose={onClose} maxWidth="max-w-xl">
-      <div className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-xl border border-gold/35 bg-cream/70 p-3 text-xs leading-relaxed text-bark">
-          <AlertCircle size={15} className="mt-0.5 shrink-0 text-gold-dark" />
-          <p>
-            Kategori baru yang dibuat saat menambah produk <strong>tidak bersifat permanen</strong>. Anda dapat mengubah nama kategori yang salah ketik atau menghapusnya kapan saja — produk di dalamnya akan aman dipindahkan ke kategori pengganti.
-          </p>
-        </div>
-
-        <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
-          {categoryList.map((cat) => {
-            const count = countProducts(cat);
-            const isDefault = defaultLowerSet.has(cat.toLowerCase());
-            const isEditing = editingCat === cat;
-            const isDeleting = deletingCat === cat;
-            const otherOptions = categoryList.filter((c) => c.toLowerCase() !== cat.toLowerCase());
-
-            return (
-              <div
-                key={cat}
-                className="rounded-2xl border border-line bg-white p-3.5 transition hover:border-gold/50"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-bold text-espresso">{cat}</span>
-                    <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-teak">
-                      {count} produk
-                    </span>
-                    <span className="rounded-full border border-line bg-cream px-2 py-0.5 text-[10px] font-semibold text-muted">
-                      {isDefault ? 'Bawaan' : 'Tambahan'}
-                    </span>
-                  </div>
-
-                  {!isEditing && !isDeleting && (
-                    <div className="flex items-center gap-1.5">
-                      {count > 0 && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => startRename(cat)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-cream px-2.5 py-1.5 text-xs font-semibold text-bark transition hover:border-gold hover:text-espresso disabled:opacity-50"
-                        >
-                          <Pencil size={12} /> Ubah Nama
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy || categoryList.length <= 1}
-                        onClick={() => startDelete(cat)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-45"
-                      >
-                        <Trash2 size={12} /> Hapus
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {isEditing && (
-                  <form
-                    onSubmit={(e) => submitRename(e, cat)}
-                    className="mt-3 space-y-2 border-t border-line/70 pt-3"
-                  >
-                    <p className="text-[11px] text-muted">
-                      Ubah nama untuk memperbarui <strong>{count} produk</strong> di kategori ini (jika nama sama dengan kategori lain, produk otomatis digabungkan):
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <input
-                        type="text"
-                        autoFocus
-                        value={renameInput}
-                        onChange={(e) => setRenameInput(e.target.value)}
-                        placeholder="Nama kategori baru"
-                        className="field flex-1 !py-2 text-xs font-semibold"
-                        disabled={busy}
-                      />
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="btn-primary !min-h-[36px] !px-3.5 text-xs disabled:opacity-55"
-                      >
-                        {busy ? 'Menyimpan...' : 'Simpan'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setEditingCat(null)}
-                        className="btn-soft !min-h-[36px] !px-3 text-xs"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {isDeleting && (
-                  <div className="mt-3 space-y-2.5 rounded-xl border border-red-200 bg-red-50/60 p-3 text-xs">
-                    <p className="font-semibold text-red-800">
-                      Kategori &ldquo;{cat}&rdquo; masih dipakai oleh {count} produk. Pilih kategori pengganti sebelum menghapus:
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        value={replacementCat}
-                        onChange={(e) => setReplacementCat(e.target.value)}
-                        disabled={busy}
-                        className="field flex-1 !py-2 text-xs font-semibold"
-                      >
-                        {otherOptions.map((opt) => (
-                          <option key={opt} value={opt}>
-                            Pindahkan ke: {opt}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => confirmDeleteWithMove(cat)}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-red-600 px-3.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-55"
-                      >
-                        <Trash2 size={13} />
-                        {busy ? 'Memindahkan...' : 'Pindahkan & Hapus'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setDeletingCat(null)}
-                        className="btn-soft !min-h-[36px] !px-3 text-xs"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          {hiddenDefaults.length > 0 ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onRestoreDefaults}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-teak hover:underline"
-            >
-              <RotateCcw size={13} /> Pulihkan {hiddenDefaults.length} kategori bawaan tersembunyi
-            </button>
-          ) : (
-            <span className="text-xs text-muted">Total {categoryList.length} kategori aktif</span>
-          )}
-          <button type="button" onClick={onClose} className="btn-soft !min-h-[38px] !px-4 text-xs">
-            Selesai
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
 
 // Menu "⋯" per baris: aksi yang jarang dipakai (pindah tab, hapus) agar baris tetap ringkas.
 // Tombol hapus dua langkah: klik pertama berubah jadi "Hapus?", klik kedua baru menghapus.
@@ -361,9 +92,6 @@ export default function Products() {
 
   const [modal, setModal] = useState(null);
   const [saleFor, setSaleFor] = useState(null);
-  const [showCatManager, setShowCatManager] = useState(false);
-
-  const [hiddenDefaults, setHiddenDefaults] = useState(() => readHiddenCategories());
   const [catFilter, setCatFilter] = useState('Semua');
   const [query, setQuery] = useState('');
   // Urutan & saringan label dalam satu pilihan: default | asc | desc | ready | po
@@ -379,16 +107,8 @@ export default function Products() {
   }, [products, sort]);
 
   const allCategories = useMemo(() => {
-    const hiddenSet = new Set(hiddenDefaults.map((h) => h.toLowerCase()));
     const seen = new Map();
-
-    categories
-      .filter((c) => c !== 'Semua')
-      .forEach((c) => {
-        if (!hiddenSet.has(c.toLowerCase())) {
-          seen.set(c.toLowerCase(), c);
-        }
-      });
+    categories.filter((c) => c !== 'Semua').forEach((c) => seen.set(c.toLowerCase(), c));
 
     products.forEach((p) => {
       const clean = String(p?.category || '').replace(/\s+/g, ' ').trim();
@@ -402,81 +122,12 @@ export default function Products() {
     }
 
     return ['Semua', ...seen.values()];
-  }, [products, hiddenDefaults]);
+  }, [products]);
 
   const productCategoryOptions = useMemo(
     () => allCategories.filter((c) => c !== 'Semua'),
     [allCategories],
   );
-
-  const handleRenameCategory = async (oldCat, newCat) => {
-    const affected = products.filter(
-      (p) => String(p.category || '').trim().toLowerCase() === oldCat.toLowerCase(),
-    );
-    const existingCanonical = productCategoryOptions.find(
-      (c) => c.toLowerCase() === newCat.toLowerCase(),
-    );
-    const finalName = existingCanonical || newCat;
-
-    for (const p of affected) {
-      await saveProduct({ ...p, category: finalName });
-    }
-
-    const isDefaultOld = categories.some(
-      (c) => c !== 'Semua' && c.toLowerCase() === oldCat.toLowerCase(),
-    );
-    if (isDefaultOld && finalName.toLowerCase() !== oldCat.toLowerCase()) {
-      const nextHidden = [...new Set([...hiddenDefaults, oldCat.toLowerCase()])];
-      setHiddenDefaults(nextHidden);
-      writeHiddenCategories(nextHidden);
-    }
-
-    if (catFilter.toLowerCase() === oldCat.toLowerCase()) {
-      setCatFilter(finalName);
-    }
-    toast.success(
-      existingCanonical && existingCanonical.toLowerCase() !== oldCat.toLowerCase()
-        ? `${affected.length} produk digabungkan ke kategori "${finalName}".`
-        : `Kategori "${oldCat}" diubah menjadi "${finalName}" (${affected.length} produk).`,
-    );
-  };
-
-  const handleDeleteCategory = async (cat, replacementCat) => {
-    const affected = products.filter(
-      (p) => String(p.category || '').trim().toLowerCase() === cat.toLowerCase(),
-    );
-
-    if (affected.length > 0 && replacementCat) {
-      for (const p of affected) {
-        await saveProduct({ ...p, category: replacementCat });
-      }
-    }
-
-    const isDefault = categories.some(
-      (c) => c !== 'Semua' && c.toLowerCase() === cat.toLowerCase(),
-    );
-    if (isDefault) {
-      const nextHidden = [...new Set([...hiddenDefaults, cat.toLowerCase()])];
-      setHiddenDefaults(nextHidden);
-      writeHiddenCategories(nextHidden);
-    }
-
-    if (catFilter.toLowerCase() === cat.toLowerCase()) {
-      setCatFilter('Semua');
-    }
-
-    toast.success(
-      affected.length > 0
-        ? `Kategori "${cat}" dihapus & ${affected.length} produk dipindahkan ke "${replacementCat}".`
-        : `Kategori "${cat}" dihapus dari daftar.`,
-    );
-  };
-
-  const handleRestoreDefaults = () => {
-    setHiddenDefaults([]);
-    writeHiddenCategories([]);
-    toast.success('Semua kategori bawaan berhasil dipulihkan.');
-  };
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -530,12 +181,6 @@ export default function Products() {
     const imgs = getProductImages(v);
     try {
       await saveProduct({ ...v, images: imgs, image: imgs[0]?.url || '' });
-      const lowerCat = String(v.category || '').trim().toLowerCase();
-      if (hiddenDefaults.includes(lowerCat)) {
-        const nextHidden = hiddenDefaults.filter((h) => h !== lowerCat);
-        setHiddenDefaults(nextHidden);
-        writeHiddenCategories(nextHidden);
-      }
       setModal(null);
       toast.success(
         v.id
@@ -634,13 +279,6 @@ export default function Products() {
         title="Katalog & Karya"
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCatManager(true)}
-              className="btn-soft !min-h-[42px] text-xs sm:text-sm"
-            >
-              <Tags size={15} className="text-gold-dark" /> Kelola Kategori
-            </button>
             <AddButton onClick={() => openAddInCategory(catFilter)}>Tambah Barang</AddButton>
           </div>
         }
@@ -774,20 +412,6 @@ export default function Products() {
           )}
         </>
 
-
-      <AnimatePresence>
-        {showCatManager && (
-          <CategoryManagerModal
-            categoryList={productCategoryOptions}
-            products={products}
-            hiddenDefaults={hiddenDefaults}
-            onRenameCategory={handleRenameCategory}
-            onDeleteCategory={handleDeleteCategory}
-            onRestoreDefaults={handleRestoreDefaults}
-            onClose={() => setShowCatManager(false)}
-          />
-        )}
-      </AnimatePresence>
 
       <AnimatePresence>
         {saleFor && (

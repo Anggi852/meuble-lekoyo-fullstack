@@ -139,10 +139,10 @@ export function OrderStepper({ steps, current }) {
   return <WoodRuler items={items} current={current} ariaLabel="Tahap pesanan" />;
 }
 
-/** Cincin sisa hari pelunasan tunai (dari batas 7 hari). */
-export function DeadlineRing({ daysLeft, total = 7 }) {
+/** Cincin sisa hari pelunasan (tunai 7 hari, atau tanggal lunas Tabung yang dipilih pembeli). */
+export function DeadlineRing({ daysLeft, total = 7, overdue = false }) {
   const reduce = useReducedMotion();
-  const frac = Math.max(0, Math.min(1, daysLeft / total));
+  const frac = overdue ? 1 : Math.max(0, Math.min(1, daysLeft / Math.max(1, total)));
   return (
     <svg width="42" height="42" viewBox="0 0 42 42" className="shrink-0" aria-hidden="true">
       <circle cx="21" cy="21" r="18" fill="none" stroke="#E4DACB" strokeWidth={2} />
@@ -151,7 +151,7 @@ export function DeadlineRing({ daysLeft, total = 7 }) {
         cy="21"
         r="18"
         fill="none"
-        stroke="#6E3F22"
+        stroke={overdue ? '#B91C1C' : '#6E3F22'}
         strokeWidth={2}
         strokeLinecap="round"
         transform="rotate(-90 21 21)"

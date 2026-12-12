@@ -116,6 +116,18 @@ const CATEGORY_ICON_PATHS = [
       <path d="M5 18v2.5M19 18v2.5" />
     </>
   )],
+  [(k) => k.includes('jam'), (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  )],
+  [(k) => k.includes('hiasan') || k.includes('dekor') || k.includes('ukir'), (
+    <>
+      <path d="M9.5 3.5h5M10 3.5v3.2c-3 1.2-5 3.9-5 7.1 0 3.6 3.1 6.7 7 6.7s7-3.1 7-6.7c0-3.2-2-5.9-5-7.1V3.5" />
+      <path d="M7.5 13.5c1.5-1 3-1 4.5 0s3 1 4.5 0" />
+    </>
+  )],
   [(k) => k.includes('bebas') || k.includes('request') || k.includes('custom'), (
     <>
       <path d="M4 20h3.5L18.5 9a2.12 2.12 0 0 0-3-3L4.5 17v3z" />

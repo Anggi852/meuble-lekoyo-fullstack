@@ -5,6 +5,7 @@ import { LogoMark } from './Navbar';
 import { STORE } from '../data/store';
 import { formatRupiah } from '../utils/format';
 import { getPaymentSummary } from '../utils/payment';
+import { tabungDueOf } from './orders/orderSteps';
 
 const escapeHtml = (str) =>
   String(str ?? '')
@@ -19,6 +20,8 @@ export default function PaymentReceiptModal({ order, onClose }) {
 
   const summary = getPaymentSummary(order);
   const receiptNumber = `KWT-${String(order.orderCode || order.id).replace(/[^A-Z0-9-]/gi, '')}`;
+  const due = summary.isTabung ? tabungDueOf(order) : null;
+  const dueText = due ? due.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const printedDate = new Date().toLocaleDateString('id-ID', {
     day: 'numeric',
     month: 'long',
@@ -132,6 +135,7 @@ export default function PaymentReceiptModal({ order, onClose }) {
       <div><p class="label">Kode Pesanan</p><p class="v mono">${escapeHtml(orderCode)}</p></div>
       <div class="right"><p class="label">Sistem Pembayaran</p><p class="v">${escapeHtml(order.payment)}</p></div>
       <div class="contact"><p class="label">WhatsApp / Alamat</p><p>${escapeHtml(order.phone || '-')} · ${escapeHtml(order.address || '-')}</p></div>
+      ${dueText ? `<div class="right"><p class="label">Target Lunas</p><p class="v">${escapeHtml(dueText)}</p></div>` : ''}
     </div>
 
     <div class="item">
@@ -241,6 +245,12 @@ export default function PaymentReceiptModal({ order, onClose }) {
               <dt className="text-muted">Sistem Pembayaran</dt>
               <dd className="font-semibold text-teak">{order.payment}</dd>
             </div>
+            {dueText && (
+              <div>
+                <dt className="text-muted">Target Lunas</dt>
+                <dd className="font-semibold text-espresso">{dueText}</dd>
+              </div>
+            )}
             <div>
               <dt className="text-muted">Tanggal Cetak</dt>
               <dd className="font-semibold text-espresso">{printedDate}</dd>
