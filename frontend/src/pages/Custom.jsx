@@ -1066,11 +1066,6 @@ export default function Custom() {
               <div>
                 <Label htmlFor="name">Nama lengkap</Label>
                 <input id="name" className="field" placeholder="Nama kamu" autoComplete="name" {...register('name')} />
-                {user?.email && (
-                  <p className="mt-1 text-xs text-muted">
-                    Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke Pesanan Saya).
-                  </p>
-                )}
                 <Err e={errors.name} />
               </div>
               <div>
@@ -1138,7 +1133,6 @@ export default function Custom() {
               <Label htmlFor="needBy">Dibutuhkan sebelum (opsional)</Label>
               <input id="needBy" type="date" min={minDate()} className="field" {...register('needBy')} />
               <Err e={errors.needBy} />
-              <p className="mt-1.5 text-xs text-muted">Estimasi pengerjaan ±2 bulan. Pesanan mendadak (1 minggu / 1 bulan) belum dapat diterima.</p>
             </div>
 
             <div>

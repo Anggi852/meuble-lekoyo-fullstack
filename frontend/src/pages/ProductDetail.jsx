@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { GoogleLogin } from '@react-oauth/google';
+import { toast } from 'sonner';
 import OrderModal from '../components/OrderModal';
 import ProductCard from '../components/ProductCard';
 import CustomPortfolioCard from '../components/CustomPortfolioCard';
@@ -24,6 +26,7 @@ import { formatRupiah } from '../utils/format';
 import flyToWishlist from '../utils/flyToWishlist';
 import { getProductImages } from '../utils/image';
 import { WA_BASE } from '../services/whatsapp';
+import { extractApiError } from '../services/api';
 import { navigateWithTransition, productPhotoStyle } from '../utils/viewTransition';
 
 
@@ -48,6 +51,7 @@ export default function ProductDetail() {
     soldOf,
     openKoyoWith,
     isOwner,
+    loginWithGoogle,
   } = useApp();
 
   const isCustomItem = String(id || '').startsWith('custom-');
@@ -59,6 +63,30 @@ export default function ProductDetail() {
   const activeItem = customItem || product;
 
   const [showOrder, setShowOrder] = useState(false);
+  // Memesan wajib masuk dengan Google: tamu melihat tombol masuk di bawah tombol pesan.
+  const [loginPrompt, setLoginPrompt] = useState(false);
+  const startOrder = () => {
+    if (user) {
+      setShowOrder(true);
+      return;
+    }
+    setLoginPrompt(true);
+    toast.info('Masuk dengan akun Google dulu untuk memesan.');
+  };
+  const handleGoogleSuccess = async (res) => {
+    try {
+      const out = await loginWithGoogle(res.credential);
+      setLoginPrompt(false);
+      if (out?.user?.role === 'owner') {
+        toast.success(`Mode Owner aktif — Selamat datang, ${out.user.name}!`);
+        return;
+      }
+      toast.success('Berhasil masuk. Silakan lengkapi pesanan Anda.');
+      setShowOrder(true);
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal masuk dengan Google.'));
+    }
+  };
   const [quickOrderCustom, setQuickOrderCustom] = useState(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -454,7 +482,7 @@ export default function ProductDetail() {
             ) : (
               <>
                 <div className="flex gap-3">
-                  {primaryButton(isReady ? 'Pesan & Antar Sekarang' : 'Pesan Ulang (Pre-Order)', () => setShowOrder(true))}
+                  {primaryButton(isReady ? 'Pesan & Antar Sekarang' : 'Pesan Ulang (Pre-Order)', startOrder)}
                   <button
                     type="button"
                     onClick={handleFavorite}
@@ -478,6 +506,22 @@ export default function ProductDetail() {
                     </motion.span>
                   </button>
                 </div>
+                {loginPrompt && !user && (
+                  <div className="mt-3 rounded-lg border border-[#1B130D]/12 bg-white/70 p-4">
+                    <p className="text-[13px] text-[#1B130D]/75">
+                      Masuk dengan akun Google untuk memesan dan memantau harga final di Pesanan Saya.
+                    </p>
+                    <div className="mt-3">
+                      <GoogleLogin
+                        onSuccess={handleGoogleSuccess}
+                        onError={() => toast.error('Login Google dibatalkan atau gagal.')}
+                        shape="pill"
+                        text="signin_with"
+                        locale="id"
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
                   <button type="button" onClick={() => openKoyoWith(`Mau pesan ${product.name}`, product)} className={linkClass}>
                     Tanya Koyo

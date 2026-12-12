@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { MapPin, Ruler, ShieldCheck, ShoppingBag, X } from 'lucide-react';
@@ -59,7 +59,6 @@ export default function OrderModal({ product, customItem, onClose }) {
   const {
     register,
     handleSubmit,
-    control,
     formState: { errors },
   } = useForm({
     resolver: yupResolver(schema),
@@ -70,9 +69,6 @@ export default function OrderModal({ product, customItem, onClose }) {
       agreedToTerms: false,
     },
   });
-
-  const [watchedQty, payment] = useWatch({ control, name: ['quantity', 'payment'] });
-  const total = unitPrice * Math.max(Number(watchedQty) || 0, 0);
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
@@ -213,11 +209,6 @@ export default function OrderModal({ product, customItem, onClose }) {
             autoComplete="name"
             disabled={submitting}
           />
-          {user?.email && (
-            <p className="mt-1 text-xs text-muted">
-              Terhubung ke akun <strong className="text-espresso">{user.email}</strong> (otomatis masuk ke halaman Pesanan Saya).
-            </p>
-          )}
           <Err e={errors.name} />
         </div>
 
@@ -233,9 +224,6 @@ export default function OrderModal({ product, customItem, onClose }) {
             autoComplete="tel"
             disabled={submitting}
           />
-          <p className="mt-1 text-xs text-muted">
-            Dipakai Pak Nanang untuk memverifikasi pesanan dan konfirmasi bila diperlukan.
-          </p>
           <Err e={errors.phone} />
         </div>
 
@@ -287,57 +275,12 @@ export default function OrderModal({ product, customItem, onClose }) {
           <Err e={errors.address} />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="o-qty">Jumlah</Label>
-            <input
-              id="o-qty"
-              type="number"
-              min="1"
-              max="50"
-              {...register('quantity')}
-              className="field"
-              disabled={submitting}
-            />
-            <Err e={errors.quantity} />
-          </div>
-          <div>
-            <Label htmlFor="o-pay">Pembayaran</Label>
-            <select id="o-pay" {...register('payment')} className="field" disabled={submitting}>
-              <option value="Tunai">Tunai</option>
-              <option value="Tabung">Tabung</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-sand p-4 text-[15px]">
-          <div className="flex items-center justify-between">
-            <span className="text-muted">{unitPrice > 0 ? 'Perkiraan harga' : 'Estimasi harga'}</span>
-            <span className="text-lg font-bold text-teak">
-              {unitPrice > 0 ? formatRupiah(total) : 'Ditetapkan Owner'}
-            </span>
-          </div>
-          <p className="mt-2 text-sm text-muted">
-            Harga akhir dan jadwal pembuatan (±{item.productionTime || '2 bulan'}) akan muncul di halaman Pesanan Saya.
-          </p>
-          {payment === 'Tabung' && (
-            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-              <p className="font-semibold">Ketentuan Sistem Tabung:</p>
-              <ul className="mt-1 list-disc space-y-1 pl-4">
-                <li>Waktu menabung fleksibel tanpa batas tanggal, dan pesanan tetap masuk antrean pengerjaan setelah harga disepakati.</li>
-                <li>Barang baru diantar setelah tabungan <strong>lunas 100%</strong>.</li>
-                <li>Jika barang sudah selesai dibuat sebelum tabungan lunas dan ada pembeli tunai di toko, unit akan diberikan ke pembeli tunai terlebih dahulu—lalu kami buatkan unit baru untuk Anda begitu tabungan lunas.</li>
-              </ul>
-            </div>
-          )}
-          {payment === 'Tunai' && (
-          <div className="mt-3 rounded-xl border border-gold/40 bg-cream p-3 text-xs leading-relaxed text-bark">
-            <p className="font-semibold">Ketentuan Pembayaran Lunas (Tunai):</p>
-            <p className="mt-1">
-              Pelunasan wajib dilakukan maksimal <strong>7 hari</strong> setelah harga final disetujui. Jika melewati batas waktu, pesanan otomatis dibatalkan dan dihapus 1 hari kemudian.
-            </p>
-          </div>
-        )}
+        <div>
+          <Label htmlFor="o-pay">Pembayaran</Label>
+          <select id="o-pay" {...register('payment')} className="field" disabled={submitting}>
+            <option value="Tunai">Tunai</option>
+            <option value="Tabung">Tabung</option>
+          </select>
         </div>
 
         <div>

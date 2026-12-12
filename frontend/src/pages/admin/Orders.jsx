@@ -1900,6 +1900,19 @@ function OrderCard({
                   setActiveTab('detail');
                   return;
                 }
+                if ((nextStatus === 'Dikirim' || nextStatus === 'Selesai') && hasFinal && !paySummary.isPaidOff) {
+                  toast.error(`Pesanan belum lunas (sisa ${formatRupiah(paySummary.remaining)}). Catat atau verifikasi pembayaran dulu.`);
+                  setActiveTab('payment');
+                  return;
+                }
+                if (nextStatus === 'Dikirim' || nextStatus === 'Selesai') {
+                  const ok = window.confirm(
+                    nextStatus === 'Dikirim'
+                      ? `Kirim pesanan ${order.orderCode || `#${order.id}`} (${order.name}) sekarang? Status tidak bisa dikembalikan ke Diproses.`
+                      : `Tandai pesanan ${order.orderCode || `#${order.id}`} (${order.name}) sebagai Selesai? Status tidak bisa diubah lagi.`,
+                  );
+                  if (!ok) return;
+                }
                 if (nextStatus === 'Dibatalkan' && paySummary.paidAmount > 0) {
                   const ok = window.confirm(
                     `Pesanan ini sudah memiliki pembayaran terverifikasi sebesar ${formatRupiah(paySummary.paidAmount)}. Pastikan pengembalian dana (refund) telah disepakati dengan pelanggan. Tetap batalkan pesanan?`,
@@ -1917,9 +1930,12 @@ function OrderCard({
               {allowedStatuses.map((s) => {
                 const needPrice = !hasFinal && (s === 'Harga Ditetapkan' || s === 'Diproses' || s === 'Dikirim' || s === 'Selesai');
                 const lockedPriceOption = s === 'Harga Ditetapkan' && isLocked;
+                // Dikirim / Selesai hanya setelah lunas (kecuali status itu yang sedang dipakai).
+                const needPaid =
+                  !needPrice && (s === 'Dikirim' || s === 'Selesai') && s !== displayStatus && !paySummary.isPaidOff;
                 return (
-                    <option key={s} value={s} disabled={needPrice || lockedPriceOption}>
-              {needPrice ? `${s} (simpan harga dulu)` : s}
+                    <option key={s} value={s} disabled={needPrice || lockedPriceOption || needPaid}>
+              {needPrice ? `${s} (simpan harga dulu)` : needPaid ? `${s} (belum lunas)` : s}
     </option>
   );
 })}

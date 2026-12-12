@@ -649,6 +649,17 @@ router.patch(
           message: `Pesanan yang sudah ${existing.status} tidak dapat diubah statusnya.`,
         });
       }
+      // Barang hanya boleh dikirim / diselesaikan setelah lunas (pembayaran terverifikasi >= harga final).
+      if (['Dikirim', 'Selesai'].includes(patch.status)) {
+        const bill = Number(patch.finalPrice ?? existing.finalPrice ?? 0);
+        const paid = getVerifiedPaidTotal(existing);
+        if (bill > 0 && paid < bill) {
+          return res.status(400).json({
+            success: false,
+            message: `Pesanan belum lunas (sisa Rp ${(bill - paid).toLocaleString('id-ID')}). Catat atau verifikasi pembayaran dulu sebelum ${patch.status === 'Dikirim' ? 'mengirim' : 'menyelesaikan'} pesanan.`,
+          });
+        }
+      }
       if (
         ['Diproses', 'Dikirim', 'Selesai'].includes(patch.status) &&
         !existing.priceAgreedAt
