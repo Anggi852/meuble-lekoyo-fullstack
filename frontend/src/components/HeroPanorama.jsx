@@ -402,6 +402,7 @@ export default function HeroPanorama({ products = [] }) {
     let lastY = window.scrollY;
     let direction = 0;
     let ignoreUntil = 0;
+    let pressY = 0;
 
     const trySnap = () => {
       if (pressed || Date.now() < ignoreUntil) return;
@@ -448,10 +449,13 @@ export default function HeroPanorama({ products = [] }) {
     };
     const onPress = () => {
       pressed = true;
+      pressY = window.scrollY;
       window.clearTimeout(timer);
     };
     const onRelease = () => {
       pressed = false;
+      // Ketukan (mis. memilih furnitur) tidak menggulir halaman: jangan ikut men-snap.
+      if (Math.abs(window.scrollY - pressY) < 3) return;
       schedule();
     };
 
@@ -654,10 +658,11 @@ export default function HeroPanorama({ products = [] }) {
                               tabIndex={0}
                               aria-label={`${spot.displayName} — ${spot.displayPrice}`}
                               className="cursor-pointer outline-none"
+                              style={{ WebkitTapHighlightColor: 'transparent' }}
                               onMouseEnter={() => !isTouch && setHoveredId(spot.id)}
                               onMouseLeave={() => !isTouch && setHoveredId(null)}
-                              onFocus={() => setHoveredId(spot.id)}
-                              onBlur={() => setHoveredId(null)}
+                              onFocus={() => !isTouch && setHoveredId(spot.id)}
+                              onBlur={() => !isTouch && setHoveredId(null)}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleHotspotClick(spot);
@@ -719,16 +724,16 @@ export default function HeroPanorama({ products = [] }) {
         {isPortraitMobile ? (
           <div className="flex shrink-0 flex-col bg-[#FAF6EE]">
             {/* Slot Detail Furnitur — tinggi tetap agar foto tidak ikut berubah ukuran saat kartu muncul */}
-            <div className="min-h-[124px] px-4 pb-3 pt-3.5">
+            <div className="h-[150px] overflow-hidden px-4 pb-3 pt-3.5">
               {activeHotspot ? (
                 <div
                   onClick={(e) => e.stopPropagation()}
                   className="w-full rounded-xl border border-[#E5DAC8] bg-white/90 p-3 shadow-sm"
                 >
-                  <span className="inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A6B2F]">
+                  <span className="block truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#9A6B2F]">
                     {activeHotspot.displayBadge}
                   </span>
-                  <h3 className="mt-0.5 text-sm font-semibold leading-snug text-[#1B130D]">
+                  <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-[#1B130D]">
                     {activeHotspot.displayName}
                   </h3>
                   <div className="mt-2 flex items-center justify-between gap-3">
