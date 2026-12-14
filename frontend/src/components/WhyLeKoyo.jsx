@@ -415,7 +415,11 @@ function BranchDeck({ products }) {
       else if (moveDir < 0 && prevTop < 0 && r.top >= 0) lockIn(-1);
     };
 
+    // Panel yang punya scroll sendiri (mis. chat Koyo) tidak ikut ditahan oleh bagian ini.
+    const inOwnScroll = (e) => e.target instanceof Element && Boolean(e.target.closest('[data-own-scroll]'));
+
     const onWheel = (e) => {
+      if (inOwnScroll(e)) return;
       // Cubit dua jari di touchpad / Ctrl + scroll = zoom browser: jangan ditahan dan jangan dihitung slide.
       if (e.ctrlKey || zoomedIn()) return;
       if (Math.abs(e.deltaY) < 2) {
@@ -507,10 +511,15 @@ function BranchDeck({ products }) {
 
     // Sentuhan dua jari (cubit untuk zoom) tidak ditahan dan tidak dianggap usapan slide.
     const onTouchStart = (e) => {
+      if (inOwnScroll(e)) {
+        c.touchY = null;
+        return;
+      }
       if (e.touches.length > 1) c.multiTouch = true;
       c.touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
     };
     const onTouchMove = (e) => {
+      if (inOwnScroll(e)) return;
       if (e.touches.length > 1 || c.multiTouch || zoomedIn()) return;
       if (c.locked || c.gliding) e.preventDefault();
     };

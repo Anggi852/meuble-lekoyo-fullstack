@@ -40,24 +40,72 @@ const WELCOME_MSG = {
   ],
 };
 
-function RichText({ text }) {
-  const paragraphs = String(text || '').split('\n');
+const WA_LINK_RE = /https?:\/\/(?:wa\.me|api\.whatsapp\.com)\/[^\s)]*/i;
+const INLINE_RE = /(\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|https?:\/\/[^\s)]+)/g;
+
+// Nomor HP di teks balasan ditulis rapi (+62 813-661-81400), bukan deretan angka mentah.
+function prettyPhone(raw) {
+  const digits = raw.replace(/\D/g, '').replace(/^0/, '62');
+  const local = digits.slice(2);
+  if (local.length < 9) return raw;
+  return `+62 ${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
+}
+
+// Merapikan teks dari Gen AI: tautan wa.me diganti rujukan ke tombol, nomor HP diformat,
+// tanda bintang tunggal pada awal baris dijadikan butir daftar.
+function tidyReply(text, hasWaButton) {
+  let s = String(text || '');
+  if (hasWaButton) {
+    s = s.replace(
+      new RegExp(`(?:\\s*(?:atau|dan)\\s+)?(?:\\s*(?:lewat|melalui|via|klik|di))?(?:\\s*(?:link|tautan))?\\s*${WA_LINK_RE.source}`, 'gi'),
+      (m) => (/^\s*(?:atau|dan)\s/i.test(m) ? ' atau lewat tombol di bawah' : ' lewat tombol di bawah'),
+    );
+  }
+  s = s.replace(/(?<![\w/])(?:\+?62|0)8\d{7,12}(?![\w/])/g, prettyPhone);
+  s = s.replace(/ {2,}/g, ' ').replace(/ ([.,!?])/g, '$1');
+  return s
+    .split('\n')
+    .map((line) => line.replace(/^\s*[*-]\s+/, '• '))
+    .join('\n');
+}
+
+function RichText({ text, hasWaButton = false }) {
+  const paragraphs = tidyReply(text, hasWaButton).split('\n');
   return (
     <div className="space-y-1.5">
       {paragraphs.map((line, i) => {
         if (!line.trim()) return <div key={i} className="h-1" />;
-        const parts = line.split(/(\*\*[^*]+\*\*)/g);
+        const parts = line.split(INLINE_RE);
         return (
           <p key={i} className="leading-relaxed">
-            {parts.map((part, j) =>
-              part.startsWith('**') && part.endsWith('**') ? (
-                <strong key={j} className="font-semibold">
-                  {part.slice(2, -2)}
-                </strong>
-              ) : (
-                <span key={j}>{part}</span>
-              ),
-            )}
+            {parts.map((part, j) => {
+              if (!part) return null;
+              if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+                return (
+                  <strong key={j} className="font-semibold">
+                    {part.slice(2, -2)}
+                  </strong>
+                );
+              }
+              if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                return <em key={j}>{part.slice(1, -1)}</em>;
+              }
+              if (/^https?:\/\//.test(part)) {
+                const isWa = WA_LINK_RE.test(part);
+                let label = part;
+                try {
+                  label = isWa ? 'WhatsApp Pak Nanang' : new URL(part).hostname.replace(/^www\./, '');
+                } catch {
+                  /* biarkan teks aslinya */
+                }
+                return (
+                  <a key={j} href={part} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
+                    {label}
+                  </a>
+                );
+              }
+              return <span key={j}>{part}</span>;
+            })}
           </p>
         );
       })}
@@ -66,7 +114,10 @@ function RichText({ text }) {
 }
 
 function stripMarkdown(text) {
-  return String(text || '').replace(/\*\*/g, '').replace(/\n+/g, ' ');
+  return String(text || '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\*+/g, '')
+    .replace(/\n+/g, ' ');
 }
 
 function VoiceWaves() {
@@ -683,7 +734,7 @@ export default function ChatWidget() {
             </div>
 
             {/* Area Percakapan */}
-            <div className="wood-grain-bg flex-1 space-y-3.5 overflow-y-auto bg-cream p-4">
+            <div data-own-scroll className="wood-grain-bg flex-1 space-y-3.5 overflow-y-auto overscroll-contain bg-cream p-4">
               {messages.map((msg, idx) => {
                 const isLast = idx === messages.length - 1;
                 return (
@@ -701,7 +752,7 @@ export default function ChatWidget() {
                           : 'rounded-bl-sm border border-line bg-white text-bark shadow-soft'
                       }`}
                     >
-                      <RichText text={msg.text} />
+                      <RichText text={msg.text} hasWaButton={Boolean(msg.waUrl || msg.wa)} />
                       {msg.warning && (
                         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800">
                           Info layanan: {msg.warning}
